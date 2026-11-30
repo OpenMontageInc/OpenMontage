@@ -237,14 +237,17 @@ class SilenceCutter(BaseTool):
         # Parse silencedetect output
         # Format: [silencedetect @ ...] silence_start: 1.234
         #         [silencedetect @ ...] silence_end: 2.567 | silence_duration: 1.333
-        starts = re.findall(r"silence_start:\s*([\d.]+)", output)
-        ends = re.findall(r"silence_end:\s*([\d.]+)", output)
-        durations = re.findall(r"silence_duration:\s*([\d.]+)", output)
+        # Values may be slightly negative (stream starts before 0) or use exponent
+        # notation; a missed or truncated start would shift every later pair.
+        number = r"(-?[\d.]+(?:e[-+]?\d+)?)"
+        starts = re.findall(rf"silence_start:\s*{number}", output)
+        ends = re.findall(rf"silence_end:\s*{number}", output)
+        durations = re.findall(rf"silence_duration:\s*{number}", output)
 
         silences = []
         for i in range(min(len(starts), len(ends))):
             silences.append({
-                "start": float(starts[i]),
+                "start": max(0.0, float(starts[i])),
                 "end": float(ends[i]),
                 "duration": float(durations[i]) if i < len(durations) else float(ends[i]) - float(starts[i]),
             })
