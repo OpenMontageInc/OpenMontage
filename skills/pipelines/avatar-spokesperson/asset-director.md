@@ -10,7 +10,7 @@ This stage prepares the actual spokesperson ingredients: narration, avatar or li
 |-------|----------|---------|
 | Schema | `schemas/artifacts/asset_manifest.schema.json` | Artifact validation |
 | Prior artifacts | `state.artifacts["scene_plan"]["scene_plan"]`, `state.artifacts["script"]["script"]`, `state.artifacts["idea"]["brief"]` | Presenter plan and narration needs |
-| Tools | `talking_head`, `lip_sync`, `tts_selector`, `subtitle_gen`, `image_selector`, `audio_enhance` — selectors auto-discover all available providers from the registry | Avatar, narration, and support asset options |
+| Tools | `talking_head`, `lip_sync`, `sync_lipsync`, `tts_selector`, `subtitle_gen`, `image_selector`, `audio_enhance` — selectors auto-discover all available providers from the registry | Avatar, narration, and support asset options |
 | Playbook | Active style playbook | Background, type, and subtitle rules |
 
 ## Process
@@ -21,6 +21,7 @@ Use one primary path and record it clearly:
 
 - `talking_head` from still image plus audio,
 - `lip_sync` from existing presenter plate plus new audio,
+- `sync_lipsync` (hosted sync-3) from an existing presenter plate or a single still portrait plus new audio, when there is no local GPU or the plate is a close-up or angled shot,
 - externally supplied avatar render if created outside the current runtime.
 
 Do not hide a blocked avatar path. Record it.

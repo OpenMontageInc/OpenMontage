@@ -87,6 +87,7 @@ quality require live validation in the intended environment.
 | 14 | **$0 + GPU** | Local video gen | WAN 2.1, Hunyuan, CogVideo, LTX — free, offline |
 | 15 | **$0 + GPU** | Local Diffusion | Stable Diffusion images — free, offline |
 | 16 | **pay-as-you-go** | MiniCut CLI (`minicut login`, no env var) | One sign-in for `minicut_image` (GPT Image 2), `minicut_tts` (ElevenLabs v3) and `minicut_music` (Lyria 3.5); each job shows its price and waits for a yes |
+| 17 | **pay-as-you-go** | sync. | Hosted sync-3 lipsync for dubbing and dialogue replacement, no GPU needed |
 
 ### Environment Variable Summary
 
@@ -121,6 +122,9 @@ ATLASCLOUD_API_KEY=          # Atlas Cloud image/video gateway
 # KLING OFFICIAL DIRECT API
 KLING_API_KEY=               # Official Kling video, image, TTS, avatar, lip sync
 KLING_API_BASE_URL=          # Optional; default https://api-singapore.klingai.com
+
+# SYNC. LIPSYNC API
+SYNC_API_KEY=                # sync-3 lipsync (video or still image + speech), no local GPU
 
 # VOLCENGINE ARK DIRECT SEEDANCE 2.0 / 2.5 API
 ARK_API_KEY=                 # API key body only; do not include the "Bearer " prefix
@@ -612,6 +616,52 @@ machine-readable Atlas page and should be reconfirmed before a paid batch.
 - `kling_tts` requires an explicit `voice_id`; OpenMontage does not guess a default official voice.
 - `kling_avatar` and `kling_lip_sync` register under the existing `avatar` capability and coexist with local SadTalker/Wav2Lip tools. Current avatar pipelines must opt into them explicitly; registry discovery alone does not replace local tools.
 - Official Kling audio effects and video effects are documented but intentionally not registered as OpenMontage tools yet, because current pipelines do not have a stable sound-effects or video-effects capability slot for them.
+
+---
+
+### sync. — Hosted Lipsync (sync-3)
+
+> Hosted lipsync from the team behind Wav2Lip. `sync_lipsync` sits next to the local `lip_sync` (Wav2Lip) tool and `kling_lip_sync` under the `avatar` capability; it does not replace them.
+
+**Tools unlocked:** `sync_lipsync`
+**Env vars:** `SYNC_API_KEY`, optional `SYNC_API_BASE_URL`
+
+#### Setup
+
+1. Sign in at [sync.so](https://sync.so) and open [API keys](https://sync.so/settings/api-keys).
+2. Create a key.
+3. Add to `.env`:
+   ```bash
+   SYNC_API_KEY=your-key-here
+   ```
+
+#### What It Is Best For
+
+- Dubbing and localization: matching an existing speaker's lips to translated audio (`localization-dub`)
+- Replacing or re-recording dialogue in real footage without a reshoot
+- Close-ups, profile and three-quarter angles, partly hidden mouths and long takes
+- Multi-face shots, by choosing the speaker with `active_speaker_detection`
+- A still portrait that should speak (sync-3 accepts an image instead of a video)
+- Machines without a local GPU
+
+#### Models
+
+| Model | Notes |
+|-------|-------|
+| `sync-3` (default) | Most capable; video or still image input; manages expressiveness and occlusion itself |
+| `lipsync-2-pro` | Cheaper per second; video only |
+| `lipsync-2` | Cheapest; video only |
+
+#### Notes
+
+- Submit-then-poll against `POST /v2/generate` and `GET /v2/generate/{id}`. Every submit carries an `Idempotency-Key` saved with the job before the request, so a timeout or 5xx is resumed with `resume_job` and can never start a second paid generation.
+- Local files are uploaded to sync. asset storage through presigned URLs (`POST /v2/assets/upload`, `PUT`, `POST /v2/assets`). Public `https://` URLs are passed through.
+- `NO_OP` (nothing lipsynced, for example no face found) is reported as a failure, never as a finished lipsync.
+- Docs: https://sync.so/docs
+
+#### Pricing
+
+Billed per output second to the user's own sync. account; the rate depends on the plan and model. `dry_run: true` returns a free quote from `POST /v2/generations/estimate` without uploading or generating.
 
 ---
 
@@ -1567,6 +1617,7 @@ These tools require only FFmpeg or Python packages — no GPU, no API key.
 | **fal.ai** | `FAL_KEY` | `flux_image`, `recraft_image`, `kling_video`, `veo_video`, `seedance_video`, `gemini_omni_fal`, `minimax_fal_video` | Pay-as-you-go |
 | **Atlas Cloud** | `ATLASCLOUD_API_KEY` | `atlas_image`, `atlas_video` | Pay-as-you-go |
 | **Kling Official** | `KLING_API_KEY` | `kling_official_video`, `kling_official_image`, `kling_tts`, `kling_avatar`, `kling_lip_sync` | Pay-as-you-go |
+| **sync.** | `SYNC_API_KEY` | `sync_lipsync` | Pay-as-you-go, per output second |
 | **Volcengine Ark** | `ARK_API_KEY` | `seedance_ark` | Pay-as-you-go |
 | **MiniMax direct** | `MINIMAX_API_KEY` | `minimax_image`, `minimax_video` | Pay-as-you-go |
 | **Pika** | `PIKA_API_KEY` | `pika_video` | Prepaid, per output second ($0.01–0.08/s) |
@@ -1597,7 +1648,7 @@ How many providers cover each capability:
 | **Post-Production** | — | FFmpeg (compose, stitch, trim, mix, enhance, grade) | All free |
 | **Analysis** | — | WhisperX, Scene Detect, Frame Sampler, CLIP/BLIP-2 | All free |
 | **Enhancement** | — | Upscale, BG Remove, Face Enhance, Face Restore | All free |
-| **Avatar** | Kling Official | SadTalker, Wav2Lip | Local tools are free |
+| **Avatar** | Kling Official, sync. (sync-3 lipsync) | SadTalker, Wav2Lip | Local tools are free |
 
 ---
 
