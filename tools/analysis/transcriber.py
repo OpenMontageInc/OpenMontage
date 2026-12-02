@@ -63,6 +63,13 @@ class Transcriber(BaseTool):
             },
             "language": {"type": "string", "description": "ISO 639-1 language code, or null for auto-detect"},
             "diarize": {"type": "boolean", "default": False},
+            "verbatim": {
+                "type": "boolean",
+                "default": False,
+                "description": "Keep fillers, repeats and false starts (um, uh, 'we, we') instead of "
+                "smoothing them away; transcribes pause-to-pause. Use when the transcript drives "
+                "mis-speak cuts. Word times inside pauses are approximate: place cuts from audio levels.",
+            },
             "output_dir": {"type": "string", "description": "Directory for output files"},
         },
     }
@@ -87,7 +94,7 @@ class Transcriber(BaseTool):
 
     retry_policy = RetryPolicy(max_retries=1, retryable_errors=["MemoryError"])
     resume_support = ResumeSupport.FROM_START
-    idempotency_key_fields = ["input_path", "model_size", "language"]
+    idempotency_key_fields = ["input_path", "model_size", "language", "verbatim"]
     side_effects = ["writes transcript JSON to output_dir"]
     fallback = None
     user_visible_verification = [
@@ -118,6 +125,7 @@ class Transcriber(BaseTool):
         model_size = inputs.get("model_size", "base")
         language = inputs.get("language")
         diarize = inputs.get("diarize", False)
+        verbatim = inputs.get("verbatim", False)
         output_dir = Path(inputs.get("output_dir", input_path.parent))
 
         if not input_path.exists():
@@ -159,55 +167,78 @@ class Transcriber(BaseTool):
                 device=selected_device,
                 compute_type=selected_compute_type,
             )
-            segments_iter, transcription_info = model.transcribe(
-                str(input_path),
-                language=language,
-                word_timestamps=True,
-                vad_filter=True,
-            )
+            if verbatim:
+                # Whisper drops disfluencies unless the prompt shows them, it
+                # stops conditioning on its own cleaned-up earlier text, and it
+                # hears a few seconds at a time: on a whole file it still
+                # swallows short isolated "um"s, so transcribe pause-to-pause.
+                from faster_whisper.audio import decode_audio
+
+                audio = decode_audio(str(input_path), sampling_rate=16000)
+                runs = [
+                    (audio[int(s * 16000):int(e * 16000)], s)
+                    for s, e in self._verbatim_chunks(input_path, audio)
+                ]
+                options = {
+                    "vad_filter": False,
+                    "initial_prompt": "Um, uh, so, I mean, like, you know. We, we were, uh, going to.",
+                    "condition_on_previous_text": False,
+                }
+            else:
+                runs = [(str(input_path), 0.0)]
+                options = {"vad_filter": True}
 
             parsed_segments = []
             parsed_words = []
-            # faster-whisper evaluates lazily. Draining the iterator here keeps
-            # missing CUDA runtime libraries inside the fallback boundary.
-            for seg in segments_iter:
-                seg_data = {
-                    "id": seg.id,
-                    "start": round(seg.start, 3),
-                    "end": round(seg.end, 3),
-                    "text": seg.text.strip(),
-                }
+            transcription_info = None
+            for source, offset in runs:
+                segments_iter, info = model.transcribe(
+                    source,
+                    language=language,
+                    word_timestamps=True,
+                    **options,
+                )
+                transcription_info = transcription_info or info
+                # faster-whisper evaluates lazily. Draining the iterator here keeps
+                # missing CUDA runtime libraries inside the fallback boundary.
+                for seg in segments_iter:
+                    seg_data = {
+                        "id": len(parsed_segments),
+                        "start": round(seg.start + offset, 3),
+                        "end": round(seg.end + offset, 3),
+                        "text": seg.text.strip(),
+                    }
 
-                if seg.words:
-                    words = []
-                    for word in seg.words:
-                        word_entry = {
-                            "word": word.word,
-                            "start": round(word.start, 3),
-                            "end": round(word.end, 3),
-                            "probability": round(word.probability, 3),
-                        }
-                        words.append(word_entry)
-                        parsed_words.append(word_entry)
-                    seg_data["words"] = words
+                    if seg.words:
+                        words = []
+                        for word in seg.words:
+                            word_entry = {
+                                "word": word.word,
+                                "start": round(word.start + offset, 3),
+                                "end": round(word.end + offset, 3),
+                                "probability": round(word.probability, 3),
+                            }
+                            words.append(word_entry)
+                            parsed_words.append(word_entry)
+                        seg_data["words"] = words
 
-                parsed_segments.append(seg_data)
+                    parsed_segments.append(seg_data)
 
-            return parsed_segments, parsed_words, transcription_info
+            duration = len(audio) / 16000 if verbatim else transcription_info.duration
+            return parsed_segments, parsed_words, transcription_info, duration
 
         gpu_fallback_reason = None
         try:
-            segments, word_timestamps, info = _transcribe_on(device, compute_type)
+            segments, word_timestamps, info, duration = _transcribe_on(device, compute_type)
         except Exception as exc:
             if device == "cpu":
                 raise
             gpu_fallback_reason = f"{type(exc).__name__}: {exc}"
             device = "cpu"
             compute_type = "int8"
-            segments, word_timestamps, info = _transcribe_on(device, compute_type)
+            segments, word_timestamps, info, duration = _transcribe_on(device, compute_type)
 
         detected_language = language or info.language
-        duration = info.duration
 
         # Optional diarization pass
         if diarize and self._has_diarization():
@@ -238,6 +269,42 @@ class Transcriber(BaseTool):
             artifacts=[str(output_path)],
             duration_seconds=round(elapsed, 2),
         )
+
+    @staticmethod
+    def _verbatim_chunks(
+        input_path: Path, audio: Any, max_seconds: float = 12.0
+    ) -> list[tuple[float, float]]:
+        """Split at pauses into chunks of at most ``max_seconds``.
+
+        Pauses come from silence_cutter's detector, with the threshold set
+        10 dB under the loud end of the speech so it follows the recording
+        level instead of a fixed -35 dB that marks quiet speech as silence.
+        silencedetect compares peaks, so the margin is smaller than an RMS
+        gap between speech and room tone would suggest.
+        """
+        import numpy as np
+
+        from tools.video.silence_cutter import SilenceCutter
+
+        frames = audio[: len(audio) // 1600 * 1600].reshape(-1, 1600)
+        levels = 20 * np.log10(np.sqrt((frames**2).mean(axis=1)) + 1e-9)
+        threshold = float(np.percentile(levels, 90)) - 10
+        pauses = SilenceCutter()._detect_silence(input_path, round(threshold, 1), 0.3)
+        total = len(audio) / 16000
+
+        bounds = [0.0]
+        previous = None
+        for mid in [(p["start"] + p["end"]) / 2 for p in pauses] + [total]:
+            if mid - bounds[-1] > max_seconds and previous and previous > bounds[-1]:
+                bounds.append(previous)
+            previous = mid
+        bounds.append(total)
+        # Without VAD, Whisper invents words ("Thank you.") in pure room tone.
+        return [
+            (start, end)
+            for start, end in zip(bounds, bounds[1:])
+            if levels[int(start * 10):max(int(end * 10), int(start * 10) + 1)].max() > threshold
+        ]
 
     def _apply_diarization(
         self,
