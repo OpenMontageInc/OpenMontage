@@ -1005,6 +1005,7 @@ class VideoCompose(BaseTool):
             "scale":          <optional float, e.g. 0.5 for a fast draft>,
             "crf":            <optional int, e.g. 18 for a crisp final>,
             "concurrency":    <optional int>,
+            "frames":         <optional "first-last" frame range, inclusive (e.g. "90-299")>,
         }
         """
         bespoke = edit_decisions.get("bespoke") or {}
@@ -1094,6 +1095,8 @@ class VideoCompose(BaseTool):
             cmd.append(f"--crf={bespoke['crf']}")
         if bespoke.get("concurrency"):
             cmd.append(f"--concurrency={bespoke['concurrency']}")
+        if bespoke.get("frames"):
+            cmd.append(f"--frames={bespoke['frames']}")
 
         try:
             # Run from inside the composer dir so npx resolves the local
