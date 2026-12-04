@@ -11,7 +11,7 @@ Hooks below are first drafts in Egyptian Arabic; the full script may refine them
 |---|---|---|---|
 | 1 | توت عنخ آمون كان لسه "بيتكلم" | Documentary explainer · Reel 85 s (+ later 8–10 min YouTube) | **approved (EN+AR) — next: record + produce** |
 | 2 | العيون اللي خوّفت العمال | Short documentary · Reel | idea |
-| 3 | بردية بترد على جاينز | The Verdict · Reel | idea — **next to script** |
+| 3 | بردية بترد على جاينز | The Verdict · Reel | **approved (EN+AR) — script: `channel/episodes/03-papyrus/`** |
 | 4 | الجملة اللي سمعها جاينز | One Sentence · Reel | idea |
 | 5 | المسلسل اللي صحّى الروبوتات | Red String Board · Reel | idea |
 
