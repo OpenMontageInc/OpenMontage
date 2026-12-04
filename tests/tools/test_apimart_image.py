@@ -83,7 +83,17 @@ def test_timeout_then_resume_never_submits_twice(monkeypatch, enabled, tmp_path)
     assert calls == ["POST", "GET", "GET"]
 
 
-@pytest.mark.parametrize("status", ["failed", "unexpected"])
+def test_pending_task_remains_resumable(monkeypatch, enabled):
+    monkeypatch.setattr(module, "request_json", lambda *args, **kwargs: {
+        "code": 200, "data": {"status": "pending"}
+    })
+    job = {"provider": "apimart", "model": "gpt-image-2", "task_id": "task_123"}
+    result = enabled.execute({"resume_job": job, "poll_timeout": 0})
+    assert not result.success and result.data["resume_job"] == job
+    assert "pending" in result.error
+
+
+@pytest.mark.parametrize("status", ["failed", "cancelled", "unexpected"])
 def test_task_errors_keep_resume_id(monkeypatch, enabled, status):
     monkeypatch.setattr(module, "request_json", lambda *args, **kwargs: {
         "code": 200, "data": {"status": status, "error": {"message": "problem"}}

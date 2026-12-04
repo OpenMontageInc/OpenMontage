@@ -152,9 +152,9 @@ class APIMartImage(BaseTool):
                 status = data.get("status")
                 if status == "completed":
                     break
-                if status == "failed":
+                if status in {"failed", "cancelled"}:
                     raise RuntimeError(f"APIMart task failed: {data.get('error') or 'no detail'}")
-                if status not in {"submitted", "processing"}:
+                if status not in {"pending", "submitted", "processing"}:
                     raise RuntimeError(f"Unexpected APIMart task status: {status}")
                 if time.monotonic() >= deadline:
                     raise TimeoutError("APIMart task is still pending; resume with resume_job, do not resubmit")
