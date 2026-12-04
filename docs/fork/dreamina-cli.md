@@ -64,8 +64,13 @@ video từ một ảnh dùng `first_last_frame` với `--ref res:<resourceId>`.
 gửi tác vụ hay tiêu credits. Model và tham số cụ thể vẫn phải qua kiểm tra
 `--dry-run` và báo giá của tài khoản trước khi gửi thật.
 
-## Việc còn chờ
+## Nghiệm thu thật (04/12/2026)
 
-Chạy nghiệm thu với một clip thật và ghi output đã khử thông tin tài khoản,
-chỉ sau khi người dùng duyệt hạn mức credit. Adapter và test offline không
-tự tạo clip thật.
+Sau khi người dùng duyệt hạn mức 90 credits, adapter đã tạo một clip thử
+`seedance_2.0_fast`, `t2v`, 5 giây, 720p, 16:9. `node quote` trả 90 credits;
+`node run` trả đúng `submitId` đã lưu; `operation status` chuyển từ `running`
+sang `succeeded`; `resource download` tạo MP4. `ffprobe` xác nhận H.264
+1280×720, AAC, thời lượng 5,088 giây; FFmpeg giải mã toàn bộ không lỗi.
+Số dư trước và sau lần thử giảm đúng 90 credits. Đây là kết quả của một lần
+nghiệm thu, không phải bảng giá cố định. Không ghi thông tin tài khoản,
+credit token hay ID tác vụ vào tài liệu.

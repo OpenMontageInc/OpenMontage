@@ -91,6 +91,8 @@ class DreaminaCLIVideo(BaseTool):
             )
         except subprocess.TimeoutExpired as exc:
             raise RuntimeError("Dreamina CLI timed out; resume with saved identifiers") from exc
+        if proc.returncode == 20 and args[:2] == ("operation", "wait"):
+            raise RuntimeError("Dreamina wait ended before completion; resume with the saved submit ID")
         lines = [line for line in (proc.stdout or "").splitlines() if line.strip().startswith("{")]
         if not lines:
             raise RuntimeError(f"Dreamina CLI exited {proc.returncode} without JSON")

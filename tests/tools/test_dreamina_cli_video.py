@@ -53,7 +53,7 @@ class FakeCLI:
             data = {"state": "running", "submissionOutcome": "accepted"}
         elif key == ("operation", "wait"):
             if self.wait_timeout:
-                return SimpleNamespace(returncode=20, stdout=json.dumps({"ok": False, "error": {"code": 40012, "message": "wait timed out"}}), stderr="")
+                return SimpleNamespace(returncode=20, stdout="", stderr="")
             data = {"state": "succeeded", "resources": [{"state": "succeeded", "resourceId": "result-resource"}]}
         elif key == ("resource", "download"):
             path = Path(words[words.index("--output") + 1])
@@ -131,6 +131,7 @@ def test_wait_timeout_keeps_original_submit_id(tmp_path, cli):
     cli.wait_timeout = True
     first = tool.execute({**params, "approved_credits": 40})
     assert not first.success
+    assert "saved submit ID" in first.error
     original_id = first.data["resume_job"]["submit_id"]
     assert first.data["resume_job"]["phase"] == "submitted"
     assert len(commands(cli, ("node", "run"))) == 1
