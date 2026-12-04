@@ -58,11 +58,37 @@ trên tài khoản này. Không ghi số dư hoặc thông tin tài khoản vào
 
 `model ls --type video` đã xác nhận các ID `seedance_2.0`,
 `seedance_2.0_fast`, `seedance_2.0_mini`, `seedance_2.5`,
-`seedance_2.5_draft`, `seedance_2.5_flash`. Chế độ t2v là `t2v`;
-video từ một ảnh dùng `first_last_frame` với `--ref res:<resourceId>`.
-`node create video --dry-run` đã xác nhận cú pháp của cả hai chế độ mà không
-gửi tác vụ hay tiêu credits. Model và tham số cụ thể vẫn phải qua kiểm tra
+`seedance_2.5_draft`, `seedance_2.5_flash`. Chế độ text-to-video là `t2v`.
+`node create video --dry-run` đã xác nhận cú pháp `t2v`, `first_last_frame`
+và `m2v` với ba cờ `--ref` lặp lại mà không gửi tác vụ hay tiêu credits.
+Model và tham số cụ thể vẫn phải qua kiểm tra
 `--dry-run` và báo giá của tài khoản trước khi gửi thật.
+
+## Tham chiếu ảnh, audio và video
+
+CLI 1.5.2 có `--mode m2v` (multimodal-to-video) và cho lặp `--ref` theo thứ tự,
+ví dụ `--ref res:<imageId> --ref res:<videoId> --ref res:<audioId>`.
+`resource upload --type image|video|audio` hỗ trợ file địa phương. Khi dùng
+resource của canvas khác, cần khai báo cặp `--resource-source
+<resourceId>@<sourceProjectId>` cho từng resource đó. Một ảnh ở chế độ
+`first_last_frame` là ảnh đầu khung và khóa tỷ lệ đầu ra theo ảnh; hai ảnh
+cùng tỷ lệ lần lượt là khung đầu/cuối. Một ảnh dùng làm tham chiếu với tỷ lệ
+đầu ra do caller chọn, hoặc tổ hợp nhiều loại nguồn, dùng `m2v`.
+
+Giới hạn từ `model ls --type video` trong lần kiểm tra này:
+
+| Model, mode `m2v` | Tổng nguồn | Ảnh | Video | Audio | Điều kiện tối thiểu |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `seedance_2.0_fast` | 1–12 | 0–9 | 0–3 | 0–3 | Ít nhất 1 ảnh hoặc video; audio đơn lẻ không đủ |
+| `seedance_2.0` | 1–12 | 0–9 | 0–3 | 0–3 | Ít nhất 1 ảnh hoặc video |
+| `seedance_2.5` | 1–50 | 0–30 | 0–10 | 0–10 | Ít nhất 1 ảnh, video hoặc audio |
+
+Đây là khả năng của **CLI và model**, không phải của adapter OpenMontage.
+`dreamina_cli_video` hiện hỗ trợ `t2v` và đúng **một file ảnh địa phương**
+trong `first_last_frame`; chưa nối `m2v`, nhiều ảnh, video hay audio. Adapter
+phải trả lỗi rõ ràng nếu caller truyền các tham chiếu chưa hỗ trợ, thay vì
+bỏ qua rồi tạo video chỉ từ prompt. Chưa chạy một tác vụ `m2v` tốn credits;
+quyền truy cập và giá của tác vụ cụ thể vẫn do server xác nhận.
 
 ## Nghiệm thu thật (04/12/2026)
 

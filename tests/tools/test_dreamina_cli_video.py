@@ -259,6 +259,22 @@ def test_registry_and_video_selector_discover_provider():
     assert "dreamina_cli_video" in VideoSelector().fallback_tools
 
 
+@pytest.mark.parametrize("extra", [
+    {"reference_image_paths": ["first.png", "second.png"]},
+    {"reference_video_path": "reference.mp4"},
+    {"reference_audio_path": "reference.wav"},
+    {"reference_image_url": "https://example.com/image.png"},
+    {"references": ["res:example"]},
+])
+def test_unimplemented_references_fail_before_cli_side_effects(monkeypatch, tmp_path, extra):
+    monkeypatch.setattr(DreaminaCLIVideo, "_binary", staticmethod(lambda: "dreamina-canvas"))
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: pytest.fail("CLI called"))
+    params = {**inputs(tmp_path), **extra}
+    result = DreaminaCLIVideo().execute(params)
+    assert not result.success and "m2v references are not implemented" in result.error
+    assert not Path(params["output_path"]).with_suffix(".dreamina-job.json").exists()
+
+
 def test_not_logged_in_is_unavailable(monkeypatch):
     monkeypatch.setattr(DreaminaCLIVideo, "_binary", staticmethod(lambda: "dreamina-canvas"))
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: SimpleNamespace(returncode=0, stdout=json.dumps({"ok": True, "data": {"loggedIn": False}}), stderr=""))

@@ -36,8 +36,13 @@ class DreaminaCLIVideo(BaseTool):
     capability = "video_generation"
     provider = "dreamina"
     capabilities = ["text_to_video", "image_to_video"]
-    supports = {"text_to_video": True, "image_to_video": True}
+    supports = {
+        "text_to_video": True, "image_to_video": True,
+        "multi_reference_video": False, "audio_reference": False,
+        "video_reference": False,
+    }
     best_for = ["Dreamina Canvas video generation with account credits"]
+    not_good_for = ["multiple image references or audio/video references (CLI m2v is not wired into this adapter)"]
     dependencies = ["cmd:dreamina-canvas"]
     install_instructions = "Install the official Dreamina Canvas CLI and sign in."
     agent_skills = ["dreamina-canvas-cli"]
@@ -166,6 +171,25 @@ class DreaminaCLIVideo(BaseTool):
                   "available_credits": available, "resume_job": job}, cost_usd=0.0,
         )
 
+    @staticmethod
+    def _reject_unsupported_references(inputs: dict[str, Any]) -> None:
+        aliases = {
+            "image_path", "image_paths", "image_url", "image_urls",
+            "video_path", "video_paths", "video_url", "video_urls",
+            "audio_path", "audio_paths", "audio_url", "audio_urls",
+            "references", "refs",
+        }
+        supplied = [
+            key for key, value in inputs.items()
+            if value and ((key.startswith("reference_") and key != "reference_image_path")
+                          or key in aliases)
+        ]
+        if supplied:
+            raise ValueError(
+                "Dreamina adapter accepts one local reference_image_path only; "
+                f"CLI m2v references are not implemented ({', '.join(supplied)})"
+            )
+
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
         checkpoint = self._checkpoint_path(inputs)
         job = dict(inputs.get("resume_job") or {})
@@ -176,6 +200,7 @@ class DreaminaCLIVideo(BaseTool):
                 return ToolResult(success=False, error="Unreadable Dreamina checkpoint; do not start a new task")
         previously_quoted = job.get("phase") == "quoted" and isinstance(job.get("quote_credits"), int)
         try:
+            self._reject_unsupported_references(inputs)
             if self.get_status() != ToolStatus.AVAILABLE:
                 raise RuntimeError(self.install_instructions)
             if not job:
