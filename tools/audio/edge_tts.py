@@ -1,7 +1,8 @@
 """Edge-TTS provider: free online TTS via Microsoft Edge TTS service.
 
 No API key required. Uses the same service powering Microsoft Edge's
-"Read Aloud" feature, providing natural-sounding Chinese voices.
+"Read Aloud" feature: natural-sounding neural voices in many languages
+(Chinese, Vietnamese, English and more; `edge-tts --list-voices`).
 
 Warning: This is a free experimental online workflow, not an official
 production SLA-backed API. For formal publishing, prefer manual voiceover,
@@ -49,8 +50,10 @@ class EdgeTTS(BaseTool):
         "\n"
         "No API key required. edge-tts uses Microsoft Edge's free TTS service.\n"
         "\n"
-        "Recommended Chinese voices:\n"
-        "  zh-CN-XiaoxiaoNeural  (female, default)\n"
+        "Example voices (any name from `edge-tts --list-voices` works):\n"
+        "  en-US-AndrewMultilingualNeural (male, default)\n"
+        "  vi-VN-HoaiMyNeural    (Vietnamese, female)\n"
+        "  zh-CN-XiaoxiaoNeural  (female)\n"
         "  zh-CN-YunxiNeural     (male)\n"
         "  zh-CN-XiaoyiNeural    (female, expressive)\n"
         "  zh-HK-HiuGaaiNeural   (Cantonese, female)"
@@ -70,8 +73,8 @@ class EdgeTTS(BaseTool):
         "subtitles": True,
     }
     best_for = [
-        "free Chinese voiceover for MVP/testing",
-        "no-API-key Chinese narration",
+        "free voiceover for MVP/testing in languages Piper covers poorly",
+        "no-API-key narration (Chinese, Vietnamese, ...)",
         "quick prototyping with natural voices",
     ]
     not_good_for = [
@@ -89,8 +92,8 @@ class EdgeTTS(BaseTool):
             "text": {"type": "string", "description": "Text to convert to speech"},
             "voice": {
                 "type": "string",
-                "default": "zh-CN-XiaoxiaoNeural",
-                "description": "Edge TTS voice name (e.g. zh-CN-XiaoxiaoNeural, zh-CN-YunxiNeural)",
+                "default": "en-US-AndrewMultilingualNeural",
+                "description": "Edge TTS voice name (e.g. en-US-AndrewMultilingualNeural, vi-VN-HoaiMyNeural, zh-CN-XiaoxiaoNeural)",
             },
             "rate": {
                 "type": "string",
@@ -143,7 +146,7 @@ class EdgeTTS(BaseTool):
         "calls Microsoft Edge TTS service (free, no API key)",
     ]
     user_visible_verification = [
-        "Listen to generated audio for Mandarin naturalness and pacing",
+        "Listen to generated audio for naturalness and pacing",
         "Check subtitle timing if subtitle_path was provided",
     ]
     quality_score = 0.75
@@ -181,7 +184,7 @@ class EdgeTTS(BaseTool):
         import edge_tts
 
         text = inputs["text"]
-        voice = inputs.get("voice", "zh-CN-XiaoxiaoNeural")
+        voice = inputs.get("voice", "en-US-AndrewMultilingualNeural")
         rate = inputs.get("rate", "+0%")
         volume = inputs.get("volume", "+0%")
         pitch = inputs.get("pitch", "+0Hz")
