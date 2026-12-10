@@ -47,6 +47,15 @@ jobs:
           python -m pip install pytest "Pillow>=10" arabic-reshaper python-bidi imageio-ffmpeg
       - name: Unit tests (no network, no paid calls)
         run: python -m pytest tests/montage_dz -q
+      - name: Shared-contract checks this pipeline depends on
+        # tests/contracts is repo policy (runtime-selection, skill pointers,
+        # pipeline manifests). Those 5 suites plus the skill/manifest contracts
+        # are what a new pipeline must not break.
+        run: |
+          python -m pytest tests/contracts/test_runtime_presentation_contract.py \
+            tests/contracts/test_skill_reference_paths.py \
+            tests/contracts/test_agent_skill_pointers.py \
+            tests/contracts/test_env_example.py -q
 
   render:
     name: Real render + quality gate
