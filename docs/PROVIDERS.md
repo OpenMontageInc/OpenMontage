@@ -1638,3 +1638,7 @@ migration guidance; Vertex and aggregator routes are handled separately.
 Eleven v4 now uses the dialogue contract and Turbo uses its WebSocket transport.
 New provider availability is credential-based, not a live entitlement check.
 Pricing requires current quotes except the explicitly dated HeyGen free promotion.
+
+## OpenRouter (`openrouter_image`, `openrouter_tts`)
+
+Set `OPENROUTER_API_KEY` to unlock opt-in image generation/editing (`openrouter_image`, `POST /api/v1/images`, default `black-forest-labs/flux.2-pro`) and narration TTS (`openrouter_tts`, `POST /api/v1/audio/speech`, default `hexgrad/kokoro-82m` / `af_heart`). Existing defaults (`fal.ai`) keep ranking priority when `FAL_KEY` is also present; select OpenRouter explicitly with `preferred_tool: "openrouter_image"` / `"openrouter_tts"` or `hosting_provider: "openrouter"`. Both tools share `tools/openrouter_media.py`, which sends OpenRouter's optional `HTTP-Referer` and `X-Title` attribution headers (overridable via `OPENROUTER_HTTP_REFERER` and `OPENROUTER_APP_TITLE`).
