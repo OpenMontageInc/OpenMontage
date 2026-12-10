@@ -38,6 +38,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from montage_dz import darja as darja_mod
+from montage_dz import tts_opensource
 from montage_dz.settings import TARGET_LUFS, VOICE_DIR, VOICE_PROFILE_ID, ensure_dirs
 from montage_dz.render import _run, ffmpeg_bin, probe_duration
 
@@ -282,16 +283,6 @@ def narrate(
     """
     preview_only = os.environ.get("MONTAGE_DZ_ALLOW_SILENT_VOICE") == "1"
     profile = profile or load_profile()
-    if profile is None:
-        if preview_only:
-            # Preview runs must still produce a correctly timed track so the
-            # visual cut can be checked; production stays blocked (below).
-            output_path = Path(output_path or (VOICE_DIR / f"{plan['variant_id']}-voice.wav"))
-            work = Path(workdir or tempfile.mkdtemp(prefix="montage_dz_voice_"))
-            print("WARNING: no registered Darja voice — writing preview silence, not narration.")
-            return _silent_placeholder(plan, output_path, work, reason="no voice profile")
-        return NarrationResult(ok=False, status="blocked_no_profile", error="No voice profile registered. Run `montage_dz voice-register`.")
-    key = api_key or os.environ.get("ELEVENLABS_API_KEY")
 
     ensure_dirs()
     work = Path(workdir or tempfile.mkdtemp(prefix="montage_dz_voice_"))
@@ -301,54 +292,101 @@ def narrate(
     beats = plan["beats"]
     segments: list[dict[str, Any]] = []
 
-    if not key or not profile.voice_id or profile.voice_id.startswith("PENDING"):
-        if os.environ.get("MONTAGE_DZ_ALLOW_SILENT_VOICE") == "1":
-            return _silent_placeholder(plan, output_path, work, reason="no voice profile")
-        return NarrationResult(
-            ok=False,
-            status="blocked_missing_voice",
-            error="Voice not available: set ELEVENLABS_API_KEY and register the Darja voice.",
-            voice_id=profile.voice_id,
-        )
+    # 1) Hosted clone (ElevenLabs) when a key + registered voice exist.
+    key = api_key or os.environ.get("ELEVENLABS_API_KEY")
+    use_hosted = bool(
+        profile and key and profile.voice_id and not profile.voice_id.startswith("PENDING")
+    )
 
-    for beat in beats:
-        text = darja_mod.speakable(beat["line"])
-        text = darja_mod.to_darja(text) if isinstance(darja_mod.to_darja(text), str) else text
-        try:
-            data = _post_tts(text, profile, key, timestamps=True)
-        except Exception as exc:
-            return NarrationResult(ok=False, status="tts_error", error=str(exc)[:400], voice_id=profile.voice_id)
+    if use_hosted:
+        for beat in beats:
+            text = darja_mod.speakable(beat["line"])
+            text = darja_mod.to_darja(text) if isinstance(darja_mod.to_darja(text), str) else text
+            try:
+                data = _post_tts(text, profile, key, timestamps=True)
+            except Exception as exc:
+                return NarrationResult(ok=False, status="tts_error", error=str(exc)[:400], voice_id=profile.voice_id)
 
-        audio_b64 = data.get("audio_base64") or ""
-        segment_path = work / f"beat_{beat['index']:02d}.mp3"
-        segment_path.write_bytes(base64.b64decode(audio_b64) if audio_b64 else b"")
-        if not segment_path.stat().st_size:
-            return NarrationResult(ok=False, status="tts_empty", error="empty audio returned", voice_id=profile.voice_id)
+            audio_b64 = data.get("audio_base64") or ""
+            segment_path = work / f"beat_{beat['index']:02d}.mp3"
+            segment_path.write_bytes(base64.b64decode(audio_b64) if audio_b64 else b"")
+            if not segment_path.stat().st_size:
+                return NarrationResult(ok=False, status="tts_empty", error="empty audio returned", voice_id=profile.voice_id)
 
-        alignment = data.get("alignment") or data.get("normalized_alignment") or {}
-        words = _words_from_alignment(alignment)
-        segments.append(
-            {
-                "beat_index": beat["index"],
-                "path": str(segment_path),
-                "seconds": probe_duration(segment_path),
-                "target_seconds": float(beat["seconds"]),
-                "text": text,
-                "words": words,
-            }
-        )
+            alignment = data.get("alignment") or data.get("normalized_alignment") or {}
+            segments.append(
+                {
+                    "beat_index": beat["index"],
+                    "path": str(segment_path),
+                    "seconds": probe_duration(segment_path),
+                    "target_seconds": float(beat["seconds"]),
+                    "text": text,
+                    "words": _words_from_alignment(alignment),
+                }
+            )
+    else:
+        # 2) Keyless open-source engines (Piper, else eSpeak-ng). This is the
+        # default path: no API key, no network, no licence fee.
+        engine = _open_engine(preview_only)
+        if engine is None:
+            if preview_only:
+                print("WARNING: no speech engine — writing preview silence, not narration.")
+                return _silent_placeholder(plan, output_path, work, reason="no voice engine")
+            return NarrationResult(
+                ok=False,
+                status="blocked_no_profile",
+                error=(
+                    "No voice available. Install a keyless engine "
+                    "(`pip install espeakng-loader`) or set ELEVENLABS_API_KEY and "
+                    "register the Darja voice."
+                ),
+            )
+        for beat in beats:
+            text = darja_mod.speakable(beat["line"])
+            spoken = darja_mod.to_darja(text)
+            text = spoken if isinstance(spoken, str) else text
+            segment_path = work / f"beat_{beat['index']:02d}.wav"
+            try:
+                synth = tts_opensource.synthesize(
+                    text,
+                    segment_path,
+                    engine=engine,
+                    target_seconds=float(beat["seconds"]),
+                )
+            except tts_opensource.TTSError as exc:
+                return NarrationResult(ok=False, status="tts_error", error=str(exc)[:400])
+            segments.append(
+                {
+                    "beat_index": beat["index"],
+                    "path": synth.path,
+                    "seconds": synth.seconds,
+                    "target_seconds": float(beat["seconds"]),
+                    "text": text,
+                    "words": synth.words,
+                }
+            )
 
     timeline = _assemble_timeline(segments, beats, work, output_path if align_to_beats else None)
     durations = [s["seconds"] for s in segments]
     return NarrationResult(
         ok=True,
         audio_path=str(output_path) if Path(output_path).exists() else timeline.get("path"),
-        duration=round(sum(durations), 2),
+        # The assembled track is padded/trimmed to the beat timeline, so its
+        # length can differ from the sum of the raw clips.
+        duration=round(sum(float(b["seconds"]) for b in beats), 2),
         audio_paths=[s["path"] for s in segments],
         word_timings=timeline["word_timings"],
-        voice_id=profile.voice_id,
-        model=profile.model_id,
+        voice_id=(profile.voice_id if use_hosted else f"opensource:{engine}"),
+        model=(profile.model_id if use_hosted else f"opensource:{engine}"),
     )
+
+
+def _open_engine(preview_only: bool) -> Optional[str]:
+    """Pick a local engine; None when nothing usable is installed."""
+    try:
+        return tts_opensource.resolve_engine()
+    except Exception:
+        return None
 
 
 def _words_from_alignment(alignment: dict[str, Any]) -> list[dict[str, Any]]:

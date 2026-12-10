@@ -72,3 +72,10 @@ def test_speakable_keeps_brand_words():
     # Latin brand tokens must survive untouched.
     out = darja.speakable("UNIQUE 2500 دج")
     assert "UNIQUE" in out
+
+
+def test_written_msa_connectives_are_flagged():
+    """Regression: a rendered hook opened with "لهذا" and passed every check."""
+    for phrase in ("لهذا", "لذلك", "حيث", "بينما"):
+        assert darja.find_msa_markers(f"{phrase} العائلات راهم يشريو"), phrase
+    assert darja.find_msa_markers("العائلات كامل راهم يوصيو بيه — وعلاش؟") == []

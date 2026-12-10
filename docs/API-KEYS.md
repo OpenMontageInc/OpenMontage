@@ -6,15 +6,34 @@ videos; the rest unlock publishing, voice cloning and research.
 
 ---
 
-## 1. Required to produce a video with voice
+## 1. Voice-over — no key required (open source)
+
+The studio speaks through a **local, keyless engine** by default:
+
+| Engine | Install | Voice | Quality |
+|---|---|---|---|
+| `espeak` (default) | `pip install espeakng-loader` (GPL-3.0) | built-in Arabic `ar` | intelligible, clearly synthetic |
+| `piper` (optional) | a Piper Arabic model + `MONTAGE_DZ_PIPER_MODEL` | neural VITS | natural |
+
+Pick one with `MONTAGE_DZ_VOICE_ENGINE=auto|espeak|piper`. `auto` prefers Piper
+when a model is installed, then eSpeak-ng. Neither engine calls the network.
+
+```bash
+pip install espeakng-loader
+python -m montage_dz produce blender          # voice-over included, zero keys
+```
+
+Optional upgrade — a hosted clone that can carry a real Algerian accent:
 
 | Secret | Where to get it | What it unlocks | Cost |
 |---|---|---|---|
-| `ELEVENLABS_API_KEY` | elevenlabs.io → Profile → API keys | Cloning the Darja narrator once + all narration | Starter $6/mo (commercial licence); ~$0.06–0.15 per video |
+| `ELEVENLABS_API_KEY` | elevenlabs.io → Profile → API keys | cloning a licensed Darja narrator for more natural delivery | Starter $6/mo; ~$0.06–0.15 per video |
 
-Without it the studio still plans, renders and gates videos — but the sound is a
-placeholder, and the run report marks it `blocked_no_profile`. This is deliberate:
-a wrong voice is worse than a missing one.
+When the key **and** a registered voice profile exist, the hosted clone takes over
+automatically; otherwise the open-source engine is used. eSpeak-ng reads MSA
+rules, so a Darija script with French loanwords (بلوتوث/بطارية) is pronounced
+letter-by-letter rather than with a native accent — that is the honest trade for
+zero cost and zero dependency.
 
 ## 2. Required for automatic public posting on TikTok
 

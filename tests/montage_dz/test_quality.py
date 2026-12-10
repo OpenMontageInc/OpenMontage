@@ -178,3 +178,48 @@ def test_shipped_fonts_can_draw_the_presentation_forms_we_emit(product, brand):
         assert textkit.font_supports(chosen, sample), chosen
         # And the default faces themselves must be usable for Arabic text.
     assert textkit.font_supports(textkit.DEFAULT_FONT, "المشكل جودة")
+
+
+def test_spec_numbers_from_features_are_verified_facts(product, brand):
+    """Regression: "محرك 500 واط" was flagged as an unverified claim."""
+    from montage_dz import creative
+
+    plan = creative.plan_campaign(product, brand, count=1, target_seconds=120, seed=5)["plans"][0]
+    report = quality.review_plan(plan, product, brand, write=False)
+    bad = [f for f in report.findings if f.check == "claims"]
+    assert not bad, [f.message for f in bad]
+    assert report.verdict in {"ship", "review"}
+
+
+def test_an_invented_number_is_still_flagged(product, brand):
+    from montage_dz import creative
+
+    plan = creative.plan_campaign(product, brand, count=1, target_seconds=60, seed=5)["plans"][0]
+    plan["beats"][2]["line"] = "أكثر من 9500 زبون شراو هاد المنتوج"
+    report = quality.review_plan(plan, product, brand, write=False)
+    warns = [f for f in report.findings if f.check == "claims"]
+    assert warns and any("9500" in f.message for f in warns)
+
+
+def test_price_card_budget_is_enforced(product, brand):
+    """Regression: a filler "anchor" beat turned the price card into 5 shots."""
+    from montage_dz import creative
+
+    for seed in (4, 5, 8, 13):
+        plan = creative.plan_campaign(product, brand, count=1, target_seconds=120, seed=seed)["plans"][0]
+        kinds = [s["kind"] for s in plan["shots"]]
+        assert kinds.count("price") <= 2, (seed, kinds.count("price"))
+        report = quality.review_plan(plan, product, brand, write=False)
+        assert report.verdict != "block", [f.message for f in report.findings]
+
+
+def test_layout_budget_blocks_a_price_list(product, brand):
+    from montage_dz import creative
+
+    plan = creative.plan_campaign(product, brand, count=1, target_seconds=120, seed=4)["plans"][0]
+    # Simulate the old defect: many price shots.
+    for shot in plan["shots"]:
+        shot["kind"] = "price"
+    report = quality.QAReport(variant_id="price-list")
+    quality.judge_layout_budget(report, plan)
+    assert any(f.check == "layout_budget" and f.status == quality.BLOCK for f in report.findings)

@@ -1,0 +1,61 @@
+{
+  "variant_id": "blender-v1",
+  "verdict": "ship",
+  "score": 100.0,
+  "findings": [],
+  "metrics": {
+    "duration": 120.0,
+    "width": 1080,
+    "height": 1920,
+    "fps": 30.0,
+    "bitrate_kbps": 1148,
+    "video_codec": "h264",
+    "audio_codec": "aac",
+    "delivery_note": "TikTok re-encodes at upload; sources in the 6-14 Mbps range are comfortable. this export: 1148 kbps",
+    "bits_per_pixel": 0.0185,
+    "safe_zone": {
+      "top_px": 220,
+      "bottom_px": 360,
+      "caption_style": "word_pop",
+      "burned": false
+    },
+    "loudness": {
+      "integrated_lufs": -14.1,
+      "true_peak_db": -0.86
+    },
+    "hook": {
+      "hook_id": "before_after",
+      "hook_line": "شوف الفرق بين قبل وبعد… بلا ما نهدرو بزاف",
+      "hook_seconds": 4.0
+    },
+    "pacing": {
+      "longest_beat_seconds": 3.22,
+      "beats_in_first_10s": 5,
+      "repeated_adjacent_layouts": 0,
+      "beat_count": 19,
+      "shot_count": 39,
+      "longest_shot_seconds": 3.22
+    },
+    "darja": {
+      "darja_score": 0.861,
+      "msa_lines": [],
+      "rewritten_msa_lines": [],
+      "replacements": 6
+    },
+    "claims": {
+      "found": 0,
+      "unverified": 0,
+      "forbidden_hits": []
+    },
+    "repeated_lines": 0,
+    "layout_budget": {
+      "price_shots": 1,
+      "cta_shots": 2
+    },
+    "variety": {
+      "checked": true,
+      "duplicate_signatures": 0,
+      "unique_hooks": 1
+    }
+  }
+}

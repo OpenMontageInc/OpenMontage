@@ -95,6 +95,12 @@ def to_darja(text: str, *, keep_report: bool = False) -> str | DarjaReport:
 
 
 _MSA_MARKERS = (
+    # "لهذا/لذلك/حيث/بينما" are written-MSA connectives; an Algerian narrator
+    # says "علاش/خاطر/بصح" instead. Found by reading a rendered hook.
+    "لهذا",
+    "لذلك",
+    "حيث",
+    "بينما",
     "الذي",
     "التي",
     "سوف",

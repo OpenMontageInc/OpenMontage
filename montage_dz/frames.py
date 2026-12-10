@@ -129,8 +129,15 @@ def build_backdrop(recipe: FrameRecipe, brand: BrandKit) -> Image.Image:
 
     if recipe.photo and Path(recipe.photo).exists():
         with Image.open(recipe.photo) as src:
-            atmosphere = _cover(src.convert("RGB"), (W, H)).filter(ImageFilter.GaussianBlur(46))
-        bg = Image.blend(bg, atmosphere, 0.45)
+            # A 46px blur leaves readable blobs of the photo (measured: the
+            # blender's fruit turned the type frames into brown smudges). Blur at
+            # a reduced size, then blow it back up: cheap and genuinely abstract.
+            small = _cover(src.convert("RGB"), (W // 8, H // 8))
+            atmosphere = small.filter(ImageFilter.GaussianBlur(14)).resize((W, H), Image.BILINEAR)
+        # Type-only frames need a quieter bed than photo frames so the headline
+        # stays the single focal point.
+        mix = 0.22 if recipe.kind == "kinetic" else 0.42
+        bg = Image.blend(bg, atmosphere, mix)
 
     if recipe.kind in ("product", "demo", "zoom", "cta", "comparison"):
         bg = _shade(bg, 0.6)

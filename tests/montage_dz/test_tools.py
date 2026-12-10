@@ -122,21 +122,27 @@ def test_publish_without_a_token_queues_a_full_package(product_dir, tmp_path, mo
     assert result.data["mode"] == "queue"
 
 
-def test_voice_blocks_in_production_but_previews_with_silence(product_dir, monkeypatch):
+def test_voice_works_without_any_api_key(product_dir, monkeypatch, tmp_path):
+    """The narration path is keyless: a local engine must voice the plan."""
+    from montage_dz import tts_opensource
+
     plan = registry.get("dz_creative_plan").execute(
         {"product": str(product_dir), "variants": 1, "target_seconds": 8, "seed": 6}
     ).data["plans"][0]
     monkeypatch.delenv("ELEVENLABS_API_KEY", raising=False)
     monkeypatch.delenv("MONTAGE_DZ_ALLOW_SILENT_VOICE", raising=False)
 
-    blocked = registry.get("dz_voice_narrate").execute({"plan": plan})
-    assert blocked.success is False
-    assert blocked.error
-
-    preview = registry.get("dz_voice_narrate").execute({"plan": plan, "allow_placeholder": True})
-    assert preview.success
-    assert preview.data["status"] == "silent_placeholder"
-    assert preview.data["duration"] > 0
+    result = registry.get("dz_voice_narrate").execute(
+        {"plan": plan, "output_path": str(tmp_path / "voice.wav"), "allow_placeholder": True}
+    )
+    if tts_opensource.espeak_available():
+        assert result.success, result.error
+        assert result.data["status"] == "ok"
+        assert result.data["voice_id"].startswith("opensource:")
+        assert result.data["duration"] > 0
+    else:
+        assert result.success  # preview silence when no engine is installed
+        assert result.data["status"] == "silent_placeholder"
 
 
 def test_research_summarises_the_corpus():

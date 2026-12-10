@@ -44,7 +44,7 @@ jobs:
           sudo apt-get update && sudo apt-get install -y ffmpeg
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
-          python -m pip install pytest "Pillow>=10" arabic-reshaper python-bidi imageio-ffmpeg
+          python -m pip install pytest "Pillow>=10" arabic-reshaper python-bidi imageio-ffmpeg espeakng-loader
       - name: Unit tests (no network, no paid calls)
         run: python -m pytest tests/montage_dz -q
       - name: Shared-contract checks this pipeline depends on
@@ -71,7 +71,7 @@ jobs:
           sudo apt-get update && sudo apt-get install -y ffmpeg
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
-          python -m pip install pytest "Pillow>=10" arabic-reshaper python-bidi imageio-ffmpeg
+          python -m pip install pytest "Pillow>=10" arabic-reshaper python-bidi imageio-ffmpeg espeakng-loader
       - name: End-to-end render test
         env:
           MONTAGE_DZ_RENDER_TESTS: "1"

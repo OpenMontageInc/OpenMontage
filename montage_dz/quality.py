@@ -391,13 +391,69 @@ def judge_claims(report: QAReport, plan: dict[str, Any], product: Product, brand
                            evidence=unverified, fix="remove the claim or add the fact"))
     if forbidden:
         report.add(Finding("claims", BLOCK, "forbidden brand claims present: " + ", ".join(forbidden)))
-    # Any number spoken that isn't the price is suspicious.
-    price = str(facts.get("price", ""))
+    # Any number spoken that is not traceable to a verified fact is suspicious.
+    #
+    # Product specs ("محرك 500 واط", "كأس 600 مل") are legitimate: they come from
+    # product.features, so they ARE verified facts. The earlier version compared
+    # every number against the price alone and flagged them, which is a false
+    # positive that would train the operator to ignore the claims judge.
+    price = str(facts.get("price", "")).replace(".", "").replace(",", "")
+    known_numbers = set()
+    for key, value in facts.items():
+        if key in {"price", "currency"}:
+            continue
+        for number in re.findall(r"\d[\d.,]*", str(value)):
+            known_numbers.add(number.replace(".", "").replace(",", ""))
+    if price:
+        known_numbers.add(price)
+
     for beat in plan.get("beats", []):
-        for number in re.findall(r"\d[\d.,]*", beat.get("line", "")):
+        line = beat.get("line", "")
+        for number in re.findall(r"\d[\d.,]*", line):
             compact = number.replace(".", "").replace(",", "")
-            if price and compact not in price.replace(".", "").replace(",", "") and len(compact) >= 3:
-                report.add(Finding("claims", WARN, f"number {number} in '{beat['line'][:32]}…' is not the product price"))
+            if len(compact) < 3:
+                continue
+            if compact in known_numbers:
+                continue
+            report.add(
+                Finding(
+                    "claims",
+                    WARN,
+                    f"number {number} in '{line[:32]}…' is not in product.json",
+                    fix="add the number to a verified fact (feature, guarantee, price) or remove it",
+                )
+            )
+
+
+def judge_layout_budget(report: QAReport, plan: dict[str, Any]) -> None:
+    """One price card and one CTA card per ad.
+
+    Measured on a rendered 120s ad: the filler pool inserted an "anchor" beat
+    whose kind is `price`, so the price card appeared on five shots and the ad
+    read as a price list. A card repeated n times stops being an emphasis.
+    """
+    shots = plan.get("shots") or []
+    cards = [s.get("kind") for s in shots if s.get("kind") in {"price", "cta"}]
+    price_shots = cards.count("price")
+    cta_shots = cards.count("cta")
+    report.metrics["layout_budget"] = {"price_shots": price_shots, "cta_shots": cta_shots}
+    if price_shots > 4:
+        report.add(
+            Finding(
+                "layout_budget",
+                BLOCK,
+                f"the price card shows on {price_shots} shots; it must be one short beat",
+                fix="drop extra price/anchor beats from the plan",
+            )
+        )
+    elif price_shots > 2:
+        report.add(
+            Finding("layout_budget", WARN, f"price card on {price_shots} shots (expected 1-2)")
+        )
+    if cta_shots > 6:
+        report.add(
+            Finding("layout_budget", WARN, f"CTA card on {cta_shots} shots; keep it to the closing beat")
+        )
 
 
 def judge_repetition(report: QAReport, plan: dict[str, Any]) -> None:
@@ -466,6 +522,7 @@ def review_video(
     judge_darja(report, plan)
     judge_claims(report, plan, product, brand)
     judge_repetition(report, plan)
+    judge_layout_budget(report, plan)
     judge_variety(report, plan, siblings)
     report.finalize()
     if write:
@@ -485,6 +542,7 @@ def review_plan(plan: dict[str, Any], product: Product, brand: BrandKit,
     judge_darja(report, plan)
     judge_claims(report, plan, product, brand)
     judge_repetition(report, plan)
+    judge_layout_budget(report, plan)
     judge_variety(report, plan, siblings)
     judge_safe_zone(report, plan.get("captions", []), plan.get("caption_style", "pill_bottom"))
     report.finalize()

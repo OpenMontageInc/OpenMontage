@@ -23,3 +23,5 @@ pythainlp>=5.0         # Thai word segmentation for karaoke captions
 arabic-reshaper>=3.0   # Arabic presentation forms for PIL text
 python-bidi>=0.4.2     # RTL reordering of shaped Arabic runs
 imageio-ffmpeg>=0.5    # static FFmpeg binary for environments without system ffmpeg
+# Keyless Arabic speech (GPL-3.0, fully offline). Piper models are optional.
+espeakng-loader>=0.2.4

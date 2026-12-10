@@ -141,9 +141,11 @@ Diagnose in this order — each step is cheap:
 2. **Retention curve from TikTok Studio** — if the drop is at 0–3s, it is the hook;
    at 3–10s, it is the promise (the pain/benefit does not match the audience);
    after 30s, the middle is too thin (add a comparison or objection beat earlier).
-3. **Voice** — if comments say "هذا صوت روبوت" or the dialect feels off, the
-   reference audio is the fix, not the model settings. Re-record 90 seconds with a
-   real Darja speaker in a quiet room.
+3. **Voice** — if comments say "هذا صوت روبوت", you are hearing eSpeak-ng. Install
+   a Piper Arabic model (`MONTAGE_DZ_PIPER_MODEL`) or set `ELEVENLABS_API_KEY`
+   plus a licensed voice profile; both take over automatically. Also check the
+   script: eSpeak-ng pronounces French loanwords (بلوتوث، بطارية) letter by letter,
+   so a Darija rewrite can matter more than the engine.
 4. **Claims** — if comments challenge a number, check `product.json`. An invented
    number destroys trust faster than a weak hook.
 5. **Timing** — compare the first-48h views of each slot in the audit log. If a
@@ -178,7 +180,8 @@ into nine crops of one edit.
 | Item | Cost |
 |---|---|
 | Planning, frames, render, QA, scheduling | $0 (local CPU + FFmpeg) |
-| Voice-over (ElevenLabs, ~320 words, Multilingual v2) | ≈ $0.06–0.15 |
+| Voice-over — eSpeak-ng (default) | $0 |
+| Voice-over — ElevenLabs clone (optional, if a key is set) | ≈ $0.06–0.15 |
 | Music | $0 (generated) |
 
 Three videos a day ≈ $0.20–0.45/day in voice credits plus runner minutes.
@@ -186,7 +189,8 @@ Three videos a day ≈ $0.20–0.45/day in voice credits plus runner minutes.
 ## 10. Legal and platform hygiene
 
 - **Voice consent**: never clone a voice without written permission. The profile
-  stores speaker, rights, date, source and an evidence path.
+  stores speaker, rights, date, source and an evidence path. The default
+  eSpeak-ng voice is synthetic and carries no consent question.
 - **Music**: generated locally, no third-party licence.
 - **AI disclosure**: `is_aigc: true`.
 - **Claims**: only what the seller can prove. Medical, absolute and superlative

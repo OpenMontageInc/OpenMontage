@@ -37,6 +37,11 @@ class DzVoiceNarrate(BaseTool):
         "properties": {
             "plan": {"type": "object", "description": "a plan dict from dz_creative_plan"},
             "profile_id": {"type": "string", "default": "dz-narrator-v1"},
+            "engine": {
+                "type": "string",
+                "enum": ["auto", "espeak", "piper"],
+                "description": "local engine; the hosted clone is used only when a key AND a profile exist",
+            },
             "output_path": {"type": "string"},
             "allow_placeholder": {"type": "boolean", "default": False},
         },
@@ -72,6 +77,12 @@ class DzVoiceNarrate(BaseTool):
             import os
 
             os.environ["MONTAGE_DZ_ALLOW_SILENT_VOICE"] = "1"
+
+        engine = inputs.get("engine")
+        if engine:
+            import os as _os
+
+            _os.environ["MONTAGE_DZ_VOICE_ENGINE"] = str(engine)
 
         result = voice.narrate(
             plan,

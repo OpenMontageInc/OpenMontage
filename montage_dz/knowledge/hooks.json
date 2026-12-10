@@ -20,7 +20,11 @@
         "شحال من واحد سقساني على {product}… درك نجاوبكم كامل",
         "ما تحكمش على {product} قبل ما تشوف هاد الـ 20 ثانية"
       ],
-      "pairs_with": ["demo_satisfaction", "countdown_list", "myth_buster"],
+      "pairs_with": [
+        "demo_satisfaction",
+        "countdown_list",
+        "myth_buster"
+      ],
       "strength": 0.86
     },
     {
@@ -32,7 +36,11 @@
         "إذا {pain} راه يقتل فيك الوقت، اقرا هاد الشي",
         "أنا تانيت كنت كيفك، حتى لقيت {product}"
       ],
-      "pairs_with": ["problem_solution", "ugc_testimonial", "story_mini"],
+      "pairs_with": [
+        "problem_solution",
+        "ugc_testimonial",
+        "story_mini"
+      ],
       "strength": 0.9
     },
     {
@@ -44,7 +52,11 @@
         "قبل: {pain} — بعد: {benefit}",
         "الفرق ماشي في السومة، الفرق في النتيجة"
       ],
-      "pairs_with": ["problem_solution", "comparison_grid", "demo_satisfaction"],
+      "pairs_with": [
+        "problem_solution",
+        "comparison_grid",
+        "demo_satisfaction"
+      ],
       "strength": 0.88
     },
     {
@@ -56,7 +68,11 @@
         "هذا أول انطباع، بلا مونتاج وبلا كذب",
         "قلت نجربو غير مرة… وراني عاودت طلبت"
       ],
-      "pairs_with": ["unboxing_asmr", "ugc_testimonial", "lifestyle_scene"],
+      "pairs_with": [
+        "unboxing_asmr",
+        "ugc_testimonial",
+        "lifestyle_scene"
+      ],
       "strength": 0.84
     },
     {
@@ -68,7 +84,11 @@
         "حسبتها: {price} {currency}… وأرخص من الحلول الأخرى",
         "السومة ماشي هي المشكل، المشكل تلقى الجودة"
       ],
-      "pairs_with": ["price_reveal", "offer_stack", "countdown_list"],
+      "pairs_with": [
+        "price_reveal",
+        "offer_stack",
+        "countdown_list"
+      ],
       "strength": 0.82
     },
     {
@@ -80,21 +100,31 @@
         "حاجة واحدة ما كانش عندك في دارك… درك راهي هنا",
         "شوف هاد التفصيل الصغير لي يفرق كلش"
       ],
-      "pairs_with": ["demo_satisfaction", "unboxing_asmr", "comparison_grid"],
+      "pairs_with": [
+        "demo_satisfaction",
+        "unboxing_asmr",
+        "comparison_grid"
+      ],
       "strength": 0.8
     },
     {
       "id": "social_proof",
       "name": "دليل اجتماعي",
-      "line": "لهذا {audience} راهم يوصيو بيه لبعضاهم",
+      "line": "{audience} كامل راهم يوصيو بيه لبعضاهم — وعلاش؟",
       "alt": [
         "الطلبيات راهم يتلاحقو على {product} هاد السيمانة",
         "كي يجيك واحد يقولك 'وين شريتو؟' راك عرفت بلي يخدم",
         "الكومنتير كامل يسقسي على نفس الحاجة… هذا جوابي"
       ],
-      "pairs_with": ["ugc_testimonial", "countdown_list", "offer_stack"],
+      "pairs_with": [
+        "ugc_testimonial",
+        "countdown_list",
+        "offer_stack"
+      ],
       "strength": 0.78,
-      "requires_fact": ["demand_evidence"]
+      "requires_fact": [
+        "demand_evidence"
+      ]
     },
     {
       "id": "myth_buster",
@@ -105,7 +135,11 @@
         "ما تشريش {category} قبل ما تعرف هاد الـ3 حوايج",
         "الحقيقة على {category} لي ما يقولهالكش حتى واحد"
       ],
-      "pairs_with": ["myth_buster", "comparison_grid", "countdown_list"],
+      "pairs_with": [
+        "myth_buster",
+        "comparison_grid",
+        "countdown_list"
+      ],
       "strength": 0.81
     },
     {
@@ -117,7 +151,11 @@
         "أول مرة جربت، ما كنتش متأكد… شوف النتيجة",
         "هاد الحكاية قصيرة، بصح النتيجة كبيرة"
       ],
-      "pairs_with": ["story_mini", "lifestyle_scene", "ugc_testimonial"],
+      "pairs_with": [
+        "story_mini",
+        "lifestyle_scene",
+        "ugc_testimonial"
+      ],
       "strength": 0.83
     }
   ],

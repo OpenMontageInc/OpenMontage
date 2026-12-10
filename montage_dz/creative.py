@@ -409,7 +409,7 @@ _TERMINAL_ROLES = {"price", "cta", "outro", "urgency"}
 _CONTENT_POOL_ROLES = [
     "demo", "payment", "item_1", "delivery_trust", "detail", "order_1",
     "comparison", "warranty", "item_2", "order_2", "value", "reassure",
-    "truth", "order_3", "item_3", "callout", "anchor", "proof", "result", "objection",
+    "truth", "order_3", "item_3", "callout", "proof", "result", "objection",
 ]
 
 # Roles that only need the offer fields (no product feature), with their kind.
@@ -421,7 +421,9 @@ _OFFER_BEATS = {
     "order_2": "kinetic",
     "order_3": "kinetic",
     "reassure": "product",
-    "callout": "cta",
+    # The CTA card is a one-per-ad element; a filler callout is spoken over a
+    # type frame so a second card does not compete with the real CTA.
+    "callout": "kinetic",
 }
 
 
