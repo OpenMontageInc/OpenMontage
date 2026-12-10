@@ -37,10 +37,14 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
+      # tests/montage_dz/test_tools.py calls registry.discover(), which imports
+      # every tool in the repo, so the full runtime requirements are needed —
+      # not just the packages montage_dz itself imports.
       - run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
           python -m pip install --upgrade pip
-          python -m pip install pytest "Pillow>=10" arabic-reshaper python-bidi pyyaml jsonschema requests imageio-ffmpeg
+          python -m pip install -r requirements.txt
+          python -m pip install pytest "Pillow>=10" arabic-reshaper python-bidi imageio-ffmpeg
       - name: Unit tests (no network, no paid calls)
         run: python -m pytest tests/montage_dz -q
 
@@ -57,7 +61,8 @@ jobs:
       - run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
           python -m pip install --upgrade pip
-          python -m pip install pytest "Pillow>=10" arabic-reshaper python-bidi pyyaml jsonschema requests imageio-ffmpeg
+          python -m pip install -r requirements.txt
+          python -m pip install pytest "Pillow>=10" arabic-reshaper python-bidi imageio-ffmpeg
       - name: End-to-end render test
         env:
           MONTAGE_DZ_RENDER_TESTS: "1"
