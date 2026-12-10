@@ -1,0 +1,161 @@
+name: Montage DZ — daily ads
+
+# Produces today's short-form Darja ads for the freshest product folder and
+# publishes them into the evening peak windows.
+#
+# Cadence: three times a day, each run builds the videos and schedules them.
+#   • Morning run (06:10 DZ) builds the day's three videos and queues them.
+#   • The 20:30 DZ run posts the 21:00 video (the strongest window).
+#   • Manual runs are always available from the Actions tab.
+#
+# Required secrets (see docs/API-KEYS.md):
+#   ELEVENLABS_API_KEY        voice cloning + narration
+#   TIKTOK_ACCESS_TOKEN       publishing (optional; without it, packages are queued)
+#   TIKTOK_REFRESH_TOKEN      keeps the access token alive (optional)
+#   TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET   only for the refresh step
+
+on:
+  schedule:
+    # 05:10 UTC = 06:10 Africa/Algiers — build the day's creative
+    - cron: "10 5 * * *"
+    # 19:30 UTC = 20:30 Africa/Algiers — publish into the post-Isha peak
+    - cron: "30 19 * * *"
+  workflow_dispatch:
+    inputs:
+      product:
+        description: "Product slug (empty = newest folder in montage_dz_data/products)"
+        required: false
+        default: ""
+      variants:
+        description: "How many videos"
+        required: false
+        default: "3"
+      target_seconds:
+        description: "Target duration in seconds"
+        required: false
+        default: "120"
+      publish_mode:
+        description: "auto | direct | draft | queue"
+        required: false
+        default: "auto"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: montage-dz-daily
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  produce:
+    name: Produce + publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MONTAGE_DZ_DATA_DIR: ${{ github.workspace }}/montage_dz_data
+      MONTAGE_DZ_FFMPEG: /usr/bin/ffmpeg
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
+      TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+      TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+      TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+      TIKTOK_TOKEN_EXPIRES_AT: ${{ vars.TIKTOK_TOKEN_EXPIRES_AT }}
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: ${{ github.workspace }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-freefont-ttf
+          ffmpeg -version | head -1
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install "Pillow>=10" arabic-reshaper python-bidi imageio-ffmpeg requests
+
+      # The brand kit, the registered voice profile, the product photos and any
+      # analytics exports are NOT in Git (they are personal/binary). They are
+      # restored from the Actions cache so the same voice is reused every day.
+      - name: Restore studio data (brand, voice profile, products, analytics)
+        uses: actions/cache/restore@v4
+        with:
+          path: montage_dz_data
+          key: montage-dz-data-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            montage-dz-data-${{ github.ref_name }}-
+            montage-dz-data-
+
+      - name: Bootstrap the studio on first run
+        run: |
+          python -m montage_dz init
+          if [ ! -f montage_dz_data/voice/dz-narrator-v1.json ]; then
+            echo "::warning::No Darja voice profile registered yet. Videos will render with placeholder audio."
+            echo "::warning::Run 'python -m montage_dz voice-register ...' locally, then upload montage_dz_data/voice/ as the cache."
+          fi
+          python -m montage_dz doctor || true
+
+      - name: Refresh the TikTok token (optional)
+        if: ${{ env.TIKTOK_REFRESH_TOKEN != '' && env.TIKTOK_CLIENT_KEY != '' }}
+        env:
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+        run: python scripts/tiktok_refresh.py
+
+      - name: Build today's videos
+        id: build
+        env:
+          VARIANTS: ${{ github.event.inputs.variants || '3' }}
+          TARGET: ${{ github.event.inputs.target_seconds || '120' }}
+          SLUG: ${{ github.event.inputs.product || '' }}
+          MODE: ${{ github.event.inputs.publish_mode || 'auto' }}
+        run: |
+          if [ -n "$SLUG" ]; then
+            python -m montage_dz produce "$SLUG" \
+              --variants "$VARIANTS" --seconds "$TARGET" \
+              --publish-mode "$MODE" --days 1
+          else
+            python -m montage_dz daily --per-product "$VARIANTS" \
+              --publish-mode "$MODE" --days 1
+          fi
+
+      - name: Summarise the run
+        if: always()
+        run: |
+          python scripts/montage_dz_summary.py >> "$GITHUB_STEP_SUMMARY" || echo "No run report produced." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload renders, QA reports and the publish queue
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: montage-dz-${{ github.run_id }}
+          path: |
+            montage_dz_data/jobs
+            montage_dz_data/qa
+            montage_dz_data/publishing
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Save studio data (voice profile, brand, analytics)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: montage_dz_data
+          key: montage-dz-data-${{ github.ref_name }}-${{ github.run_id }}

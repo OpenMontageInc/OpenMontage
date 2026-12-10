@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "timezone": "Africa/Algiers",
+  "note": "Publishing windows for an Algeria-only audience. Base windows combine TikTok/Reels peak-hour studies (evening 18:00-23:00 local, Friday/Saturday strongest) with the Algerian weekend (Friday-Saturday) and the post-Isha scroll spike. The audience monitor adjusts these with observed data and never lets two posts of the same product fall closer than min_gap_minutes.",
+  "slots": [
+    {"id": "dz_afternoon", "label": "العشية", "start": "14:30", "end": "16:00", "days": ["fri", "sat", "sun", "mon", "tue", "wed", "thu"], "base_score": 0.55},
+    {"id": "dz_commute", "label": "وقت الرجوع للدار", "start": "17:00", "end": "18:30", "days": ["sun", "mon", "tue", "wed", "thu"], "base_score": 0.72},
+    {"id": "dz_prime", "label": "الذروة الأولى", "start": "19:00", "end": "20:30", "days": ["sun", "mon", "tue", "wed", "thu", "fri", "sat"], "base_score": 0.9},
+    {"id": "dz_after_isha", "label": "بعد العشاء", "start": "21:00", "end": "22:30", "days": ["sun", "mon", "tue", "wed", "thu", "fri", "sat"], "base_score": 1.0},
+    {"id": "dz_late", "label": "السهرة", "start": "22:30", "end": "23:59", "days": ["thu", "fri", "sat"], "base_score": 0.85},
+    {"id": "dz_weekend_morning", "label": "صباح الجمعة/السبت", "start": "10:00", "end": "12:00", "days": ["fri", "sat"], "base_score": 0.6}
+  ],
+  "day_weights": {
+    "fri": 1.22,
+    "sat": 1.18,
+    "thu": 1.1,
+    "sun": 1.02,
+    "wed": 0.95,
+    "tue": 0.93,
+    "mon": 0.88
+  },
+  "avoid_windows": [
+    {"start": "00:30", "end": "05:30", "reason": "digital dead zone"},
+    {"start": "12:00", "end": "13:30", "reason": "lunch, low scroll"}
+  ],
+  "min_gap_minutes": 210,
+  "max_posts_per_day": 3,
+  "ramadan_shift": {"start_delta_minutes": 90, "note": "During Ramadan the second scroll peak moves after Iftar; shift evening slots later."}
+}

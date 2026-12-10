@@ -18,3 +18,8 @@ watchfiles>=0.21
 
 websockets>=14.0       # Eleven v4 Turbo and realtime audio transports
 pythainlp>=5.0         # Thai word segmentation for karaoke captions
+
+# --- Montage DZ (Algerian Darja ad studio) ---
+arabic-reshaper>=3.0   # Arabic presentation forms for PIL text
+python-bidi>=0.4.2     # RTL reordering of shaped Arabic runs
+imageio-ffmpeg>=0.5    # static FFmpeg binary for environments without system ffmpeg

@@ -1,0 +1,64 @@
+name: Montage DZ — tests
+
+on:
+  pull_request:
+    paths:
+      - "montage_dz/**"
+      - "tests/montage_dz/**"
+      - "pipeline_defs/dz-product-ads.yaml"
+      - "skills/pipelines/dz-product-ads/**"
+      - "scripts/montage_dz_*.py"
+      - "scripts/tiktok_refresh.py"
+      - ".github/workflows/montage-dz-ci.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "montage_dz/**"
+      - "tests/montage_dz/**"
+      - "pipeline_defs/dz-product-ads.yaml"
+      - "skills/pipelines/dz-product-ads/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: montage-dz-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Language, planning, QA, scheduling, publishing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          python -m pip install pytest "Pillow>=10" arabic-reshaper python-bidi pyyaml jsonschema requests imageio-ffmpeg
+      - name: Unit tests (no network, no paid calls)
+        run: python -m pytest tests/montage_dz -q
+
+  render:
+    name: Real render + quality gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          python -m pip install pytest "Pillow>=10" arabic-reshaper python-bidi pyyaml jsonschema requests imageio-ffmpeg
+      - name: End-to-end render test
+        env:
+          MONTAGE_DZ_RENDER_TESTS: "1"
+        run: python -m pytest tests/montage_dz/test_pipeline_integration.py -q
