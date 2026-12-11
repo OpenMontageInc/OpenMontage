@@ -1349,6 +1349,19 @@ piper --download-dir ~/.piper/models --model en_US-lessac-medium
 
 ---
 
+### Edge TTS — Free Neural Voices, No API Key
+
+**Tools unlocked:** `edge_tts` · **Env var:** none · **Install:** `pip install edge-tts`
+
+Uses Microsoft Edge's free "Read Aloud" voices: natural neural voices in many languages where Piper is weak (Chinese, Vietnamese, ...). Pass any name from `edge-tts --list-voices` as `voice` (default `en-US-AndrewMultilingualNeural`), plus optional `rate` (`"+10%"`), `pitch` and `subtitle_path` for a word-timed SRT.
+
+```python
+EdgeTTS().execute({"text": "Xin chào", "voice": "vi-VN-HoaiMyNeural", "rate": "+10%",
+                   "output_path": "projects/my-video/assets/audio/narration.mp3"})
+```
+
+Limits: online only, undocumented endpoint with no SLA (it can be rate-limited or break), no voice cloning.
+
 ### ComfyUI Video — Local Workflows and Hosted Partner Nodes
 
 **Tool:** `comfyui_video`
