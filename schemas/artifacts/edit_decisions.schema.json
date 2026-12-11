@@ -221,7 +221,8 @@
         "public_dir": { "type": "string", "description": "Per-project public dir (avoids copying the bloated shared remotion-composer/public/)" },
         "scale": { "type": "number", "minimum": 0.1, "maximum": 1.0 },
         "crf": { "type": "integer", "minimum": 0, "maximum": 51 },
-        "concurrency": { "type": "integer", "minimum": 1 }
+        "concurrency": { "type": "integer", "minimum": 1 },
+        "frames": { "type": "string", "pattern": "^[0-9]+-[0-9]+$", "description": "Optional inclusive frame range to render (Remotion --frames), e.g. \"90-299\"." }
       }
     },
     "slideshow_risk_score": {
