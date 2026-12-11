@@ -111,6 +111,7 @@ stages:
       - heygen_avatar
       - talking_head
       - lip_sync
+      - sync_lipsync
       - tts_selector
       - subtitle_gen
       - image_selector
@@ -120,6 +121,7 @@ stages:
       - heygen_avatar
       - talking_head
       - lip_sync
+      - sync_lipsync
       - tts_selector
       - subtitle_gen
       - image_selector
