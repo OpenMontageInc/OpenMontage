@@ -162,7 +162,8 @@ class BlenderWorld(BaseTool):
         spec_path.write_text(json.dumps(inputs["world_spec"], indent=2), encoding="utf-8")
 
         command = [
-            str(blender), "--background", "--python", str(_RUNTIME_SCRIPT), "--",
+            # Without --python-exit-code Blender exits 0 when the runtime script raises.
+            str(blender), "--background", "--python-exit-code", "1", "--python", str(_RUNTIME_SCRIPT), "--",
             "--operation", operation,
             "--spec", str(spec_path),
             "--blend", str(blend_path),
