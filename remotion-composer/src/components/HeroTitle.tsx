@@ -37,8 +37,9 @@ export const HeroTitle: React.FC<HeroTitleProps> = ({
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  // Staggered letter-by-letter spring
-  const titleChars = title.split("");
+  // Staggered letter-by-letter spring. Array.from splits by code point, so
+  // emoji are not cut into broken surrogate halves.
+  const titleChars = Array.from(title);
 
   return (
     <AbsoluteFill
