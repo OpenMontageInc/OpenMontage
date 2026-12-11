@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "note": "Ad archetypes distilled from real, high-performing product ads on TikTok/YouTube/Facebook. Each archetype is a beat map over the ~2-minute runtime. `weight` sets how often the planner picks it; `proof_required` blocks the variant when the product has no supporting fact (keeps claims honest).",
+  "archetypes": [
+    {
+      "id": "problem_solution",
+      "name": "المشكل ثم الحل",
+      "source_pattern": "Problem Reveal + demonstration + proof + CTA (top CTR cluster 15-25s, extended to 2min with objection handling)",
+      "weight": 1.25,
+      "beats": [
+        {"role": "hook", "kind": "kinetic", "line": "problem", "seconds": 4},
+        {"role": "pain", "kind": "product", "line": "pain", "seconds": 8},
+        {"role": "agitate", "kind": "kinetic", "line": "agitate", "seconds": 6},
+        {"role": "solution", "kind": "product", "line": "solution", "seconds": 10},
+        {"role": "demo", "kind": "demo", "line": "demo", "seconds": 12},
+        {"role": "proof", "kind": "product", "line": "proof", "seconds": 10},
+        {"role": "comparison", "kind": "comparison", "line": "comparison", "seconds": 10},
+        {"role": "objection", "kind": "kinetic", "line": "objection", "seconds": 9},
+        {"role": "price", "kind": "price", "line": "price", "seconds": 8},
+        {"role": "urgency", "kind": "kinetic", "line": "urgency", "seconds": 7},
+        {"role": "cta", "kind": "cta", "line": "cta", "seconds": 8},
+        {"role": "outro", "kind": "kinetic", "line": "outro", "seconds": 5}
+      ]
+    },
+    {
+      "id": "ugc_testimonial",
+      "name": "موك-يو من الزبون",
+      "source_pattern": "Native reaction / UGC voice note + before-after + offer (Spark Ads outperform studio by ~44% on conversion)",
+      "weight": 1.15,
+      "beats": [
+        {"role": "hook", "kind": "kinetic", "line": "reaction_hook", "seconds": 4},
+        {"role": "story", "kind": "product", "line": "story", "seconds": 12},
+        {"role": "pain", "kind": "kinetic", "line": "pain", "seconds": 8},
+        {"role": "solution", "kind": "product", "line": "solution", "seconds": 14},
+        {"role": "result", "kind": "product", "line": "result", "seconds": 12},
+        {"role": "objection", "kind": "kinetic", "line": "objection", "seconds": 9},
+        {"role": "price", "kind": "price", "line": "price", "seconds": 8},
+        {"role": "cta", "kind": "cta", "line": "cta", "seconds": 8},
+        {"role": "outro", "kind": "kinetic", "line": "outro", "seconds": 5 }
+      ]
+    },
+    {
+      "id": "unboxing_asmr",
+      "name": "فتح الطلبية ASMR",
+      "source_pattern": "Unboxing with product on screen inside 3s, close-up texture shots, crisp foley (works for $30-150)",
+      "weight": 0.95,
+      "beats": [
+        {"role": "hook", "kind": "kinetic", "line": "arrival_hook", "seconds": 4},
+        {"role": "unbox", "kind": "product", "line": "unbox", "seconds": 16},
+        {"role": "detail", "kind": "zoom", "line": "detail", "seconds": 14},
+        {"role": "demo", "kind": "demo", "line": "demo", "seconds": 16},
+        {"role": "proof", "kind": "product", "line": "proof", "seconds": 10},
+        {"role": "objection", "kind": "kinetic", "line": "objection", "seconds": 9},
+        {"role": "price", "kind": "price", "line": "price", "seconds": 8},
+        {"role": "cta", "kind": "cta", "line": "cta", "seconds": 8},
+        {"role": "outro", "kind": "kinetic", "line": "outro", "seconds": 5}
+      ]
+    },
+    {
+      "id": "countdown_list",
+      "name": "لائحة سريعة (3 أسباب)",
+      "source_pattern": "Listicle / '3 reasons' with hard cuts every 2-3s, keeps retention after the hook",
+      "weight": 1.05,
+      "beats": [
+        {"role": "hook", "kind": "kinetic", "line": "list_hook", "seconds": 4},
+        {"role": "item_1", "kind": "product", "line": "reason_1", "seconds": 14},
+        {"role": "item_2", "kind": "demo", "line": "reason_2", "seconds": 14},
+        {"role": "item_3", "kind": "zoom", "line": "reason_3", "seconds": 14},
+        {"role": "objection", "kind": "kinetic", "line": "objection", "seconds": 9},
+        {"role": "price", "kind": "price", "line": "price", "seconds": 8},
+        {"role": "cta", "kind": "cta", "line": "cta", "seconds": 8},
+        {"role": "outro", "kind": "kinetic", "line": "outro", "seconds": 5}
+      ]
+    },
+    {
+      "id": "price_reveal",
+      "name": "كشف السومة",
+      "source_pattern": "Price anchor inside the first 5s framed as a comparison, then offer stack (lifts conversion)",
+      "weight": 0.9,
+      "beats": [
+        {"role": "hook", "kind": "kinetic", "line": "price_hook", "seconds": 4},
+        {"role": "anchor", "kind": "price", "line": "anchor", "seconds": 12},
+        {"role": "value", "kind": "product", "line": "value", "seconds": 16},
+        {"role": "demo", "kind": "demo", "line": "demo", "seconds": 14},
+        {"role": "objection", "kind": "kinetic", "line": "objection", "seconds": 10},
+        {"role": "offer", "kind": "price", "line": "offer", "seconds": 10},
+        {"role": "urgency", "kind": "kinetic", "line": "urgency", "seconds": 8},
+        {"role": "cta", "kind": "cta", "line": "cta", "seconds": 8},
+        {"role": "outro", "kind": "kinetic", "line": "outro", "seconds": 5}
+      ]
+    },
+    {
+      "id": "story_mini",
+      "name": "قصة 30 ثانية",
+      "source_pattern": "Mini personal story arc: setup, turn, result — sustained watch time",
+      "weight": 0.85,
+      "beats": [
+        {"role": "hook", "kind": "kinetic", "line": "story_hook", "seconds": 5},
+        {"role": "setup", "kind": "kinetic", "line": "setup", "seconds": 12},
+        {"role": "turn", "kind": "product", "line": "turn", "seconds": 16},
+        {"role": "result", "kind": "product", "line": "result", "seconds": 16},
+        {"role": "proof", "kind": "product", "line": "proof", "seconds": 12},
+        {"role": "objection", "kind": "kinetic", "line": "objection", "seconds": 9},
+        {"role": "price", "kind": "price", "line": "price", "seconds": 8},
+        {"role": "cta", "kind": "cta", "line": "cta", "seconds": 8},
+        {"role": "outro", "kind": "kinetic", "line": "outro", "seconds": 5}
+      ]
+    },
+    {
+      "id": "comparison_grid",
+      "name": "مقارنة سريعة",
+      "source_pattern": "Split-screen comparison / 'cheap vs quality', strong on mid-funnel retargeting",
+      "weight": 0.8,
+      "beats": [
+        {"role": "hook", "kind": "kinetic", "line": "comparison_hook", "seconds": 4},
+        {"role": "compare_a", "kind": "comparison", "line": "compare_a", "seconds": 14},
+        {"role": "compare_b", "kind": "comparison", "line": "compare_b", "seconds": 14},
+        {"role": "win", "kind": "product", "line": "win", "seconds": 14},
+        {"role": "objection", "kind": "kinetic", "line": "objection", "seconds": 9},
+        {"role": "price", "kind": "price", "line": "price", "seconds": 8},
+        {"role": "cta", "kind": "cta", "line": "cta", "seconds": 8},
+        {"role": "outro", "kind": "kinetic", "line": "outro", "seconds": 5}
+      ]
+    },
+    {
+      "id": "myth_buster",
+      "name": "تكذيب الأفكار",
+      "source_pattern": "Contrarian 'everyone gets this wrong' — engagement bait that still converts with an honest pivot",
+      "weight": 0.75,
+      "beats": [
+        {"role": "hook", "kind": "kinetic", "line": "myth_hook", "seconds": 4},
+        {"role": "myth", "kind": "kinetic", "line": "myth", "seconds": 12},
+        {"role": "truth", "kind": "product", "line": "truth", "seconds": 16},
+        {"role": "proof", "kind": "product", "line": "proof", "seconds": 14},
+        {"role": "objection", "kind": "kinetic", "line": "objection", "seconds": 10},
+        {"role": "price", "kind": "price", "line": "price", "seconds": 8},
+        {"role": "cta", "kind": "cta", "line": "cta", "seconds": 8},
+        {"role": "outro", "kind": "kinetic", "line": "outro", "seconds": 5}
+      ]
+    }
+  ]
+}

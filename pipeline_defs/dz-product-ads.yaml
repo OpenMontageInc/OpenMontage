@@ -1,0 +1,212 @@
+name: dz-product-ads
+version: "1.0"
+description: >
+  Algerian Darja product-ad pipeline (Montage DZ). Takes a product photo folder
+  plus a verified facts file and produces short-form vertical ads (~2 minutes)
+  narrated by one fixed, licensed Algerian voice, gated by a measured quality
+  judge, scheduled for Algerian peak hours, and published to TikTok (direct
+  when the app is audited, otherwise a ready-to-post queue). Built for a daily
+  3-video cadence on the same product with completely different creative
+  treatments.
+category: custom
+stability: beta
+default_checkpoint_policy: guided
+
+orchestration:
+  mode: deterministic-studio
+  skill: pipelines/dz-product-ads/executive-producer
+  budget_default_usd: 1.50
+  max_revisions_per_stage: 2
+  max_send_backs: 2
+  max_wall_time_minutes: 40
+
+extensions:
+  custom_scripts: true
+  custom_playbooks: true
+  custom_skills: true
+  custom_tools: true
+
+required_skills:
+  - pipelines/dz-product-ads/executive-producer
+  - pipelines/dz-product-ads/idea-director
+  - pipelines/dz-product-ads/script-director
+  - pipelines/dz-product-ads/scene-director
+  - pipelines/dz-product-ads/asset-director
+  - pipelines/dz-product-ads/edit-director
+  - pipelines/dz-product-ads/compose-director
+  - pipelines/dz-product-ads/publish-director
+  - creative/short-form
+  - creative/commercial-product-video
+  - meta/reviewer
+
+compatible_playbooks:
+  recommended:
+    - native-ugc-direct
+    - dark-product-hero
+  also_works:
+    - clean-professional
+  custom_allowed: true
+
+production_modes:
+  - name: photo-led-native
+    description: >
+      Product stills animated with in-camera moves plus designed Darja typography.
+      No GPU, no stock licence, deterministic renders.
+    required_tools: [dz_intake, dz_creative_plan, dz_voice_narrate, dz_render, dz_quality_gate]
+    optional_tools: [dz_schedule, dz_publish, dz_ad_research]
+    best_for: ["daily volume", "CI runners without a GPU", "products shot on a phone"]
+  - name: researched-remix
+    description: >
+      Tear down real high-view ads first, ingest the measured findings, then plan
+      variants against those numbers.
+    required_tools: [dz_ad_research, dz_intake, dz_creative_plan, dz_render, dz_quality_gate]
+    optional_tools: [dz_voice_narrate, dz_schedule, dz_publish]
+    best_for: ["a new product category", "a campaign that under-performed"]
+
+stages:
+  - name: idea
+    skill: pipelines/dz-product-ads/idea-director
+    produces: [brief]
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Composition runtime (render_runtime) presented and recorded, never silently defaulted
+      - Audience is Algeria only and the cadence (3/day) is explicit
+      - Voice identity is the registered Darja narrator, not a per-video choice
+    success_criteria:
+      - Schema-valid brief naming product, cadence, runtime and voice profile
+
+  - name: research
+    skill: pipelines/dz-product-ads/idea-director
+    produces: [ad_teardowns]
+    optional_tools: [dz_ad_research]
+    tools_available: [dz_ad_research]
+    checkpoint_required: false
+    human_approval_default: false
+    review_focus:
+      - Reference ads were measured, not just watched
+      - Strengths and weaknesses cite numbers (cut rate, first-cut time, loudness)
+    success_criteria:
+      - Optional. When skipped, the curated knowledge base is used.
+
+  - name: intake
+    skill: pipelines/dz-product-ads/idea-director
+    required_artifacts_in: [ad_teardowns]
+    produces: [product_brief, brand_kit]
+    required_tools: [dz_intake]
+    tools_available: [dz_intake]
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Photos are sharp and the product is clearly visible
+      - Every number the ad will claim exists in product.json
+      - The language is Algerian Darja, not MSA
+    success_criteria:
+      - Schema-valid product_brief with at least one photo
+      - Brand kit resolves (name, CTA, palette, forbidden claims)
+
+  - name: script
+    skill: pipelines/dz-product-ads/script-director
+    required_artifacts_in: [product_brief]
+    produces: [variant_plans]
+    required_tools: [dz_creative_plan]
+    tools_available: [dz_creative_plan]
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Each variant uses a different archetype AND a different hook
+      - Darja score passes and no MSA constructions survive
+      - Every claim traces to a verified fact
+    success_criteria:
+      - N plans with unique signatures
+      - No unverified claim in any plan
+
+  - name: scene_plan
+    skill: pipelines/dz-product-ads/scene-director
+    required_artifacts_in: [variant_plans]
+    produces: [shot_lists]
+    tools_available: []
+    checkpoint_required: false
+    human_approval_default: false
+    review_focus:
+      - No shot longer than 4.5s, at least 3 visual changes in the first 10s
+      - No two adjacent shots share the same frame treatment
+    success_criteria:
+      - Shot list sums to the target duration
+
+  - name: assets
+    skill: pipelines/dz-product-ads/asset-director
+    required_artifacts_in: [shot_lists, variant_plans]
+    produces: [asset_manifest]
+    required_tools: [dz_voice_narrate]
+    optional_tools: [dz_render]
+    tools_available: [dz_voice_narrate, dz_render]
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Same voice profile id on every variant
+      - Voice is Darja and matches the script's pace
+      - Music bed sits under the voice and never masks it
+    success_criteria:
+      - voice.wav exists per variant and its loudness is normalized
+      - Voice profile id equals the registered studio voice
+
+  - name: edit
+    skill: pipelines/dz-product-ads/edit-director
+    required_artifacts_in: [asset_manifest]
+    produces: [edit_decisions]
+    tools_available: []
+    checkpoint_required: false
+    human_approval_default: false
+    review_focus:
+      - Typography stays inside the safe zone and never over the product's focal point
+      - Gallery captions are intentional (burned or SRT), never both
+    success_criteria:
+      - Edit decisions reference the shot list 1:1
+
+  - name: compose
+    skill: pipelines/dz-product-ads/compose-director
+    required_artifacts_in: [edit_decisions, asset_manifest]
+    produces: [render_report]
+    required_tools: [dz_render]
+    tools_available: [dz_render]
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - 1080x1920, 30fps, H.264, faststart
+      - Loudness −14 LUFS, true peak ≤ −1 dBTP
+      - Arabic text is shaped and legible at phone scale
+    success_criteria:
+      - MP4 exists and probes correctly
+      - SRT written next to the render
+
+  - name: review
+    skill: meta/reviewer
+    required_artifacts_in: [render_report]
+    produces: [qa_verdict]
+    required_tools: [dz_quality_gate]
+    tools_available: [dz_quality_gate]
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Blocking findings are fixed, not waived
+      - Variant set is genuinely diverse
+    success_criteria:
+      - verdict is ship or review (never block)
+
+  - name: publish
+    skill: pipelines/dz-product-ads/publish-director
+    required_artifacts_in: [render_report, qa_verdict]
+    produces: [publish_log]
+    required_tools: [dz_schedule]
+    optional_tools: [dz_publish]
+    tools_available: [dz_schedule, dz_publish]
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Slot is in an Algerian peak window and explains its score
+      - No two posts of one product closer than 210 minutes
+      - Caption is Darja with Algeria tags, AI-content flag set
+    success_criteria:
+      - publish_log entry per video (published, draft_sent, or queued with a reason)

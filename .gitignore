@@ -116,3 +116,7 @@ pytest-of-*/
 
 # GFPGAN/facexlib download face-detection weights to ./gfpgan/weights at runtime
 gfpgan/
+
+# Montage DZ studio data: products, renders, QA reports, publish queue, voice
+# profiles (personal + binary). Rebuilt by the daily workflow from the cache.
+montage_dz_data/
