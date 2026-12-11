@@ -98,6 +98,34 @@ def _safe_filter_path(path: Path) -> str:
     return encoded.replace("'", "'\\''")
 
 
+def _resolve_font(name: str) -> str:
+    """Return a filter-safe fontfile value, preferring an absolute system path.
+
+    A bare name only works when fontconfig is set up (not the case for stock
+    Windows FFmpeg builds), so look in common system font dirs first.
+    """
+    candidates = []
+    windir = os.environ.get("WINDIR") or os.environ.get("SystemRoot")
+    if windir:
+        candidates.append(Path(windir) / "Fonts")
+    candidates += [
+        Path("/usr/share/fonts"), Path("/usr/local/share/fonts"),
+        Path("/System/Library/Fonts"), Path("/Library/Fonts"),
+    ]
+    for d in candidates:
+        try:
+            if d.is_dir():
+                direct = d / name
+                if direct.is_file():
+                    return _safe_filter_path(direct)
+                found = next(d.rglob(name), None)
+                if found:
+                    return _safe_filter_path(found)
+        except OSError:
+            continue
+    return name
+
+
 class ShowcaseCard(BaseTool):
     name = "showcase_card"
     version = "0.1.0"
@@ -251,7 +279,7 @@ class ShowcaseCard(BaseTool):
             title_path = _write_drawtext_textfile(text_tmp_dir, title)
             filters.append(
                 f"drawtext=textfile='{_safe_filter_path(title_path)}':expansion=none"
-                f":fontfile='{title_font}'"
+                f":fontfile='{_resolve_font(title_font)}'"
                 f":fontsize={title_font_size}"
                 f":fontcolor={title_color}"
                 f":borderw=3:bordercolor=black"
@@ -263,7 +291,7 @@ class ShowcaseCard(BaseTool):
                 subtitle_path = _write_drawtext_textfile(text_tmp_dir, subtitle)
                 filters.append(
                     f"drawtext=textfile='{_safe_filter_path(subtitle_path)}':expansion=none"
-                    f":fontfile='segoeui.ttf'"
+                    f":fontfile='{_resolve_font("segoeui.ttf")}'"
                     f":fontsize={subtitle_font_size}"
                     f":fontcolor=white@0.85"
                     f":x=(w-text_w)/2:y=h-100"
@@ -274,7 +302,7 @@ class ShowcaseCard(BaseTool):
                 watermark_path = _write_drawtext_textfile(text_tmp_dir, watermark)
                 filters.append(
                     f"drawtext=textfile='{_safe_filter_path(watermark_path)}':expansion=none"
-                    f":fontfile='segoeui.ttf'"
+                    f":fontfile='{_resolve_font("segoeui.ttf")}'"
                     f":fontsize=36"
                     f":fontcolor=white@0.3"
                     f":x=(w-text_w)/2:y=(h-text_h)/2"
