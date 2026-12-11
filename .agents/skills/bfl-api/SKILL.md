@@ -161,7 +161,7 @@ FLUX.2 models support multiple input images for combining elements, style transf
 2. **Save to `.env`** (recommended for persistence):
    Direct the user to add `BFL_API_KEY=bfl_your_key_here` to their `.env` file directly (never request raw API keys in chat):
    ```bash
-   echo '.env' >> .gitignore  # Don't commit secrets
+   grep -qx '.env' .gitignore 2>/dev/null || echo '.env' >> .gitignore  # Don't commit secrets
    ```
 
 See [references/api-key-setup.md](references/api-key-setup.md) for detailed setup instructions.

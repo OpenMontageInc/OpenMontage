@@ -44,4 +44,9 @@ def test_bfl_api_skill_no_secret_echoing_or_chat_credentials() -> None:
         assert "echo $BFL_API_KEY" not in text, f"{relative_path} echoes $BFL_API_KEY"
         assert "Paste it here" not in text, f"{relative_path} requests raw API key in chat"
         assert "ask the user" not in text.lower() or "paste" not in text.lower(), f"{relative_path} asks for key paste in chat"
+        for line in text.splitlines():
+            if "grep" in line and "BFL_API_KEY" in line and ".env" in line:
+                assert "grep -q" in line or "$(grep" in line, (
+                    f"{relative_path} prints BFL_API_KEY from .env: {line.strip()}"
+                )
 
