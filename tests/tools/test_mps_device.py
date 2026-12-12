@@ -105,6 +105,7 @@ def test_get_torch_device_cpu_when_mps_not_built(mock_torch):
 def _make_pipeline_mocks(monkeypatch, *, cuda=False, mps=False, bf16=False):
     """Helper: inject fake torch + diffusers and return the pipeline mock."""
     import importlib
+import types
 
     fake_torch = MagicMock()
     fake_torch.cuda.is_available.return_value = cuda
@@ -184,7 +185,11 @@ class _StoredParam:
         return self.data.dtype
 
 
-class _Float64Module:
+class _NnModule:
+    """Stand-in for torch.nn.Module in mocked tests."""
+
+
+class _Float64Module(_NnModule):
     def __init__(self, float64, float32, float16):
         self._parameters = {
             "weight": _StoredParam(float64),
@@ -203,6 +208,9 @@ class _Float64Module:
     def named_buffers(self, recurse=False):
         return list(self._buffers.items())
 
+    def modules(self):
+        yield self
+
     def register_buffer(self, name, tensor, persistent=True):
         self._buffers[name] = tensor
         if persistent:
@@ -219,25 +227,20 @@ class _MpsRejectsFloat64Pipeline:
         self.enable_model_cpu_offload = MagicMock()
         self.enable_attention_slicing = MagicMock()
 
-    def modules(self):
-        yield self
-        yield self.transformer
-
-    def named_parameters(self, recurse=False):
-        return []
-
-    def named_buffers(self, recurse=False):
-        return []
+    @property
+    def components(self):
+        return {"transformer": self.transformer}
 
     def to(self, device):
         if device == "mps":
-            for module in self.modules():
-                for _name, param in module.named_parameters(recurse=False):
-                    if param.dtype == self._float64:
-                        raise TypeError("Cannot convert a MPS Tensor to float64")
-                for _name, buf in module.named_buffers(recurse=False):
-                    if buf.dtype == self._float64:
-                        raise TypeError("Cannot convert a MPS Tensor to float64")
+            for component in self.components.values():
+                for module in component.modules():
+                    for _name, param in module.named_parameters(recurse=False):
+                        if param.dtype == self._float64:
+                            raise TypeError("Cannot convert a MPS Tensor to float64")
+                    for _name, buf in module.named_buffers(recurse=False):
+                        if buf.dtype == self._float64:
+                            raise TypeError("Cannot convert a MPS Tensor to float64")
         self.placed_on = device
         return self
 
@@ -259,6 +262,7 @@ def _load_float64_pipeline(monkeypatch, *, cuda=False, mps=False, bf16=False):
     fake_torch.float32 = float32
     fake_torch.float16 = float16
     fake_torch.bfloat16 = bfloat16
+    fake_torch.nn = types.SimpleNamespace(Module=_NnModule)
 
     child = _Float64Module(float64, float32, float16)
     pipeline = _MpsRejectsFloat64Pipeline(child, float64)

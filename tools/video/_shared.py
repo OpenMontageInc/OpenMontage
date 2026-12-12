@@ -332,19 +332,22 @@ def _place_diffusers_pipeline(pipeline, device: str, torch_mod):
     if device == "mps":
         float64 = torch_mod.float64
         float32 = torch_mod.float32
-        for module in pipeline.modules():
-            for _name, param in list(module.named_parameters(recurse=False)):
-                if param.dtype == float64:
-                    param.data = param.data.to(dtype=float32)
-            for name, buf in list(module.named_buffers(recurse=False)):
-                if buf.dtype != float64:
-                    continue
-                nonpersistent = module._non_persistent_buffers_set
-                module.register_buffer(
-                    name,
-                    buf.to(dtype=float32),
-                    persistent=name not in nonpersistent,
-                )
+        for component in pipeline.components.values():
+            if not isinstance(component, torch_mod.nn.Module):
+                continue
+            for module in component.modules():
+                for _name, param in list(module.named_parameters(recurse=False)):
+                    if param.dtype == float64:
+                        param.data = param.data.to(dtype=float32)
+                for name, buf in list(module.named_buffers(recurse=False)):
+                    if buf.dtype != float64:
+                        continue
+                    nonpersistent = module._non_persistent_buffers_set
+                    module.register_buffer(
+                        name,
+                        buf.to(dtype=float32),
+                        persistent=name not in nonpersistent,
+                    )
     return pipeline.to(device)
 
 
