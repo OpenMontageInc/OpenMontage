@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import sys
 from unittest.mock import MagicMock
+import types
 
 import pytest
 
@@ -105,7 +106,6 @@ def test_get_torch_device_cpu_when_mps_not_built(mock_torch):
 def _make_pipeline_mocks(monkeypatch, *, cuda=False, mps=False, bf16=False):
     """Helper: inject fake torch + diffusers and return the pipeline mock."""
     import importlib
-import types
 
     fake_torch = MagicMock()
     fake_torch.cuda.is_available.return_value = cuda
