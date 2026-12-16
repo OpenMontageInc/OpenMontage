@@ -210,11 +210,11 @@ class KaggleVideo(BaseTool):
                 "is_private": True,
                 "enable_gpu": True,
                 "enable_tpu": False,
-                "enable_internet": False,
+                "enable_internet": True,
                 "category_ids": [],
                 "dataset_ids": [],
                 "competition_ids": [],
-                "gpu_type": "T4",
+                "machine_shape": "GpuT4",
             }
             write_json_file(kernel_dir / "kernel-metadata.json", metadata)
 

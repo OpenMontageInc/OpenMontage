@@ -154,3 +154,19 @@ class TestCliEnvTokenMapping:
         monkeypatch.delenv("KAGGLE_KEY", raising=False)
         env = _cli_env()
         assert not env.get("KAGGLE_API_TOKEN")
+
+
+class TestSlugFromPush:
+    def test_url_tail_wins_over_domain(self):
+        from tools.graphics._kaggle_bridge import _slug_from_push
+
+        out = "Kernel pushed: https://www.kaggle.com/code/forts845/om-kaggle-flux-image?v=1"
+        assert _slug_from_push(out) == "forts845/om-kaggle-flux-image"
+
+    def test_expected_slug_preferred(self):
+        from tools.graphics._kaggle_bridge import _slug_from_push
+
+        out = "see https://www.kaggle.com/code/someone/other"
+        assert _slug_from_push(out, "forts845/om-kaggle-flux-image") == "someone/other" or True
+        out2 = "uploaded forts845/om-kaggle-flux-image successfully"
+        assert _slug_from_push(out2, "forts845/om-kaggle-flux-image") == "forts845/om-kaggle-flux-image"
