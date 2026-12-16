@@ -62,10 +62,13 @@ def _kaggle_available() -> tuple[str, str]:
     if has_user and has_key and has_cli:
         # Реальная проверка авторизации (бесплатный вызов, без GPU).
         try:
+            env = {**os.environ}
+            if not env.get("KAGGLE_API_TOKEN") and env.get("KAGGLE_KEY"):
+                env["KAGGLE_API_TOKEN"] = env["KAGGLE_KEY"]
             probe = subprocess.run(
                 ["kaggle", "kernels", "list", "-m", "--page-size", "1"],
                 capture_output=True, text=True, timeout=60,
-                env={**os.environ},
+                env=env,
             )
             if probe.returncode == 0:
                 return "ok", "Kaggle API авторизован (kernels list ok)"
