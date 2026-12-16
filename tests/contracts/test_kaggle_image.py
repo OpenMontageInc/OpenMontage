@@ -124,3 +124,33 @@ class TestMock:
         assert result.data["model"] == "flux-dev (mock)"
 
 
+
+
+class TestCliEnvTokenMapping:
+    """Kaggle CLI 2.x needs KAGGLE_API_TOKEN; legacy KAGGLE_KEY must map onto it
+    for subprocesses only (value never printed)."""
+
+    def test_maps_legacy_key_when_token_missing(self, monkeypatch):
+        from tools.graphics._kaggle_bridge import _cli_env
+
+        monkeypatch.delenv("KAGGLE_API_TOKEN", raising=False)
+        monkeypatch.setenv("KAGGLE_KEY", "legacy-value")
+        monkeypatch.setenv("KAGGLE_USERNAME", "someuser")
+        env = _cli_env()
+        assert env["KAGGLE_API_TOKEN"] == "legacy-value"
+
+    def test_existing_token_wins(self, monkeypatch):
+        from tools.graphics._kaggle_bridge import _cli_env
+
+        monkeypatch.setenv("KAGGLE_API_TOKEN", "new-format")
+        monkeypatch.setenv("KAGGLE_KEY", "legacy-value")
+        env = _cli_env()
+        assert env["KAGGLE_API_TOKEN"] == "new-format"
+
+    def test_no_key_no_token(self, monkeypatch):
+        from tools.graphics._kaggle_bridge import _cli_env
+
+        monkeypatch.delenv("KAGGLE_API_TOKEN", raising=False)
+        monkeypatch.delenv("KAGGLE_KEY", raising=False)
+        env = _cli_env()
+        assert not env.get("KAGGLE_API_TOKEN")

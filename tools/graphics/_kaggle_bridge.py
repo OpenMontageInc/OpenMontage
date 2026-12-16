@@ -26,6 +26,7 @@ from tools.base_tool import ToolResult, ToolStatus
 
 KAGGLE_USERNAME_ENV = "KAGGLE_USERNAME"
 KAGGLE_KEY_ENV = "KAGGLE_KEY"
+KAGGLE_API_TOKEN_ENV = "KAGGLE_API_TOKEN"
 KAGGLE_API_ENV = "KAGGLE_API_BASE_URL"
 MOCK_ENV = "OPENMONTAGE_KAGGLE_MOCK"
 
@@ -63,15 +64,29 @@ def require_credentials() -> None:
     if not kaggle_cli_available():
         raise KaggleBridgeError(
             "Kaggle is not configured. Set KAGGLE_USERNAME and KAGGLE_KEY "
-            "(API token from https://www.kaggle.com/account) and install the "
+            "(or KAGGLE_API_TOKEN; token from https://www.kaggle.com/settings/api) and install the "
             "kaggle CLI (pip install kaggle). "
             "For offline tests pass mock=True or set OPENMONTAGE_KAGGLE_MOCK=1."
         )
     raise KaggleBridgeError(
         "Kaggle API credentials not configured. Set KAGGLE_USERNAME and "
-        "KAGGLE_KEY (API token from https://www.kaggle.com/account). "
+        "KAGGLE_KEY (or KAGGLE_API_TOKEN; token from https://www.kaggle.com/settings/api). "
         "For offline tests pass mock=True or set OPENMONTAGE_KAGGLE_MOCK=1."
     )
+
+
+def _cli_env() -> dict[str, str]:
+    """Environment for kaggle CLI subprocesses.
+
+    Kaggle CLI 2.x authenticates with KAGGLE_API_TOKEN (or OAuth cache) and
+    ignores the legacy KAGGLE_KEY/kaggle.json pair. When only the legacy
+    variables are set, map KAGGLE_KEY onto KAGGLE_API_TOKEN for the child
+    process. The value is never printed or logged.
+    """
+    env = dict(os.environ)
+    if not env.get(KAGGLE_API_TOKEN_ENV) and env.get(KAGGLE_KEY_ENV):
+        env[KAGGLE_API_TOKEN_ENV] = env[KAGGLE_KEY_ENV]
+    return env
 
 
 def _run(cmd: list[str], *, timeout: int | None = None) -> subprocess.CompletedProcess:
@@ -85,6 +100,7 @@ def _run(cmd: list[str], *, timeout: int | None = None) -> subprocess.CompletedP
             check=False,
             encoding="utf-8",
             errors="replace",
+            env=_cli_env(),
         )
     except FileNotFoundError as exc:
         raise KaggleBridgeError(f"Command not found: {cmd[0]}") from exc
