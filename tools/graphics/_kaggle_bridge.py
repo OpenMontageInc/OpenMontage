@@ -108,16 +108,24 @@ def _run(cmd: list[str], *, timeout: int | None = None) -> subprocess.CompletedP
         raise KaggleBridgeError(f"Command timed out: {' '.join(cmd)}") from exc
 
 
-def _slug_from_push(stdout: str) -> str:
-    """Best-effort extraction of the kernel slug from ``kaggle kernels push`` output."""
-    # Push output looks like: "Your kernel ... was uploaded successfully"
-    # and may echo the kernel ref.  Fall back to a generated id if absent.
+def _slug_from_push(stdout: str, expected: str | None = None) -> str:
+    """Best-effort extraction of the kernel slug from ``kaggle kernels push`` output.
+
+    CLI 2.x prints a URL like ``https://www.kaggle.com/code/<owner>/<name>``;
+    a naive ``owner/name`` regex first matches ``www.kaggle.com/code``. Prefer
+    the expected slug from kernel-metadata.json, then the ``/code/`` URL tail.
+    """
     import re
 
+    if expected and expected in stdout:
+        return expected
+    m = re.search(r"/code/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)", stdout)
+    if m:
+        return m.group(1)
     m = re.search(r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)", stdout)
     if m:
         return m.group(1)
-    return f"openmontage-kaggle-job-{uuid.uuid4().hex[:8]}"
+    return expected or f"openmontage-kaggle-job-{uuid.uuid4().hex[:8]}"
 
 
 def push_kernel(kernel_dir: Path, *, timeout: int = 300) -> str:
@@ -129,7 +137,14 @@ def push_kernel(kernel_dir: Path, *, timeout: int = 300) -> str:
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "").strip()
         raise KaggleBridgeError(f"kaggle kernels push failed (exit {proc.returncode}): {detail}")
-    return _slug_from_push(proc.stdout)
+    expected = None
+    meta_path = kernel_dir / "kernel-metadata.json"
+    if meta_path.is_file():
+        try:
+            expected = json.loads(meta_path.read_text(encoding="utf-8")).get("id")
+        except (json.JSONDecodeError, OSError):
+            expected = None
+    return _slug_from_push(proc.stdout, expected)
 
 
 def poll_status(slug: str, *, timeout: int, interval: int) -> str:
