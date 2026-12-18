@@ -282,6 +282,24 @@ Do not rely on stale knowledge. When in doubt, search first.
 
 ---
 
+## Mandatory Footage Safety & Dedup (additive)
+
+Read `skills/pipelines/explainer/footage-selection-policy.md`.
+
+- Use `image_selector` / `video_selector` with `visual_beat` +
+  `query_variants`, `must_avoid`, `dedup_registry_path` and, for any
+  stock/archive asset, a valid `safety_review` (or `<asset>.safety.json`).
+- Safety gate is blocking (fail-closed): positive people/logo/watermark/text
+  finding or missing review returns `success=False` with
+  `FOOTAGE_SAFETY_BLOCKED` / `FOOTAGE_SAFETY_UNVERIFIED`; the blocked file is
+  removed. Duplicate footage returns `FOOTAGE_DUPLICATE_BLOCKED`. Do not
+  silently replace a blocked clip — surface the error to the EP/human.
+- Before the assets checkpoint run
+  `editorial_gate.validate_asset_manifest` on the manifest. Hybrid policy:
+  real stock/archive only for clean verified real-world shots; otherwise
+  generate original 2D/graphics or text card; `generated_ai` only with
+  disclosure and never for real people/logos/pseudo-events.
+
 ## Gate Reminder (Binding)
 
 This stage gates on human approval (`human_approval_default: true`). After review passes:
