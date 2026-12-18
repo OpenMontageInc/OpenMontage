@@ -47,6 +47,33 @@
 ### Заблокировано
 - Живой Kaggle: ядра smoke остаются `QUEUED` (см. `BLOCKERS.md`, запись 2026-12-18).
 
+## 2026-12-18 — GOAL_DOC_RESEARCH: документальное мастерство и легальные источники
+
+### Сделано
+- Создан `GOAL_DOC_RESEARCH.md` (точный текст цели).
+- Трек A: `docs/research/documentary-craft.md` — хуки 5–15 с, rise-and-fall структуры
+  (three-act, Save the Cat для нон-фикшна, central question / causal chain), WPM и длина
+  плана (~4 с), паузы, признаки AI-слопа, разбор каналов ниши; все утверждения со ссылками,
+  битые на 2026-12-18 URL удалены/заменены.
+- Трек B: `docs/research/source-material-guide.md` — Wikimedia Commons, Internet Archive,
+  Library of Congress, NARA, пресс-киты, SEC EDGAR; лицензии Pexels/Pixabay/Coverr/Videvo
+  (редирект на Magnific)/NASA/ESA; fair use; политика пересборки графиков из сырых данных;
+  фактчекинг (PBS/IFCN/BBC/SPJ/CMSI) и формулы честной пометки спорных фактов.
+- Трек C: `docs/research/proposed-changes.md` — 10 пронумерованных предложений с файлами,
+  обоснованием и проверкой; **ничего не применено**, pipeline_defs/skills/styles/schemas не
+  изменялись.
+- Коммиты (ветка `track/doc-research`, запушены): `11582f8`, `bde7b5d`, `112a2d0`, `2e1db8e`
+  (+ этот коммит с PROGRESS).
+
+### Далее
+- Человеку выбрать пункты из `docs/research/proposed-changes.md` и запустить отдельный `/goal`
+  на внедрение выбранных (приоритет 1: пп. 1–4).
+- Перед внедрением решить, какие пункты требуют правок ядра (`schemas/`, `lib/`) и оформить их
+  как отдельный разрешённый scope.
+
+### Заблокировано
+- нет (все три трека выполнены; платные API не вызывались).
+
 ## 2026-12-16 (сеанс 7) — GOAL_KAGGLE_LIVE возобновлён: auth OK, ядра QUEUED
 
 ### Сделано
