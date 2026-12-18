@@ -17,6 +17,27 @@
 
 ---
 
+## 2026-12-18 (сеанс 5) — последовательный мерж четырёх веток в main
+
+### Сделано
+- Смержены по порядку через `git merge --no-ff` с пушем в `origin/main` после каждого мержа:
+  1. `track/footage-selection-impl` → merge-коммит `052887b`;
+  2. `track/youtube-research` → merge-коммит `0865cca`;
+  3. `track/animation-research` → merge-коммит `5be89a2`;
+  4. `track/non-ai-video-research` → merge-коммит `2617d2d`.
+- Конфликт при первых двух мержах был только в `docs/PROGRESS.md` (обе стороны добавляли записи в начало); разрешён сохранением обеих записей без потери контента. Остальные мержи прошли чисто, только `docs/research/`.
+- `make test-contracts` после первого мержа: `1700 passed, 9 skipped, 0 failed`. Для изоляции тестов от живого вызова `kaggle_image` запускалось с `env -u KAGGLE_KEY -u KAGGLE_USERNAME` (иначе `test_image_selector_no_provider` зависает на внешнем Kaggle-вызове).
+- Финальный полный `make test`: `3122 passed, 20 skipped, 14 failed`. Все 14 падений — ffmpeg-зависимые тесты в `test_audio_enhance_default_container.py`, `test_audio_mixer_cache_inputs.py`, `test_caption_workspace_isolation.py`, `test_local_video_cache_inputs.py`, `test_showcase_card_security.py`; причина в окружении FFmpeg 4.4 (нет `libopus`/`libvorbis`, шрифтов `Segoe UI`/`segoeuib.ttf`, несовместимый filter graph), не в изменениях смерженных веток. Повторный прогон этих файлов: `14 failed, 41 passed`.
+- `make factory-doctor` (также с отключёнными `KAGGLE_KEY`/`KAGGLE_USERNAME` для изоляции встроенного `test-contracts`): exit `0`, `make test-contracts` — `[ok] 1704 passed, 9 skipped`, визуальный гейт — `[ok]`, Kaggle API — `[warn]` (учётные данные не заданы в тестовом окружении). Без отключения ключей `factory-doctor` падал по таймауту 600 с на том же живом вызове `kaggle_image`.
+- Перед каждым коммитом и push выполнялся секрет-скан изменённых строк и имён файлов: `0 findings`; секреты не печатались и не коммитились. Force push не использовался.
+- SHA финального merge-коммита main (до docs-коммита с этой записью): `2617d2d76c1029c9a11f951edb8f5bb26d9de513`.
+
+### Далее
+- Для зелёного полного `make test` обновить окружение FFmpeg (добавить `libopus`, `libvorbis`, шрифты Segoe UI) или адаптировать тесты под FFmpeg 4.4 — вне рамок этой задачи мержа.
+
+### Заблокировано
+- 14 падений полного набора тестов в текущем окружении FFmpeg 4.4 (не связаны со смерженными ветками).
+
 ## 2026-12-18 (сеанс 4) — Kaggle GPU QUEUED: исследование и рабочий CPU-ноутбук (ветка `track/kaggle-notebook-fix`)
 
 ### Сделано
