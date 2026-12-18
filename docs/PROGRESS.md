@@ -47,6 +47,40 @@
 ### Заблокировано
 - Живой Kaggle: ядра smoke остаются `QUEUED` (см. `BLOCKERS.md`, запись 2026-12-18).
 
+## 2026-12-18 (сеанс 2) — GOAL: автоматический подбор футажа (footage selection automation)
+
+### Сделано
+- `docs/research/footage-selection-automation.md` — исследование с источниками:
+  open-source видео-фабрики и агенты (MoneyPrinterTurbo, ShortGPT, Documentary
+  automated-video-pipeline, Rights-First Footage Collector, Automated-Video-Generator,
+  AI Shorts Generator, NovaClip, FootageFlow, clip-retrieval), коммерческие пайплайны
+  (VidNext, Pictory, InVideo, Kapwing, Storyblocks/Shutterstock API), способы решения
+  релевантности «текст сценария ↔ кадр» (LLM-запросы, CLIP/CLIP4Clip, TwelveLabs
+  Marengo, QVHighlights/Moment-DETR, preview→VLM), дедупликация (URL/ID, SHA-256,
+  dHash/pHash, videohash/imagededup, MMR), авто-детекция людей/лого/водяных знаков
+  (Google Video Intelligence, YOLO/YOLO-World, PaddleOCR, проверки VidNext/Pictory/
+  InVideo), обзор API (Pexels, Pixabay, Coverr, Storyblocks, Shutterstock, Videvo →
+  Magnific) и гибридные стратегии real/stock/2D/generated с редакционными
+  ограничениями (YouTube, BBC, InVideo).
+- `docs/research/footage-selection-proposals.md` — 8 пронумерованных предложений для
+  отдельного `/goal`: visual beat + мульти-запросы; ранжированный stock-поиск
+  preview→top-k; relevance/safety-gate с VLM; дедупликация и diversity; safety-фильтр
+  людей/лого/воды/текста; provider-capability/provenance/квоты/кэш; гибридная политика
+  real/2D/generated; офлайн-бенчмарк и журнал решений. Ничего не применялось.
+- Коммиты (ветка `track/doc-research`, запушены): `476af13`, `fe2e92f` (+ этот коммит
+  с PROGRESS). В `pipeline_defs/`, `skills/`, `styles/`, `schemas/`, `tools/`, `lib/`
+  изменений нет; платные API не вызывались; секреты не печатались.
+- `git pull --rebase origin main` не потребовался: `origin/main` уже был предком HEAD;
+  посторонние незакоммиченные изменения в рабочем дереве не трогались.
+
+### Далее
+- Человеку выбрать пункты из `docs/research/footage-selection-proposals.md` и запустить
+  отдельный `/goal` на внедрение (приоритет: пп. 1–3, затем 4–6).
+
+### Заблокировано
+- нет.
+
+
 ## 2026-12-18 — GOAL_DOC_RESEARCH: документальное мастерство и легальные источники
 
 ### Сделано
