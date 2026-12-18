@@ -17,6 +17,20 @@
 
 ---
 
+## 2026-12-18 (сеанс 4) — Kaggle GPU QUEUED: исследование и рабочий CPU-ноутбук (ветка `track/kaggle-notebook-fix`)
+
+### Сделано
+- Изучены причины `QUEUED` (Kaggle Product Feedback 766456/766023): глобальная перегрузка очереди GPU; для API-ядер `Queued` — ожидание VM. Проверены удаление/переотправка, разные GPU (`NvidiaTeslaT4`, `NvidiaL4`, `NvidiaL4X1`, `A100/H100/RtxPro6000`), notebook vs script, интерактивная сессия — всё остаётся `QUEUED` >5 мин (до 19+ мин).
+- Получен рабочий ноутбук на CPU: ядро `forts845/om-kaggle-cpu-gen` завершилось `COMPLETE` (ожидание ~24 с, выполнение ~2.5 мин), сгенерировало реальное изображение 512×512 через `stabilityai/sd-turbo` (1 шаг) и манифест. Артефакт скачан в `projects/kaggle-live-smoke/assets/images/cpu_generated.png` (388 933 байта, 512×512 RGB).
+- Подробности и ссылки: `docs/KAGGLE_NOTEBOOK_WORKAROUND.md`.
+- GPU `kaggle_image`/`kaggle_video` по-прежнему упираются в очередь Kaggle; для GPU-пути нужно дождаться слота или phone/face verification (действие человека).
+
+### Далее
+- При освобождении GPU-очереди повторить `scripts/kaggle_live_smoke.py`; для немедленной генерации использовать CPU-путь (sd-turbo).
+
+### Заблокировано
+- GPU-очередь Kaggle (`QUEUED` >5 мин), см. `BLOCKERS.md`.
+
 ## 2026-12-18 (сеанс 3) — GOAL_KAGGLE_LIVE: проверка статуса (ветка `track/kaggle-live-check`)
 
 ### Сделано

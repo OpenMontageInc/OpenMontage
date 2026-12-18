@@ -1,5 +1,12 @@
 # BLOCKERS.md — заблокированные треки и темы
 
+## 2026-12-18 (сеанс 4) — Kaggle GPU-очередь: WORKAROUND найден на CPU
+**Причина:** GPU-ядра Kaggle (T4/L4/A100/H100) остаются в `QUEUED` >5 мин (проверено до 19+ мин); это внешняя перегрузка очереди Kaggle, не ошибка кода. Удаление/повторный push, `--no-run`, notebook/script и интерактивная сессия не помогли. Phone/face verification для приоритета — действие человека.
+**Обход:** CPU-ноутбук `forts845/om-kaggle-cpu-gen` (`enable_gpu: false`) завершился `COMPLETE` за ~2.5 мин и сгенерировал реальный PNG 512×512 через `stabilityai/sd-turbo` (скачан в `projects/kaggle-live-smoke/assets/images/cpu_generated.png`). Детали: `docs/KAGGLE_NOTEBOOK_WORKAROUND.md`.
+**Трек:** GOAL_KAGGLE_LIVE (GPU-ветка)
+**Статус:** частично открыт (CPU-ноутбук работает; GPU остаётся в очереди)
+**Действие:** для GPU — дождаться слота или пройти phone/face verification; для немедленной генерации — использовать CPU-путь.
+
 ## 2026-12-18 — GOAL_KAGGLE_LIVE: smoke прошёл auth/push, но ядра всё ещё QUEUED
 **Причина:** повторный живой запуск `scripts/kaggle_live_smoke.py` 2026-12-18 прошёл авторизацию и `kaggle kernels push`, но оба ядра (`forts845/om-kaggle-flux-image`, `forts845/om-kaggle-ltx-video`) остались в статусе `KernelWorkerStatus.QUEUED` и не достигли терминального статуса за 180 с опроса на инструмент. Это не ошибка авторизации и не ошибка кода инструментов; GPU-планировщик Kaggle не стартует задания. Квота не расходовалась (GPU 0.00h used / 30.00h remaining). Mock не использовался, тихой подмены на сток/другого провайдера нет. Реальные ассеты через Kaggle не сгенерированы; `logs/kaggle_usage.jsonl` содержит только 15 `failed`-записей (включая 2 новых таймаута `QUEUED`).
 **Трек:** GOAL_KAGGLE_LIVE A→B→C
