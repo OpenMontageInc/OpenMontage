@@ -17,6 +17,22 @@
 
 ---
 
+## 2026-12-18 (сеанс 3) — GOAL_KAGGLE_LIVE: проверка статуса (ветка `track/kaggle-live-check`)
+
+### Сделано
+- Проверено выполнение `scripts/kaggle_live_smoke.py`: запуск 2026-12-11 завершился `FAIL` (Kaggle CLI отклонил авторизацию), затем 2026-12-16 после исправления auth ядра были переотправлены и оставались `QUEUED`.
+- `scripts/kaggle_live_smoke.py` запущен повторно 2026-12-18: авторизация и `kaggle kernels push` прошли, mock не использовался, но оба ядра (`forts845/om-kaggle-flux-image`, `forts845/om-kaggle-ltx-video`) остались в статусе `KernelWorkerStatus.QUEUED` и не достигли терминального статуса за 180 с опроса на инструмент → `FAIL` по таймауту очереди. Квота Kaggle не расходовалась (GPU 0.00h used / 30.00h remaining).
+- `logs/kaggle_usage.jsonl`: 15 записей, все `failed` (13 старых от 2026-12-09 с пустым slug + 2 новых от 2026-12-18 со slug `forts845/om-kaggle-flux-image` и `forts845/om-kaggle-ltx-video`, причина — таймаут `QUEUED`). Записей `mock` и успешных (`complete`) нет; реальные ассеты через Kaggle не сгенерированы.
+- `docs/KAGGLE_LIVE_REPORT.md` обновлён; причина отказа без секретов зафиксирована в `BLOCKERS.md`.
+- Трек B (тестовая генерация) не выполнялся, так как smoke не прошёл; следующая тема из `queue/topics.yaml` не запускалась.
+- Коммиты (ветка `track/kaggle-live-check`, запушены): `c30bd34` (smoke report) + коммит с этим обновлением PROGRESS/BLOCKERS.
+
+### Далее
+- Дождаться, пока GPU-планировщик Kaggle запустит ядра (или проверить очередь/аккаунт на стороне Kaggle); затем `scripts/kaggle_wait.py` / `kaggle kernels status` и при `COMPLETE` повторить трек B.
+
+### Заблокировано
+- Живой Kaggle: ядра smoke остаются `QUEUED` (см. `BLOCKERS.md`, запись 2026-12-18).
+
 ## 2026-12-16 (сеанс 7) — GOAL_KAGGLE_LIVE возобновлён: auth OK, ядра QUEUED
 
 ### Сделано

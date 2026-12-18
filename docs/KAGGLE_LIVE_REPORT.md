@@ -1,43 +1,15 @@
 # Kaggle live smoke report
 
-- дата: 2026-12-11T10:12:37.644980+00:00
+- дата: 2026-12-18T13:13:01.531881+00:00
 - ключи: заданы (KAGGLE_USERNAME / KAGGLE_KEY; значения не пишутся)
 
-- kaggle_image: FAIL (kaggle kernels push failed (exit 1): Authentication required to call the Kaggle API.
-
-First, you will need a Kaggle account. You can sign up at
-  https://www.kaggle.com/account/login
-
-Recommended: log in with OAuth via a web-based authorization flow.
-No token to manage; credentials are cached locally for you.
-    kaggle auth login
-
-If you'd rather not use OAuth, generate an API token at
-  https://www.kaggle.com/settings/api  (click "Generate New Token" under "API")
-and supply it to the CLI in one of these ways:
-
-  Option A: Environment variable
-    export KAGGLE_API_TOKEN=xxxxxxxxxxxxxx  # token copied from the settings UI
-
-  Option B: API token file
-    Save the token to ~/.kaggle/access_token)
-- kaggle_video: FAIL (kaggle kernels push failed (exit 1): Authentication required to call the Kaggle API.
-
-First, you will need a Kaggle account. You can sign up at
-  https://www.kaggle.com/account/login
-
-Recommended: log in with OAuth via a web-based authorization flow.
-No token to manage; credentials are cached locally for you.
-    kaggle auth login
-
-If you'd rather not use OAuth, generate an API token at
-  https://www.kaggle.com/settings/api  (click "Generate New Token" under "API")
-and supply it to the CLI in one of these ways:
-
-  Option A: Environment variable
-    export KAGGLE_API_TOKEN=xxxxxxxxxxxxxx  # token copied from the settings UI
-
-  Option B: API token file
-    Save the token to ~/.kaggle/access_token)
+- kaggle_image: FAIL (Kaggle kernel 'forts845/om-kaggle-flux-image' did not reach a terminal status within 180s. Last observed: forts845/om-kaggle-flux-image has status "KernelWorkerStatus.QUEUED")
+- kaggle_video: FAIL (Kaggle kernel 'forts845/om-kaggle-ltx-video' did not reach a terminal status within 180s. Last observed: forts845/om-kaggle-ltx-video has status "KernelWorkerStatus.QUEUED")
 
 - итог: FAIL
+
+## Примечание (2026-12-18)
+- Повторный живой запуск `scripts/kaggle_live_smoke.py`: авторизация и `kaggle kernels push` прошли, mock не использовался.
+- Опрос ограничен 180 с на инструмент (вместо 1800 с), чтобы зафиксировать текущее состояние очереди без часового ожидания; оба ядра остались `KernelWorkerStatus.QUEUED`.
+- Квота Kaggle не расходовалась: GPU 0.00h использовано, 30.00h осталось.
+- Реальные ассеты через Kaggle не сгенерированы; тихой подмены на сток/другого провайдера нет.
