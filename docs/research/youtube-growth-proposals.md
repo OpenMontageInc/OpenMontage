@@ -210,6 +210,10 @@ P1 — сразу после P0, P2 — после накопления перв
 
 ## 5. Ввести протокол нативных A/B-экспериментов YouTube Studio
 
+Конкретный чек-лист по 5 темам (3 пары «заголовок + превью», минимальный
+срок 7 суток, winner = watch time share, Dynamic Thumbnails follow-up) —
+в [`ab-test-protocol.md`](ab-test-protocol.md).
+
 **Что предлагается:**
 - Использовать **native Test & Compare** (до 3 вариантов: title only,
   thumbnail only или пары) на public long-form/live archive/podcast; не
