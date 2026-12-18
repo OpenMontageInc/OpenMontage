@@ -17,6 +17,89 @@
 
 ---
 
+## 2026-12-18 (сеанс 3) — внедрение выбранных предложений по подбору футажа и редакционным гейтам
+
+Ветка `track/footage-selection-impl` (коммиты `b99394a`, `cc6915a`, `3805c37`, запушены).
+Ядро (`schemas/`, `pipeline_defs/`, `styles/`, `lib/visual_diversity.py`, существующие
+провайдеры) не переписывалось — только новые файлы и аддитивные правки `image_selector.py`,
+`video_selector.py` и explainer-скиллов.
+
+### Сделано
+- **visual_beat / мульти-запросы** (`lib/footage_selection.py`,
+  `lib/footage_execution.py`): нормализация `visual_beat` (`subject/action/setting/must_show/
+  must_avoid/query_variants/negative_query/locale/script_line_ids`), упорядоченные
+  дедуплицированные запросы, последовательный перебор вариантов для стоковых/архивных
+  провайдеров в `image_selector`/`video_selector`, relevance-guard по `must_avoid`.
+  Генеративные/нестоковые провайдеры работают как раньше.
+- **Блокирующий safety-gate** (`lib/footage_safety.py`): fail-closed проверка стоковых и
+  архивных кадров на людей/логотипы/водяные знаки/чужой текст — флаги метаданных, лексические
+  запреты в query/tags/alt/title/url, опциональные локальные детекторы и обязательная
+  аттестация `safety_review` (`reviewed_by`, `reviewed_at`, `method`, три флага явно `false`;
+  поддерживается sidecar `<asset>.safety.json`). Позитивная находка →
+  `FOOTAGE_SAFETY_BLOCKED`, отсутствие проверки → `FOOTAGE_SAFETY_UNVERIFIED`; селектор
+  возвращает `success=False`, удаляет заблокированный файл и не подменяет его тихо другим
+  кандидатом.
+- **Дедупликация футажей** (`lib/footage_dedup.py`): SHA-256 + 64-битный dHash изображения и
+  3-кадровый dHash видео (ffmpeg/ffprobe), Hamming-порог, персистентный JSON-реестр
+  `projects/<id>/artifacts/.footage_dedup_registry.json` (или явный `dedup_registry_path`).
+  Повтор/почти-повтор → `FOOTAGE_DUPLICATE_BLOCKED` с указанием исходного ассета, файл
+  удаляется. Проверка манифеста дополнительно ловит дубликаты внутри одного видео.
+- **Обязательные `hook_15s` и `central_question`** (`lib/editorial_gates.py`,
+  `tools/analysis/editorial_gate.py`): `validate_proposal` требует непустой
+  `central_question` и `hook_15s` (`beat_0_5`, `beat_5_15`, `source_claim_id`) в
+  schema-совместимом `metadata.hook_15s` (принимаются также варианты в `selected_concept`/
+  concept options), отклоняет запрещённые интро-фразы (`в этом видео`, `давайте разберёмся`,
+  `in this video`, `hey guys` и др.) и плейсхолдеры.
+- **Лимиты B-roll/фокуса и гибридная политика сцен**: `validate_scene_plan` требует
+  `metadata.visual_modes` для каждой сцены (`real_stock`, `real_archive`, `generated_2d`,
+  `generated_ai`, `text_card`), B-roll/архив 2.5–6.0 с, сцену ≥1.0 с (кроме
+  `metadata.dramatic_flashes`), смену фокуса не реже 6.0 с (`metadata.focus_changes`),
+  `metadata.ai_disclosure` для `generated_ai`; `validate_asset_manifest`/`check_footage`
+  проверяют safety/provenance и дубликаты ассетов. Ошибки — с явными кодами
+  `PROPOSAL_GATE_FAILED`, `SCENE_PLAN_GATE_FAILED`, `ASSET_MANIFEST_GATE_FAILED` и др.
+- **Скиллы и тесты**: `skills/pipelines/explainer/footage-selection-policy.md` +
+  аддитивные обязательные секции в `proposal-director.md`, `scene-director.md`,
+  `asset-director.md`, `edit-director.md`; `tests/tools/test_footage_selection_policy.py`
+  (16 тестов: visual_beat/мульти-запросы, блокировка людей/лого/воды/непроверенного
+  футажа, sidecar-review, SHA/dHash-дубликаты для image/video, proposal/scene/manifest
+  гейты). Проходят также существующие selector/contract-тесты (72 + 71 passed).
+- **Проверка на пилоте `corporate-falls-topic-04`**: `qa_check.py` — pass
+  (`failed: 0`, `visual_diversity.passed: true`), `visual_diversity_check.py` — PASS
+  (166.3 с, 4 типа, максимальная доля 31.2%). Статус публикации не менялся —
+  `checkpoint_publish.json` остаётся `awaiting_human`, `human_approved: false`.
+- Платные API не вызывались, секреты не печатались и не коммитились; посторонние
+  незакоммиченные изменения рабочего дерева не трогались.
+
+### Отложено и почему
+- **Ранжированный stock-поиск preview→top-k и VLM relevance/safety-gate**
+  (footage-selection #2, #3): требует списка кандидатов от провайдера и/или платной VLM —
+  текущие провайдеры отдают первый результат, платные API запрещены.
+- **Provider-capability слой, квоты/кэш, полный provenance ledger** (footage-selection #6):
+  частично покрыто записью provider/source_url/query в реестр дедупликации; полноценный слой
+  и квоты потребовали бы менять ядро/провайдеров.
+- **Офлайн-бенчмарк и журнал решений по футажу** (footage-selection #8): нужны размеченные
+  примеры и отдельный прогон, отложено как следующий этап.
+- **Проверка `source_claim_id` хука по `research_brief`/claim ledger** (proposed-changes #1,
+  часть): гейт проверяет наличие и непустоту id; кросс-проверка с ledger отложена, чтобы не
+  связывать новый гейт с форматами ядра.
+- **Causal beat sheet, TTS-темп/паузы, ИИ-слоп-линтер, фактчек-гейт по 2 источникам,
+  права/on-screen credit для data-сцен, «дыхание» на пике** (proposed-changes #2, #3, #5,
+  #6, #7, #9, #10): вне выбранного приоритета и/или требуют правок `templates/`,
+  `pipeline_defs/`, `styles/`, `scripts/` ядра, что запрещено рамками задачи; оставлены
+  кандидатами на отдельный `/goal`.
+- **`git pull --rebase origin main`**: попытка заблокирована чужими незакоммиченными
+  изменениями рабочего дерева (не трогались); проверено, что `origin/main` (`79b8753`) уже
+  является предком HEAD, поэтому rebase не требовался.
+
+### Далее
+- Прогнать `editorial_gate` на новых проектах и при необходимости подключить локальные
+  детекторы (YOLO/PaddleOCR) как бесплатный backend к `lib/footage_safety.py`.
+- Решить судьбу отложенных пунктов и при необходимости выделить отдельный `/goal` с
+  разрешением на правки `schemas/`/`templates/`/`pipeline_defs/`.
+
+### Заблокировано
+- нет (живые платные API и правки ядра изначально вне рамок).
+
 ## 2026-12-18 (сеанс 2) — GOAL: автоматический подбор футажа (footage selection automation)
 
 ### Сделано
