@@ -1,5 +1,11 @@
 # BLOCKERS.md — заблокированные треки и темы
 
+## 2026-12-18 — GOAL_KAGGLE_LIVE: smoke прошёл auth/push, но ядра всё ещё QUEUED
+**Причина:** повторный живой запуск `scripts/kaggle_live_smoke.py` 2026-12-18 прошёл авторизацию и `kaggle kernels push`, но оба ядра (`forts845/om-kaggle-flux-image`, `forts845/om-kaggle-ltx-video`) остались в статусе `KernelWorkerStatus.QUEUED` и не достигли терминального статуса за 180 с опроса на инструмент. Это не ошибка авторизации и не ошибка кода инструментов; GPU-планировщик Kaggle не стартует задания. Квота не расходовалась (GPU 0.00h used / 30.00h remaining). Mock не использовался, тихой подмены на сток/другого провайдера нет. Реальные ассеты через Kaggle не сгенерированы; `logs/kaggle_usage.jsonl` содержит только 15 `failed`-записей (включая 2 новых таймаута `QUEUED`).
+**Трек:** GOAL_KAGGLE_LIVE A→B→C
+**Статус:** открыт
+**Действие:** человеку/оператору проверить очередь GPU-ядер аккаунта Kaggle или дождаться старта ядер; затем `kaggle kernels status forts845/om-kaggle-flux-image forts845/om-kaggle-ltx-video` / `scripts/kaggle_wait.py`, при `COMPLETE` скачать output и повторить трек B. Трек C не запускался.
+
 ## 2026-12-16 — GOAL_KAGGLE_LIVE: авторизация есть, ядра ждут GPU-очередь Kaggle
 **Причина:** сохранённый `KAGGLE_KEY` работает как API-токен нового формата (подтверждено `kaggle kernels list`), но оба smoke-ядра (`forts845/om-kaggle-flux-image`, `forts845/om-kaggle-ltx-video`), отправленные 2026-12-11, до сих пор в статусе `QUEUED`. Третье ядро аккаунта от 10.12 (`nordik-voice-lab-pilot`) — тоже `QUEUED`; более ранние декабрьские ядра стартовали и упали по кодовым причинам. Похоже на ожидание GPU-планировщика/квоты Kaggle, а не на ошибку отправки.
 **Трек:** GOAL_KAGGLE_LIVE A→B→C
