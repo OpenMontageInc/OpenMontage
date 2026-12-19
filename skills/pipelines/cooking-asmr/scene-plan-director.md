@@ -45,20 +45,22 @@ When writing `video_prompt` for `muse-video` (`muse2api_video`) on **every** sce
 
 Never omit the clean-audio constraint from any `muse-video` prompt.
 
-### 5. Include Overlay & Visual Details per Scene
+### 5. Include Overlay & Visual Details per Scene (`scene_plan.scenes[]` vs `scene_plan.metadata.scenes`)
 
-Each scene object in `scene_plan` (and `scene_plan.metadata.scenes`) must include:
-- `scene_id` (e.g. `"scene_01"`)
-- `start_sec` (float >= 0)
-- `duration_sec` (float in `(0, 10]`)
-- `aspect_ratio`: `"9:16"`
-- `camera_framing` (e.g., top-down macro, 45° close-up, slow push-in)
-- `image_prompt` (optional keyframe prompt for `muse2api_image` I2V anchor)
-- `video_prompt` (9:16 motion prompt for `muse2api_video`, ending with clean-audio directive)
-- `step_label` (string, `""` if `text_overlay_mode == "none"`)
-- `ingredients` (list of strings, `[]` if `text_overlay_mode == "none"`)
-- `keep_clip_audio`: `false` (default)
-- `sfx_cues`: list of `{"action": "...", "start_sec": ..., "gain_db": ...}`
+Because `schemas/artifacts/scene_plan.schema.json` enforces `additionalProperties: false` on `scene_plan.scenes[]` items:
+- **`scene_plan.scenes[]`**: Keep ONLY standard OpenMontage schema keys (`id`, `type: "generated"`, `description`, `start_seconds`, `end_seconds`, `script_section_id`, `framing`, `movement`, `overlay_notes`).
+- **`scene_plan.metadata.scenes`**: Store the full cooking-specific scene objects here (plus `scene_plan.metadata.bgm_mood` and `scene_plan.metadata.text_overlay_mode`). Each item in `scene_plan.metadata.scenes` must include:
+  - `scene_id` (e.g. `"scene_01"`)
+  - `start_sec` (float >= 0)
+  - `duration_sec` (float in `(0, 10]`)
+  - `aspect_ratio`: `"9:16"`
+  - `camera_framing` (e.g., top-down macro, 45° close-up, slow push-in)
+  - `image_prompt` (optional keyframe prompt for `muse2api_image` I2V anchor)
+  - `video_prompt` (9:16 motion prompt for `muse2api_video`, ending with clean-audio directive)
+  - `step_label` (string, `""` if `text_overlay_mode == "none"`)
+  - `ingredients` (list of strings, `[]` if `text_overlay_mode == "none"`)
+  - `keep_clip_audio`: `false` (default)
+  - `sfx_cues`: list of `{"action": "...", "start_sec": ..., "gain_db": ...}`
 
 ### 6. Quality Gate
 

@@ -29,7 +29,7 @@ Compile the complete recipe ingredient list with accurate measurements (grams, m
 - Use the language matching `text_overlay_mode` (`vi` -> Vietnamese culinary terms, e.g. `"200g thịt bò"`, `"1 muỗng canh bơ lạt"`; `en` -> English terms, e.g. `"200g ribeye steak"`, `"1 tbsp unsalted butter"`).
 - Even when `text_overlay_mode == "none"`, still populate `script.metadata.ingredients` accurately so Phase 2 `metadata.json` (`youtube-agent-skills`) has complete recipe metadata!
 
-### 3. Write Step Beats (`step_label` & `ingredients` per beat)
+### 3. Write Step Beats (`script.sections[]` vs `script.metadata.beats`)
 
 Structure 6–12 tight culinary beats covering:
 1. **Hook / Hero Prep** (0–5s): Immediate sensory hook (crisp chop, hot pan sizzle, or glossy pour).
@@ -37,11 +37,14 @@ Structure 6–12 tight culinary beats covering:
 3. **Heat & Transformation** (20–42s): Searing, tossing, simmering, caramelizing, cheese melt.
 4. **Plating & Money Shot** (42–60s): Garnish, cross-section cut, steam rise, fork/chopstick lift.
 
-For each beat, populate:
-- `visual_beat`: Concrete physical action & texture focus
-- `step_label`: Short, punchy label (max 3–5 words, e.g. `"Áp chảo lửa lớn"` or `"Sear on high heat"`). **Set `step_label: ""` when `text_overlay_mode == "none"`.**
-- `ingredients`: Short list of ingredient callouts introduced in that beat (max 2–3 items per beat, with exact quantities). **Set `ingredients: []` for on-screen overlay when `text_overlay_mode == "none"`.**
-- `sfx_intent`: Primary kitchen sound (`chop`, `sizzle`, `boil`, `pour`, `plate`).
+Because `schemas/artifacts/script.schema.json` sets `additionalProperties: false` on `script.sections[]` items:
+- **`script.sections[]`**: Keep ONLY standard OpenMontage schema keys (`id`, `label`, `text`, `start_seconds`, `end_seconds`), where `text` describes the silent visual/ASMR action (never spoken narration).
+- **`script.metadata.beats`**: Store the cooking-specific beat objects here (alongside `script.metadata.ingredients`). For each beat in `script.metadata.beats`, populate:
+  - `id`: Matching section ID (e.g. `"beat_01"`)
+  - `visual_beat`: Concrete physical action & texture focus
+  - `step_label`: Short, punchy label (max 3–5 words, e.g. `"Áp chảo lửa lớn"` or `"Sear on high heat"`). **Set `step_label: ""` when `text_overlay_mode == "none"`.**
+  - `ingredients`: Short list of ingredient callouts introduced in that beat (max 2–3 items per beat, with exact quantities). **Set `ingredients: []` for on-screen overlay when `text_overlay_mode == "none"`.**
+  - `sfx_intent`: Primary kitchen sound (`chop`, `sizzle`, `boil`, `pour`, `plate`).
 
 ### 4. Quality Gate
 

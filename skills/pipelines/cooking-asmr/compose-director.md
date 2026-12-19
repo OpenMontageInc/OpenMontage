@@ -24,30 +24,31 @@ This pipeline routes through `render_runtime="remotion"` (using `remotion_overla
 
 ### 1. Select BGM & Mix Audio (`48kHz stereo`)
 
-1. Pick a deterministic local BGM track using `select_bgm(bgm_mood, "assets/bgm")` (or pass `mood` + `bgm_root="assets/bgm"` directly to `cooking_audio_mixer`).
-2. Run `cooking_audio_mixer` (`mix_cooking_audio`) with:
-   - `total_duration`: `edit_decisions.total_duration`
+1. Read `bgm_mood` and `text_overlay_mode` from `brief.metadata` (`brief.metadata.bgm_mood`, `brief.metadata.text_overlay_mode`), and read `total_duration`, `edited_video_path`, and `base_audio_path` from `edit_decisions.metadata` (`edit_decisions.metadata.total_duration`, `edit_decisions.metadata.edited_video_path`, `edit_decisions.metadata.base_audio_path`).
+2. Pick a deterministic local BGM track using `select_bgm(bgm_mood, "assets/bgm")` (or pass `mood` + `bgm_root="assets/bgm"` directly to `cooking_audio_mixer`).
+3. Run `cooking_audio_mixer` (`mix_cooking_audio`) with:
+   - `total_duration`: `edit_decisions.metadata.total_duration`
    - `mood` / `bgm_root` (or resolved `bgm_path`)
-   - `sfx_cues`: Scene SFX cues from `scene_plan`
+   - `sfx_cues`: Scene SFX cues from `scene_plan.metadata.scenes`
    - `sfx_root`: `"assets/sfx"`
-   - `base_audio_path`: `edit_decisions.base_audio_path` (if not `None`)
-   - `keep_clip_audio`: `True` if `base_audio_path` is present, else `False`
+   - `base_audio_path`: `edit_decisions.metadata.base_audio_path` (if not `None`)
+   - `keep_clip_audio`: `True` if `edit_decisions.metadata.base_audio_path` is present, else `False`
    - `output_path`: `projects/<project_id>/renders/mixed_audio.m4a`
-3. `cooking_audio_mixer` automatically chooses:
+4. `cooking_audio_mixer` automatically chooses:
    - **Branch 1 (BGM-only)**: when no valid SFX cues exist and `base_audio_path` is inactive — loops BGM with smooth fade-in/out and no `sidechaincompress`.
    - **Branch 2 (Foreground ducking)**: layers SFX cues and/or `base_audio.wav` as foreground and ducks BGM via `sidechaincompress`.
    The mixer verifies `48kHz` (`48000Hz`) stereo output and duration match via `ffprobe`.
 
 ### 2. Mux Mixed Audio onto `edited_video.mp4`
 
-Combine `edited_video.mp4` (video stream) and `mixed_audio.m4a` (audio stream) cleanly with FFmpeg (`-c:v copy -c:a copy` or `-c:a aac -b:a 192k`, `-map 0:v:0 -map 1:a:0 -shortest -movflags +faststart`) to produce `projects/<project_id>/renders/muxed_video.mp4`.
+Combine `edit_decisions.metadata.edited_video_path` (`edited_video.mp4`, video stream) and `mixed_audio.m4a` (audio stream) cleanly with FFmpeg (`-c:v copy -c:a copy` or `-c:a aac -b:a 192k`, `-map 0:v:0 -map 1:a:0 -shortest -movflags +faststart`) to produce `projects/<project_id>/renders/muxed_video.mp4`.
 
 ### 3. Render Overlays via `remotion_overlay`
 
 Call `remotion_overlay` (`render_cooking_overlay`):
 - `video_path`: `projects/<project_id>/renders/muxed_video.mp4`
-- `scenes`: Ordered list of `{start_sec, duration_sec, step_label, ingredients}`
-- `text_overlay_mode`: Locked mode from `brief` (`"vi"` | `"en"` | `"none"`)
+- `scenes`: Ordered list of `{start_sec, duration_sec, step_label, ingredients}` from `scene_plan.metadata.scenes`
+- `text_overlay_mode`: Locked mode from `brief.metadata.text_overlay_mode` (`"vi"` | `"en"` | `"none"`)
 - `fps`: `30`
 - `output_path`: `output/<project>/final.mp4`
 

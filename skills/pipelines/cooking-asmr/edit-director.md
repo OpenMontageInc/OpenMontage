@@ -37,7 +37,10 @@ Run `cooking_editor` (`prepare_cooking_timeline`):
 
 - Verify `edited_video.mp4` exists and matches `total_duration` at `1080x1920`, `30fps`, `yuv420p`.
 - If `base_audio_path` was produced, verify `base_audio.wav` exists and matches `total_duration`.
-- Persist `edit_decisions` with `render_runtime` carried from `brief`, `total_duration`, `edited_video_path`, and `base_audio_path` (or `null`), then checkpoint with `status="completed"`.
+- Persist `edit_decisions` conforming strictly to `schemas/artifacts/edit_decisions.schema.json` (`additionalProperties: false` at root):
+  - Top-level required keys: `version: "1.0"`, `cuts` (ordered list of `{id, source, in_seconds: 0, out_seconds: duration_sec}`), and `render_runtime` (carried from `brief.metadata.render_runtime`, e.g. `"remotion"` or `"ffmpeg"`).
+  - Store all cooking-specific outputs inside `edit_decisions.metadata`: `total_duration`, `edited_video_path`, `base_audio_path` (or `null`), `fps: 30`, and `clips`.
+- Checkpoint `edit` with `status="completed"`.
 
 ### 4. Quality Gate
 
