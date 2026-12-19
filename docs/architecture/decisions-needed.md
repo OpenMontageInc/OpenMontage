@@ -8,13 +8,13 @@
 - `docs/research/gpu-alternatives-to-kaggle.md`
 - `docs/research/documentary-2d-playbook.md`
 
-Шаг чтения этих трёх файлов пропущен согласно условию. Основанием для списка ниже послужили существующие в `origin/main` документы: `queue/topics.yaml`, `docs/NICHE_corporate-falls.md`, `docs/research/ab-test-protocol.md`, `docs/research/packaging/topic-01…05.md`, `docs/GOAL_NICHE_REPORT.md`, `docs/VOICES.md`, `docs/KAGGLE_NOTEBOOK_WORKAROUND.md`, `docs/KAGGLE_BRIDGE.md`, `BLOCKERS.md`, `docs/FACTORY.md`, `docs/PUBLISH.md`, а также текущие `styles/corporate-falls.yaml`, `pipeline_defs/corporate-falls.yaml` и `AGENT_GUIDE.md`.
+Шаг чтения этих трёх файлов пропущен согласно условию. Основанием для списка ниже послужили существующие в `origin/main` документы: `queue/topics.yaml`, `docs/NICHE_corporate-falls.md`, `docs/research/ab-test-protocol.md`, `docs/research/packaging/` (файлы topic-01…05), `docs/GOAL_NICHE_REPORT.md`, `docs/VOICES.md`, `docs/KAGGLE_NOTEBOOK_WORKAROUND.md`, `docs/KAGGLE_BRIDGE.md`, `BLOCKERS.md`, `docs/FACTORY.md`, `docs/PUBLISH.md`, а также текущие `styles/corporate-falls.yaml`, `pipeline_defs/corporate-falls.yaml` и `AGENT_GUIDE.md`.
 
 ---
 
 ## 1. Компании 01–05 для очереди тем
 
-Сейчас в `queue/topics.yaml` для `corporate-falls-topic-01…05` стоят только под-углы, конкретные компании не выбраны; `topic-04` (печатная пресса) уже `completed` как пилот. В `docs/research/packaging/topic-01…05.md` и `docs/research/ab-test-protocol.md` уже подготовлены упаковки для Sears, WeWork, Nokia, кризиса прессы и Theranos.
+Сейчас в `queue/topics.yaml` для `corporate-falls-topic-01…05` стоят только под-углы, конкретные компании не выбраны; `topic-04` (печатная пресса) уже `completed` как пилот. В `docs/research/packaging/` (файлы topic-01…05) и `docs/research/ab-test-protocol.md` уже подготовлены упаковки для Sears, WeWork, Nokia, кризиса прессы и Theranos.
 
 | Вариант | Состав 01–05 | Плюсы | Риски / что учесть |
 |---|---|---|---|
