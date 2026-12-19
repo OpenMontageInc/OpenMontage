@@ -442,7 +442,7 @@ Proceed? (approve / approve with changes / reject)
 ────────────────────────────────────────
 ```
 
-Set `approval.status: "pending"` in the artifact. The EP or the user updates this to `approved` before the pipeline continues.
+Set `approval.status: "pending"` in the artifact. Only the user's explicit approval changes this to `approved` or `approved_with_changes`; the EP records that decision and never approves on the user's behalf.
 
 **Critical rule:** The pipeline MUST NOT proceed past this stage without explicit approval. This is the last free exit. Everything after this costs money and time.
 

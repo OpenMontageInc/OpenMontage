@@ -77,12 +77,15 @@ EP_STATE:
 
 ### Phase 1: Execute Stages Serially
 
-For each stage in order: `research → proposal → script → scene_plan → assets → edit → compose → publish`
+Run `EXECUTE_STAGE` in this order: `research → proposal → script → scene_plan → assets → edit → compose`. Then run Phase 2 (`FINAL_QA`). Execute `publish` with `EXECUTE_STAGE` only after FINAL_QA approves it. If QA sends work back, rerun the affected stages and QA before publish.
+
+The manifest (`pipeline_defs/animated-explainer.yaml`) sets `human_approval_default: true` for `proposal`, `script`, `scene_plan`, `assets`, and `publish`. Those gates are binding: `lib/checkpoint.py` rejects a `completed` write for a gated stage unless `human_approved=True`.
 
 **Pre-production stages (research, proposal)** run before any money is spent:
 - **research** gathers raw data via web search — zero cost, no tools
-- **proposal** presents concepts and costs to the user — zero cost, but contains the **approval gate**
-- The pipeline MUST NOT proceed past proposal without `approval.status == "approved"` or `"approved_with_changes"`
+- **proposal** presents concepts and costs to the user — zero cost, and it is the first **approval gate**
+- The pipeline MUST NOT proceed past proposal without the user's explicit approval and `approval.status == "approved"` or `"approved_with_changes"`. The EP records that decision; it never sets `approval.status` to `approved` on the user's behalf.
+- Later gated stages (`script`, `scene_plan`, `assets`, `publish`) pause the same way. An earlier "go ahead" does not cover a later gate.
 
 After proposal approval, extract and store in EP_STATE:
 - `selected_concept` from `proposal_packet.selected_concept` (drives script, scene, visual decisions)
@@ -113,13 +116,20 @@ EXECUTE_STAGE(stage_name):
      If PASS:
        - Store artifact in EP_STATE
        - Update cumulative tracking (budget, durations, etc.)
-       - Log: "[stage] PASSED — moving to next stage"
-       - Continue to next stage
+       - Log: "[stage] PASSED"
+       - Checkpoint per `skills/meta/checkpoint-protocol.md`
+       - If the manifest sets `human_approval_default: true` for this stage:
+           write `awaiting_human`, present the summary, and END YOUR TURN.
+           Wait for the user's explicit approval of this stage.
+           Only then re-write the checkpoint as `completed` with `human_approved=True`.
+           For `proposal`, also record the user's decision in `approval.status`
+           (`approved` or `approved_with_changes`); the EP never approves on the user's behalf.
+       - Otherwise: write `completed` if the stage requires a checkpoint, then continue
 
      If REVISE:
        - Increment revision_counts[stage_name]
        - If revision_counts[stage_name] >= 3:
-           - PASS WITH WARNINGS (never block forever)
+           - PASS WITH WARNINGS (same checkpoint and approval steps as PASS)
            - Log unresolved issues
        - Else:
            - Compose specific feedback for the director
@@ -137,7 +147,7 @@ EXECUTE_STAGE(stage_name):
 
 ### Phase 2: Final Quality Assurance
 
-After all 7 stages complete, the EP performs a holistic review:
+After compose passes and before publish starts, the EP performs a holistic review:
 
 ```
 FINAL_QA:
@@ -187,9 +197,12 @@ CHECK: Research depth
 ### After PROPOSAL stage:
 ```
 CHECK: Approval gate (CRITICAL — the entire point of pre-production)
-  - Is approval.status == "approved" or "approved_with_changes"?
+  - Checkpoint as `awaiting_human` and wait. Only the user's explicit approval
+    changes `approval.status` to `approved` or `approved_with_changes`.
+    The EP records that decision; it never approves on the user's behalf.
   - If "pending" or "rejected": STOP. Present to user and wait.
   - If "approved_with_changes": apply modifications to selected_concept before proceeding
+  - After the user approves: re-write the checkpoint as `completed` with `human_approved=True`
   - Extract: target_duration_seconds, playbook, budget, tool selections
   - Initialize budget from approved_budget_usd (not default)
 
@@ -270,6 +283,7 @@ CHECK: Output validation
   - If duration drift > 5%: investigate which stage caused it
   - If audio missing: check audio_mixer configuration
   - If resolution wrong: check media profile selection
+  - Then run FINAL_QA (Phase 2) before starting publish
 ```
 
 ## Feedback Message Templates
@@ -319,13 +333,13 @@ Actual: {what was produced}
 |------|-------------|---------------|-------------|
 | G1 | research | Data depth, source quality, angle diversity | Revise research |
 | G2 | proposal | Concept quality, cost accuracy, user approval | Revise proposal OR wait for user |
-| G3 | script | Word count vs duration, narrative arc, research integration | Revise script |
-| G4 | scene_plan | Coverage, variety, feasibility against production plan | Revise scene_plan |
-| G5 | assets | File existence, narration duration, budget, style | Revise assets OR send-back to script |
+| G3 | script | Word count vs duration, narrative arc, research integration | Revise script OR wait for user |
+| G4 | scene_plan | Coverage, variety, feasibility against production plan | Revise scene_plan OR wait for user |
+| G5 | assets | File existence, narration duration, budget, style | Revise assets, send-back to script, OR wait for user |
 | G6 | edit | Timeline completeness, A/V pre-sync | Revise edit |
 | G7 | compose | Output probe, duration, audio quality | Revise compose OR send-back to edit/assets |
-| G8 | publish | Metadata, packaging | Revise publish |
-| FINAL | all | Holistic video review | Send-back to specific stage |
+| FINAL | after compose, before publish | Holistic video review | Send-back to specific stage |
+| G8 | publish | Metadata, packaging, user approval | Revise publish OR wait for user |
 
 ## Execution Limits (Anti-Loop Protection)
 
@@ -337,7 +351,7 @@ Actual: {what was produced}
 | Max total budget | Configurable (default $2) | Hard stop on spending |
 | Max total wall-time | 15 minutes | Timeout for entire pipeline |
 
-After any limit is hit: **proceed with warnings**, never block indefinitely.
+Reaching a revision, send-back, or wall-time limit may produce a pass with warnings, but does not waive human approval gates. The budget limit is a hard stop: make no further paid calls, and ask the user whether to raise the budget, use free tools, or stop.
 
 ## Integration with Existing Skills
 
@@ -369,8 +383,9 @@ The EP doesn't replace any director skill — it wraps them. Each director skill
 [EP]   C1: "The 200ms Journey" (data_driven, $0.64)
 [EP]   C2: "Your ISP Knows Everything" (contrarian, $0.58)
 [EP]   C3: "The Internet's Phone Book" (analogy, $0.52)
-[EP] Awaiting user approval...
+[EP] Checkpoint: proposal awaiting_human. End turn; wait for user approval.
 [EP] USER SELECTED: C1 with modification: "focus on recursive resolution, skip DoH"
+[EP] Record proposal completed with human_approved=True and approval.status=approved_with_changes.
 [EP] G2 PASS — Approved with changes. Budget: $0.64 approved.
 [EP] Extracted: target=90s, playbook=minimalist-diagram, budget=$0.64
 
@@ -380,10 +395,14 @@ The EP doesn't replace any director skill — it wraps them. Each director skill
 [EP] Word count: 210 words → ~84s at 150 WPM. Target: 90s.
 [EP] Script references 3 data points from research. ✓
 [EP] G3 PASS — Within duration, research integrated.
+[EP] Checkpoint: script awaiting_human. End turn; wait for user approval.
+[EP] USER APPROVED script. Record completed with human_approved=True.
 
 [EP] === STAGE 4: scene_plan ===
 [EP] Spawning scene-director with script + proposal_packet...
 [EP] G4 PASS — Full coverage, 5 scene types, all assets use tools from production plan.
+[EP] Checkpoint: scene_plan awaiting_human. End turn; wait for user approval.
+[EP] USER APPROVED scene_plan. Record completed with human_approved=True.
 
 [EP] === STAGE 5: assets ===
 [EP] Spawning asset-director with scene_plan + script + production_plan...
@@ -393,6 +412,8 @@ The EP doesn't replace any director skill — it wraps them. Each director skill
 [EP] Budget: $0.52 spent, $0.12 remaining
 [EP] Style check: All images use consistent palette. ✓
 [EP] G5 PASS (with scene duration adjustment)
+[EP] Checkpoint: assets awaiting_human. End turn; wait for user approval.
+[EP] USER APPROVED assets. Record completed with human_approved=True.
 
 [EP] === STAGE 6: edit ===
 [EP] Spawning edit-director with adjusted scene_plan + asset_manifest...
@@ -403,13 +424,16 @@ The EP doesn't replace any director skill — it wraps them. Each director skill
 [EP] Output probe: 88.7s (target 90s, within 5%). Resolution: 1920x1080. Audio: stereo. ✓
 [EP] G7 PASS
 
-[EP] === STAGE 8: publish ===
-[EP] Spawning publish-director with render_report + proposal_packet...
-[EP] G8 PASS — SEO metadata complete, chapters present, research citations included.
-
 [EP] === FINAL QA ===
 [EP] Duration: 88.7s ✓ | A/V sync: within tolerance ✓ | Style: consistent ✓
 [EP] Budget: $0.52 / $0.64 approved ✓
+[EP] FINAL QA approved. Proceed to publish.
+
+[EP] === STAGE 8: publish ===
+[EP] Spawning publish-director with render_report + proposal_packet...
+[EP] G8 PASS — SEO metadata complete, chapters present, research citations included.
+[EP] Checkpoint: publish awaiting_human. End turn; wait for user approval.
+[EP] USER APPROVED publish. Record completed with human_approved=True.
 [EP] PIPELINE COMPLETE — 0 revisions, 0 send-backs
 [EP] Output: renders/output.mp4
 ```
