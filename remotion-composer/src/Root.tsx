@@ -16,6 +16,11 @@ import { ProductReveal, ProductRevealProps } from "./components/ProductReveal";
 import { CaptionOverlay, WordCaption } from "./components/CaptionOverlay";
 import { CollageBurst, CollageBurstProps } from "./CollageBurst";
 import { LyricOverlay, LyricOverlayProps, calculateLyricOverlayMetadata } from "./LyricOverlay";
+import {
+  CookingShort916,
+  CookingShort916Props,
+  calculateCookingShortMetadata,
+} from "./CookingShort916";
 
 // ---------------------------------------------------------------------------
 // Theme System — prevents every video from looking like dark fintech
@@ -297,6 +302,22 @@ export const Root: React.FC = () => {
           bottomY: 0.88,
         } as LyricOverlayProps}
         calculateMetadata={calculateLyricOverlayMetadata}
+      />
+      <Composition
+        id="CookingShort916"
+        component={CookingShort916}
+        durationInFrames={150}
+        fps={30}
+        width={1080}
+        height={1920}
+        defaultProps={{
+          videoFile: "",
+          scenes: [],
+          textOverlayMode: "vi",
+          fps: 30,
+          durationInFrames: 150,
+        } as CookingShort916Props}
+        calculateMetadata={calculateCookingShortMetadata}
       />
       <Composition
         id="EndTag"
