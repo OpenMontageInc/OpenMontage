@@ -85,6 +85,7 @@ remotion-composer/out/
 # throwaway and regenerable. Keeps the shared src/ free of one-off scenes.
 remotion-composer/projects/
 remotion-composer/public/*
+remotion-composer/public/_staging/
 # But keep demo props (shipped with the project for zero-key demos)
 !remotion-composer/public/demo-props/
 # Ignore test/scratch compositions in demo-props (keep only curated demos)
