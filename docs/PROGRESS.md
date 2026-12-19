@@ -17,6 +17,21 @@
 
 ---
 
+## 2026-12-19 — track/ffmpeg-env-fix: зелёное FFmpeg-окружение без правок кода/тестов
+
+### Сделано
+- Установлен системный FFmpeg `6.1.1-3ubuntu5` из официального Ubuntu-репозитория (`apt-get install ffmpeg`): есть `libopus`, `libvorbis`, `subtitles` (libass), `drawtext` (libfreetype/fontconfig). Старый `/opt/conda/bin/ffmpeg` 4.4 без этих возможностей затенял системный бинарник; исправлено symlink'ами `~/.local/bin/ffmpeg` → `/usr/bin/ffmpeg` и `~/.local/bin/ffprobe` → `/usr/bin/ffprobe` (эта директория раньше в PATH Codespace).
+- Установлен свободный шрифт Noto Sans (пакет `fonts-noto-core`, лицензия OFL, есть кириллица). В `~/.config/fontconfig/conf.d/60-openmontage-segoe-fallback.conf` задан alias `Segoe UI` → `Noto Sans`; проприетарный Segoe UI не скачивался и не копировался. FFmpeg 6.1 через fontconfig использует Noto Sans для `FontName=Segoe UI` и отсутствующего относительного `fontfile=segoeuib.ttf`.
+- Добавлен воспроизводимый скрипт `scripts/setup_ffmpeg_env.sh`: только apt-пакеты дистрибутива, symlink'и для приоритета системного FFmpeg и fontconfig alias; логика тестов и production-код не изменялись.
+- 5 ранее падавших файлов (`test_audio_enhance_default_container.py`, `test_audio_mixer_cache_inputs.py`, `test_caption_workspace_isolation.py`, `test_local_video_cache_inputs.py`, `test_showcase_card_security.py`): `55 passed in 56.06s`.
+- Полный `make test`: `3141 passed, 17 skipped, 0 failed, 1 subtest passed in 300.11s (0:05:00)`.
+
+### Далее
+- нет
+
+### Заблокировано
+- нет
+
 ## 2026-12-18 (сеанс 5) — последовательный мерж четырёх веток в main
 
 ### Сделано
