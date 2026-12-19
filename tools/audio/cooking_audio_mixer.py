@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import subprocess
 import time
@@ -219,6 +220,57 @@ def _run_foreground_ducking_branch(
     subprocess.run(cmd, check=True, capture_output=True, text=True)
 
 
+def _probe_audio_metadata(output_path: Path) -> dict[str, Any]:
+    """Probe mixed audio output with ffprobe and return parsed JSON."""
+    proc = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_format",
+            "-show_streams",
+            "-of",
+            "json",
+            str(output_path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return json.loads(proc.stdout or "{}")
+
+
+def _verify_mixed_audio(
+    output_path: Path,
+    expected_duration: float,
+    tolerance_sec: float = 0.15,
+) -> None:
+    """Verify mixed output contains a 48kHz stereo audio stream matching expected duration."""
+    info = _probe_audio_metadata(output_path)
+    streams = info.get("streams") or []
+    audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    if audio is None:
+        raise RuntimeError(f"Mixed audio output {output_path} has no audio stream")
+
+    sample_rate = int(audio.get("sample_rate") or 0)
+    channels = int(audio.get("channels") or 0)
+    if sample_rate != 48000 or channels != 2:
+        raise RuntimeError(
+            f"Mixed audio output {output_path} expected 48000Hz/2ch, "
+            f"got {sample_rate}Hz/{channels}ch"
+        )
+
+    raw_duration = (info.get("format") or {}).get("duration") or audio.get("duration")
+    if raw_duration is None:
+        raise RuntimeError(f"Mixed audio output {output_path} is missing duration metadata")
+    actual_duration = float(raw_duration)
+    if abs(actual_duration - expected_duration) > tolerance_sec:
+        raise RuntimeError(
+            f"Mixed audio output {output_path} duration mismatch: "
+            f"expected {expected_duration:.3f}s (±{tolerance_sec:.2f}s), got {actual_duration:.3f}s"
+        )
+
+
 def mix_cooking_audio(
     total_duration: float,
     bgm_path: Path | str,
@@ -261,6 +313,7 @@ def mix_cooking_audio(
     else:
         _run_foreground_ducking_branch(bgm, duration, resolved_sfx, active_base_audio, out)
 
+    _verify_mixed_audio(out, duration)
     return out
 
 

@@ -299,3 +299,61 @@ def test_tool_registry_discovers_cooking_tools_without_affecting_originals(tmp_p
     )
     assert mix_res.success is True
     assert mix_res.artifacts == [str(tmp_path / "out.m4a")]
+
+
+@pytest.mark.parametrize(
+    ("probe_payload", "match"),
+    [
+        (
+            {
+                "streams": [{"codec_type": "audio", "sample_rate": "48000", "channels": 2}],
+                "format": {"duration": "1.0"},
+            },
+            "duration mismatch",
+        ),
+        (
+            {
+                "streams": [{"codec_type": "audio", "sample_rate": "44100", "channels": 2}],
+                "format": {"duration": "3.0"},
+            },
+            "48000Hz/2ch",
+        ),
+        (
+            {
+                "streams": [{"codec_type": "audio", "sample_rate": "48000", "channels": 1}],
+                "format": {"duration": "3.0"},
+            },
+            "48000Hz/2ch",
+        ),
+        (
+            {"streams": [], "format": {"duration": "3.0"}},
+            "no audio stream",
+        ),
+    ],
+)
+def test_mix_cooking_audio_raises_runtime_error_on_post_mix_probe_mismatch(
+    tmp_path, monkeypatch, probe_payload, match
+):
+    bgm = tmp_path / "bgm.wav"
+    _make_tone(bgm, 2.0)
+
+    real_run = subprocess.run
+
+    def _fake_run(cmd, *args, **kwargs):
+        if cmd and Path(cmd[0]).name.lower().startswith("ffprobe"):
+            return subprocess.CompletedProcess(
+                args=cmd, returncode=0, stdout=json.dumps(probe_payload), stderr=""
+            )
+        return real_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr("tools.audio.cooking_audio_mixer.subprocess.run", _fake_run)
+
+    with pytest.raises(RuntimeError, match=match):
+        mix_cooking_audio(
+            total_duration=3.0,
+            bgm_path=bgm,
+            sfx_cues=[],
+            sfx_root=tmp_path / "sfx",
+            output_path=tmp_path / "mixed_bad.m4a",
+        )
+
