@@ -18,6 +18,7 @@ from tools.base_tool import (
     ToolResult,
     ToolStability,
     ToolTier,
+    format_tool_error,
 )
 
 TARGET_WIDTH = 1080
@@ -48,6 +49,41 @@ def _has_audio_stream(path: Path) -> bool:
     return bool(data.get("streams"))
 
 
+def _probe_video_duration(path: Path) -> float:
+    """Return the video duration in seconds via ffprobe."""
+    proc = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=duration:format=duration",
+            "-of",
+            "json",
+            str(path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    data = json.loads(proc.stdout or "{}")
+    streams = data.get("streams") or []
+    candidates = [
+        streams[0].get("duration") if streams else None,
+        (data.get("format") or {}).get("duration"),
+    ]
+    for raw in candidates:
+        if raw is None:
+            continue
+        try:
+            return float(raw)
+        except (TypeError, ValueError):
+            continue
+    raise ValueError(f"Could not determine video duration for clip: {path}")
+
+
 def _validate_clips(clips: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Validate clip entries and normalize their types."""
     if not clips:
@@ -64,6 +100,12 @@ def _validate_clips(clips: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not (0.0 < duration_sec <= MAX_CLIP_DURATION_SEC):
             raise ValueError(
                 f"clip[{idx}] duration_sec must be in (0, {MAX_CLIP_DURATION_SEC}], got {duration_sec}"
+            )
+        actual_duration = _probe_video_duration(path)
+        if actual_duration + 0.05 < duration_sec:
+            raise ValueError(
+                f"clip[{idx}] ({path}) actual duration {actual_duration:.3f}s "
+                f"is shorter than requested duration_sec {duration_sec:.3f}s"
             )
         normalized.append(
             {
@@ -298,7 +340,7 @@ class CookingEditor(BaseTool):
         except Exception as exc:
             return ToolResult(
                 success=False,
-                error=f"cooking_editor failed: {exc}",
+                error=format_tool_error("cooking_editor", exc),
                 duration_seconds=round(time.monotonic() - started, 2),
             )
 

@@ -703,3 +703,16 @@ class DependencyError(Exception):
     """Raised when a tool's dependency is not satisfied."""
 
     pass
+
+
+def format_tool_error(tool_name: str, exc: Exception, *, tail_chars: int = 500) -> str:
+    """Format an exception for ToolResult.error, surfacing CalledProcessError output."""
+    message = f"{tool_name} failed: {exc}"
+    if isinstance(exc, subprocess.CalledProcessError):
+        raw_output = exc.stderr or exc.stdout or ""
+        if isinstance(raw_output, bytes):
+            raw_output = raw_output.decode("utf-8", errors="replace")
+        detail = raw_output.strip()[-tail_chars:]
+        if detail and detail not in message:
+            message = f"{message}: {detail}"
+    return message

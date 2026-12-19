@@ -109,6 +109,50 @@ def test_generate_video_resolves_relative_media_url_and_downloads(
     )
 
 
+def test_generate_video_omits_auth_header_for_external_media_url(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("MUSE2API_BASE_URL", "http://127.0.0.1:18610")
+    monkeypatch.setenv("MUSE2API_KEY", "secret_key")
+
+    post_resp = Mock(status_code=200)
+    post_resp.json.return_value = {"task_id": "vid-ext"}
+    poll_resp = Mock(status_code=200)
+    poll_resp.json.return_value = {
+        "status": "completed",
+        "url": "https://cdn.example.com/out.mp4",
+    }
+    dl_resp = Mock(status_code=200, content=b"cdn-mp4")
+
+    monkeypatch.setattr("requests.post", Mock(return_value=post_resp))
+    get_mock = Mock(side_effect=[poll_resp, dl_resp])
+    monkeypatch.setattr("requests.get", get_mock)
+    monkeypatch.setattr("time.sleep", Mock())
+
+    out = generate_video("sizzling pan", tmp_path / "ext.mp4")
+    assert out.read_bytes() == b"cdn-mp4"
+    assert (
+        get_mock.call_args_list[0].kwargs["headers"]["Authorization"]
+        == "Bearer secret_key"
+    )
+    assert get_mock.call_args_list[1].args[0] == "https://cdn.example.com/out.mp4"
+    assert "Authorization" not in get_mock.call_args_list[1].kwargs["headers"]
+
+    # Relative same-origin path still receives Authorization header
+    poll_rel = Mock(status_code=200)
+    poll_rel.json.return_value = {"status": "completed", "url": "/v1/media/out.mp4"}
+    dl_rel = Mock(status_code=200, content=b"local-mp4")
+    get_mock_rel = Mock(side_effect=[poll_rel, dl_rel])
+    monkeypatch.setattr("requests.get", get_mock_rel)
+
+    out_rel = generate_video("sizzling pan", tmp_path / "rel.mp4")
+    assert out_rel.read_bytes() == b"local-mp4"
+    assert (
+        get_mock_rel.call_args_list[1].kwargs["headers"]["Authorization"]
+        == "Bearer secret_key"
+    )
+
+
 def test_generate_video_raises_on_failed_status(tmp_path, monkeypatch):
     post_resp = Mock(status_code=200)
     post_resp.json.return_value = {"task_id": "vid-fail"}

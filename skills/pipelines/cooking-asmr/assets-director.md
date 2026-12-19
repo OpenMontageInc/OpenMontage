@@ -46,10 +46,10 @@ After all clips are generated, present the clip list (file paths, durations, vis
 ### 5. Build `asset_manifest`
 
 Store in `asset_manifest`:
-- All generated image/video paths (`projects/<project_id>/assets/...`)
+- `assets[]`: all generated image/video paths (`projects/<project_id>/assets/...`), each with per-item `cost_usd: 0.0`
 - `metadata.clips`: ordered list of `{"scene_id", "path", "duration_sec", "keep_clip_audio"}`
 - `metadata.bgm_mood` and `metadata.sfx_cues` carried forward for `edit` and `compose`
-- `cost_usd: 0.0`
+- `total_cost_usd: 0.0` at the root
 
 ### 6. Quality Gate
 

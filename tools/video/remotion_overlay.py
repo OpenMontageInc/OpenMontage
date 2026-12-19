@@ -21,6 +21,7 @@ from tools.base_tool import (
     ToolResult,
     ToolStability,
     ToolTier,
+    format_tool_error,
 )
 
 COMPOSITION_ID = "CookingShort916"
@@ -58,13 +59,17 @@ def build_overlay_props(
         max_end_frame = max(max_end_frame, start_frame + duration_frames)
 
         raw_ingredients = scene.get("ingredients") or []
-        ingredients = [str(item) for item in raw_ingredients if str(item).strip()]
+        ingredients = [
+            str(item)
+            for item in raw_ingredients
+            if item is not None and str(item).strip()
+        ]
 
         built_scenes.append(
             {
                 "startFrame": start_frame,
                 "durationInFrames": duration_frames,
-                "stepLabel": str(scene.get("step_label", "")),
+                "stepLabel": str(scene.get("step_label") or ""),
                 "ingredients": ingredients,
             }
         )
@@ -257,7 +262,7 @@ class RemotionOverlay(BaseTool):
         except Exception as exc:
             return ToolResult(
                 success=False,
-                error=f"remotion_overlay failed: {exc}",
+                error=format_tool_error("remotion_overlay", exc),
                 duration_seconds=round(time.monotonic() - started, 2),
             )
 

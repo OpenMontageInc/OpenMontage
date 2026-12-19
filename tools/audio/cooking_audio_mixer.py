@@ -19,6 +19,7 @@ from tools.base_tool import (
     ToolResult,
     ToolStability,
     ToolTier,
+    format_tool_error,
 )
 
 logger = logging.getLogger(__name__)
@@ -422,7 +423,7 @@ class CookingAudioMixer(BaseTool):
         except Exception as exc:
             return ToolResult(
                 success=False,
-                error=f"cooking_audio_mixer failed: {exc}",
+                error=format_tool_error("cooking_audio_mixer", exc),
                 duration_seconds=round(time.monotonic() - started, 2),
             )
 

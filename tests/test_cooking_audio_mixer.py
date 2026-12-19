@@ -252,6 +252,59 @@ def test_cooking_editor_validates_clip_duration(tmp_path):
         )
 
 
+def test_cooking_editor_rejects_clip_shorter_than_requested_duration(tmp_path):
+    c1 = tmp_path / "short.mp4"
+    _make_clip(c1, seconds=1.0)
+
+    with pytest.raises(ValueError, match=r"short\.mp4.*1\.0.*2\.5"):
+        prepare_cooking_timeline(
+            clips=[{"path": c1, "duration_sec": 2.5, "keep_clip_audio": False}],
+            output_video_path=tmp_path / "drift.mp4",
+        )
+
+
+def test_cooking_tools_surface_called_process_error_stderr(tmp_path, monkeypatch):
+    c1 = tmp_path / "c1.mp4"
+    c1.write_bytes(b"fake")
+    bgm = tmp_path / "bgm.wav"
+    bgm.write_bytes(b"fake")
+
+    def _boom_editor(*args, **kwargs):
+        raise subprocess.CalledProcessError(
+            1, ["ffmpeg"], stderr="ffmpeg editor diagnostic stderr"
+        )
+
+    monkeypatch.setattr(
+        "tools.video.cooking_editor.prepare_cooking_timeline", _boom_editor
+    )
+    ed_res = CookingEditor().execute(
+        {
+            "clips": [{"path": str(c1), "duration_sec": 1.0}],
+            "output_video_path": str(tmp_path / "out.mp4"),
+        }
+    )
+    assert ed_res.success is False
+    assert ed_res.error and "ffmpeg editor diagnostic stderr" in ed_res.error
+
+    def _boom_mixer(*args, **kwargs):
+        raise subprocess.CalledProcessError(
+            1, ["ffmpeg"], stderr="ffmpeg mixer diagnostic stderr"
+        )
+
+    monkeypatch.setattr(
+        "tools.audio.cooking_audio_mixer.mix_cooking_audio", _boom_mixer
+    )
+    mix_res = CookingAudioMixer().execute(
+        {
+            "total_duration": 2.0,
+            "bgm_path": str(bgm),
+            "output_path": str(tmp_path / "out.m4a"),
+        }
+    )
+    assert mix_res.success is False
+    assert mix_res.error and "ffmpeg mixer diagnostic stderr" in mix_res.error
+
+
 def test_tool_registry_discovers_cooking_tools_without_affecting_originals(tmp_path):
     reg = ToolRegistry()
     reg.discover()

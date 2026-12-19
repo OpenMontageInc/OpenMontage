@@ -165,3 +165,55 @@ def test_tool_registry_discovers_remotion_overlay(tmp_path: Path, monkeypatch: p
     )
     assert missing_result.success is False
     assert missing_result.error and "not found" in missing_result.error.lower()
+
+
+def test_build_overlay_props_sanitizes_none_step_label_and_ingredients() -> None:
+    props = build_overlay_props(
+        "_staging/test.mp4",
+        [
+            {
+                "start_sec": 0.0,
+                "duration_sec": 1.0,
+                "step_label": None,
+                "ingredients": [None, "1 tsp salt", "  "],
+            }
+        ],
+        "en",
+        fps=30,
+    )
+    assert len(props["scenes"]) == 1
+    assert props["scenes"][0]["stepLabel"] == ""
+    assert props["scenes"][0]["ingredients"] == ["1 tsp salt"]
+
+
+def test_remotion_overlay_execute_surfaces_called_process_error_stderr(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    src = tmp_path / "raw.mp4"
+    src.write_bytes(b"video")
+    remotion_dir = tmp_path / "remotion-composer"
+    (remotion_dir / "public").mkdir(parents=True)
+
+    monkeypatch.setattr(
+        "shutil.which",
+        lambda name: r"C:\Program Files\nodejs\npx.cmd" if name == "npx" else None,
+    )
+
+    def _boom(*args, **kwargs):
+        raise subprocess.CalledProcessError(
+            1, ["npx", "remotion"], stderr="remotion render stderr boom"
+        )
+
+    monkeypatch.setattr("subprocess.run", _boom)
+
+    res = RemotionOverlay().execute(
+        {
+            "video_path": str(src),
+            "scenes": [],
+            "text_overlay_mode": "en",
+            "output_path": str(tmp_path / "out.mp4"),
+            "remotion_dir": str(remotion_dir),
+        }
+    )
+    assert res.success is False
+    assert res.error and "remotion render stderr boom" in res.error

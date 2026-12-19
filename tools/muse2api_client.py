@@ -9,7 +9,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import requests
 
@@ -213,10 +213,18 @@ def _submit_and_download(
             time.sleep(poll_interval)
 
         resolved_url = urljoin(f"{base}/", media_url)
+        parsed_resolved = urlparse(resolved_url)
+        parsed_base = urlparse(base)
+        dl_headers = (
+            headers
+            if (parsed_resolved.scheme.lower(), parsed_resolved.netloc.lower())
+            == (parsed_base.scheme.lower(), parsed_base.netloc.lower())
+            else {}
+        )
         dl_resp = _request_with_retry(
             "GET",
             resolved_url,
-            headers=headers,
+            headers=dl_headers,
             timeout=http_timeout,
         )
         out_path = Path(output_path)
