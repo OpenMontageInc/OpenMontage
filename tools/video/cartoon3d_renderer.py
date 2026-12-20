@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
+import struct
 import subprocess
 import time
 import uuid
@@ -33,6 +35,10 @@ RENDER_SCRIPT = COMPOSER_DIR / "scripts" / "render.mjs"
 REQUIRED_LAYERS = ("background", "midground", "foreground")
 SAFE_ZONE_X = (0.04, 0.84)
 SAFE_ZONE_Y = (0.08, 0.75)
+
+GLB_MAX_BYTES = 3 * 1024 * 1024
+GLB_MAX_TRIANGLES = 30_000
+_SAFE_GLB_NAME_RE = re.compile(r"^[a-zA-Z0-9._-]+\.glb$")
 
 MIN_MEAN_LUMA = 5.0
 MIN_LUMA_CONTRAST = 20.0
@@ -84,11 +90,88 @@ def validate_scene_spec_static(spec: dict[str, Any]) -> list[str]:
     return issues
 
 
-def validate_story_spec_static(spec: dict[str, Any]) -> list[str]:
+def load_asset_catalog(composer_dir: Path | None = None) -> dict[str, dict[str, Any]]:
+    root = composer_dir or COMPOSER_DIR
+    catalog_path = root / "src" / "engine" / "library" / "catalog.json"
+    if not catalog_path.is_file():
+        return {}
+    entries = json.loads(catalog_path.read_text(encoding="utf-8"))
+    return {str(e["id"]): e for e in entries if isinstance(e, dict) and e.get("id")}
+
+
+def _sanitize_glb_name(file_name: Any) -> str | None:
+    if not isinstance(file_name, str):
+        return None
+    trimmed = file_name.strip()
+    if not trimmed or ".." in trimmed or "/" in trimmed or "\\" in trimmed:
+        return None
+    return trimmed if _SAFE_GLB_NAME_RE.match(trimmed) else None
+
+
+def inspect_glb_budget(
+    glb_path: Path,
+    max_bytes: int = GLB_MAX_BYTES,
+    max_triangles: int = GLB_MAX_TRIANGLES,
+) -> dict[str, Any]:
+    issues: list[str] = []
+    if not glb_path.is_file():
+        return {"ok": False, "bytes": 0, "triangles": 0, "issues": [f"GLB file not found: {glb_path.name}"]}
+
+    raw = glb_path.read_bytes()
+    size_bytes = len(raw)
+    if size_bytes < 20:
+        return {"ok": False, "bytes": size_bytes, "triangles": 0, "issues": ["GLB header truncated (< 20 bytes)"]}
+
+    magic, version, total_len = struct.unpack_from("<III", raw, 0)
+    if magic != 0x46546C67 or version != 2:
+        return {"ok": False, "bytes": size_bytes, "triangles": 0, "issues": [f"Invalid glTF 2.0 binary header (magic=0x{magic:08x}, version={version})"]}
+    if total_len > size_bytes:
+        return {"ok": False, "bytes": size_bytes, "triangles": 0, "issues": ["GLB file truncated relative to header length"]}
+
+    chunk_len, chunk_type = struct.unpack_from("<II", raw, 12)
+    if chunk_type != 0x4E4F534A or 20 + chunk_len > size_bytes:
+        return {"ok": False, "bytes": size_bytes, "triangles": 0, "issues": ["Missing or truncated glTF JSON chunk"]}
+
+    try:
+        gltf = json.loads(raw[20 : 20 + chunk_len].decode("utf-8"))
+    except Exception as exc:
+        return {"ok": False, "bytes": size_bytes, "triangles": 0, "issues": [f"Invalid glTF JSON chunk: {exc}"]}
+
+    accessors = gltf.get("accessors") or []
+    triangles = 0
+    for mesh in gltf.get("meshes") or []:
+        for prim in mesh.get("primitives") or []:
+            if "indices" in prim:
+                idx = prim["indices"]
+                if isinstance(idx, int) and 0 <= idx < len(accessors):
+                    triangles += int(accessors[idx].get("count", 0)) // 3
+            else:
+                pos_idx = (prim.get("attributes") or {}).get("POSITION")
+                if isinstance(pos_idx, int) and 0 <= pos_idx < len(accessors):
+                    triangles += int(accessors[pos_idx].get("count", 0)) // 3
+
+    if size_bytes > max_bytes:
+        issues.append(f"GLB size {size_bytes} bytes exceeds {max_bytes} byte limit")
+    if triangles > max_triangles:
+        issues.append(f"GLB triangle count {triangles} exceeds {max_triangles} limit")
+
+    return {"ok": len(issues) == 0, "bytes": size_bytes, "triangles": triangles, "issues": issues}
+
+
+def validate_story_spec_static(
+    spec: dict[str, Any],
+    composer_dir: Path | None = None,
+    warnings_out: list[str] | None = None,
+    disabled_glb_ids_out: set[str] | None = None,
+) -> list[str]:
     """Tier 1 static QA for C3DStorySpec before launching headless Chromium."""
     issues: list[str] = []
     if not isinstance(spec, dict):
         return ["story_spec must be a JSON object"]
+
+    root = composer_dir or COMPOSER_DIR
+    catalog = load_asset_catalog(root)
+    glb_root = (root / "public" / "assets" / "glb").resolve()
 
     if spec.get("comp", "StoryShort3D") != "StoryShort3D":
         issues.append(f"Expected comp='StoryShort3D', got {spec.get('comp')!r}")
@@ -152,6 +235,55 @@ def validate_story_spec_static(spec: dict[str, Any]) -> list[str]:
                 cid = str(actor.get("castId") or "")
                 if cid not in cast:
                     issues.append(f"{sid}.actors[{a_idx}]: dangling castId {cid!r} not found in cast")
+
+        shot_props = shot.get("props") or []
+        if not isinstance(shot_props, list):
+            issues.append(f"{sid}: props must be a list")
+        else:
+            for p_idx, prop in enumerate(shot_props):
+                if not isinstance(prop, dict):
+                    issues.append(f"{sid}.props[{p_idx}] must be an object")
+                    continue
+                aid = str(prop.get("assetId") or "")
+                entry = catalog.get(aid)
+                if entry is None:
+                    issues.append(f"{sid}.props[{p_idx}]: unknown assetId {aid!r} not in catalog.json")
+                    continue
+
+                raw_override = prop.get("glbOverride")
+                if raw_override is not None:
+                    safe_override = _sanitize_glb_name(raw_override)
+                    if not safe_override:
+                        issues.append(
+                            f"{sid}.props[{p_idx}]: invalid glbOverride {raw_override!r} (path traversal or non-.glb rejected)"
+                        )
+                        continue
+                    glb_name = safe_override
+                elif entry.get("source") == "glb" and entry.get("glbFile"):
+                    glb_name = _sanitize_glb_name(entry.get("glbFile"))
+                    if not glb_name:
+                        issues.append(f"{sid}.props[{p_idx}]: invalid catalog glbFile for {aid!r}")
+                        continue
+                else:
+                    glb_name = None
+
+                if glb_name is not None:
+                    candidate = (glb_root / glb_name).resolve()
+                    if not str(candidate).startswith(str(glb_root)):
+                        issues.append(f"{sid}.props[{p_idx}]: GLB path traversal rejected for {glb_name!r}")
+                        continue
+                    max_tris = int(entry.get("maxTriangles") or GLB_MAX_TRIANGLES)
+                    budget = inspect_glb_budget(candidate, max_bytes=GLB_MAX_BYTES, max_triangles=min(GLB_MAX_TRIANGLES, max_tris))
+                    if not budget["ok"]:
+                        detail = "; ".join(budget["issues"])
+                        if entry.get("builderId"):
+                            msg = f"{sid}.props[{p_idx}] ({aid}): GLB {glb_name} failed budget ({detail}); falling back to procedural builder {entry['builderId']!r}"
+                            if warnings_out is not None:
+                                warnings_out.append(msg)
+                            if disabled_glb_ids_out is not None:
+                                disabled_glb_ids_out.add(aid)
+                        else:
+                            issues.append(f"{sid}.props[{p_idx}] ({aid}): GLB-only asset failed budget ({detail})")
 
     return issues
 
@@ -505,8 +637,14 @@ def _mux_video_audio(video_only: Path, audio_path: Path, output_path: Path) -> N
     )
 
 
-def _prepare_story_props(story_spec: dict[str, Any]) -> dict[str, Any]:
+def _prepare_story_props(
+    story_spec: dict[str, Any],
+    disabled_glb_ids: set[str] | None = None,
+) -> dict[str, Any]:
     props = json.loads(json.dumps(story_spec))
+    if disabled_glb_ids:
+        existing = set(props.get("disabledGlbAssetIds") or [])
+        props["disabledGlbAssetIds"] = sorted(existing | disabled_glb_ids)
     fps = max(1, int(props.get("fps", 30)))
     words = ((props.get("captions") or {}).get("words")) or []
     if words:
@@ -777,7 +915,15 @@ class Cartoon3DRenderer(BaseTool):
         started: float,
     ) -> ToolResult:
         story_spec = inputs.get("story_spec") or {}
-        tier1_issues = validate_story_spec_static(story_spec)
+        composer_dir = Path(inputs["composer_dir"]) if inputs.get("composer_dir") else None
+        tier1_warnings: list[str] = []
+        disabled_glb_ids: set[str] = set()
+        tier1_issues = validate_story_spec_static(
+            story_spec,
+            composer_dir=composer_dir,
+            warnings_out=tier1_warnings,
+            disabled_glb_ids_out=disabled_glb_ids,
+        )
         if tier1_issues:
             elapsed = round(time.monotonic() - started, 3)
             return ToolResult(
@@ -786,6 +932,7 @@ class Cartoon3DRenderer(BaseTool):
                 data={
                     "mode": mode,
                     "tier1_issues": tier1_issues,
+                    "tier1_warnings": tier1_warnings,
                     "compute_duration_sec": elapsed,
                 },
                 cost_usd=0.0,
@@ -803,10 +950,9 @@ class Cartoon3DRenderer(BaseTool):
         probe_pngs: list[Path] = []
         gl = str(inputs.get("gl") or "angle")
         scale = float(inputs.get("scale", 1.0))
-        composer_dir = Path(inputs["composer_dir"]) if inputs.get("composer_dir") else None
 
         try:
-            props = _prepare_story_props(story_spec)
+            props = _prepare_story_props(story_spec, disabled_glb_ids=disabled_glb_ids)
             props_path.write_text(
                 json.dumps(props, ensure_ascii=False, indent=2), encoding="utf-8"
             )

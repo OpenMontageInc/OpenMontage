@@ -545,3 +545,161 @@ def test_registered_in_tool_registry_under_video_post() -> None:
     assert tool is not None
     assert tool.capability == "video_post"
     assert tool.provider == "remotion_threejs"
+
+
+def _build_minimal_glb_bytes(gltf_json: dict[str, Any], bin_size: int = 128) -> bytes:
+    import struct
+
+    json_raw = json.dumps(gltf_json, separators=(",", ":")).encode("utf-8")
+    pad = (4 - (len(json_raw) % 4)) % 4
+    json_chunk = json_raw + b" " * pad
+    bin_pad = (4 - (bin_size % 4)) % 4
+    bin_chunk = b"\x00" * (bin_size + bin_pad)
+    total_len = 12 + 8 + len(json_chunk) + 8 + len(bin_chunk)
+    return (
+        struct.pack("<III", 0x46546C67, 2, total_len)
+        + struct.pack("<II", len(json_chunk), 0x4E4F534A)
+        + json_chunk
+        + struct.pack("<II", len(bin_chunk), 0x004E4942)
+        + bin_chunk
+    )
+
+
+class TestV3CatalogAndGlbGuardrails:
+    def test_valid_shot_props_pass_static_qa(self) -> None:
+        from tools.video.cartoon3d_renderer import validate_story_spec_static
+
+        spec = _make_valid_story_spec()
+        spec["shots"][0]["props"] = [
+            {"assetId": "tree_pine", "position": [2.0, 0.0, -4.0]}
+        ]
+        assert validate_story_spec_static(spec) == []
+
+    def test_unknown_asset_id_and_glb_path_traversal_fail_fast(self) -> None:
+        from tools.video.cartoon3d_renderer import validate_story_spec_static
+
+        spec = _make_valid_story_spec()
+        spec["shots"][0]["props"] = [
+            {"assetId": "spaceship_99", "position": [0, 0, 0]},
+            {"assetId": "tree_pine", "position": [1, 0, 0], "glbOverride": "../../secret.glb"},
+        ]
+        issues = validate_story_spec_static(spec)
+        assert any("spaceship_99" in i for i in issues)
+        assert any("glbOverride" in i or "traversal" in i.lower() or "secret.glb" in i for i in issues)
+
+    def test_inspect_glb_budget_counts_indexed_and_non_indexed_primitives(
+        self, tmp_path: Path
+    ) -> None:
+        from tools.video.cartoon3d_renderer import inspect_glb_budget
+
+        indexed_glb = tmp_path / "indexed.glb"
+        indexed_glb.write_bytes(
+            _build_minimal_glb_bytes(
+                {
+                    "asset": {"version": "2.0"},
+                    "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
+                    "accessors": [{"count": 8}, {"count": 36}],
+                }
+            )
+        )
+        res1 = inspect_glb_budget(indexed_glb)
+        assert res1["ok"] is True
+        assert res1["triangles"] == 12
+
+        non_indexed_glb = tmp_path / "non_indexed.glb"
+        non_indexed_glb.write_bytes(
+            _build_minimal_glb_bytes(
+                {
+                    "asset": {"version": "2.0"},
+                    "meshes": [
+                        {
+                            "primitives": [
+                                {"attributes": {"POSITION": 0}},
+                                {"attributes": {"POSITION": 1}},
+                            ]
+                        }
+                    ],
+                    "accessors": [{"count": 9}, {"count": 9}],
+                }
+            )
+        )
+        res2 = inspect_glb_budget(non_indexed_glb)
+        assert res2["ok"] is True
+        assert res2["triangles"] == 6
+
+        bad_glb = tmp_path / "bad.glb"
+        bad_glb.write_bytes(b"not-a-glb")
+        res3 = inspect_glb_budget(bad_glb)
+        assert res3["ok"] is False
+
+    def test_oversized_glb_falls_back_when_procedural_builder_exists_and_fails_fast_when_glb_only(
+        self, tmp_path: Path
+    ) -> None:
+        from tools.video.cartoon3d_renderer import validate_story_spec_static
+
+        composer = tmp_path / "composer"
+        lib_dir = composer / "src" / "engine" / "library"
+        glb_dir = composer / "public" / "assets" / "glb"
+        lib_dir.mkdir(parents=True)
+        glb_dir.mkdir(parents=True)
+
+        big_glb = _build_minimal_glb_bytes(
+            {
+                "asset": {"version": "2.0"},
+                "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+                "accessors": [{"count": 9}],
+            },
+            bin_size=3_200_000,
+        )
+        (glb_dir / "big_hybrid.glb").write_bytes(big_glb)
+        (glb_dir / "big_only.glb").write_bytes(big_glb)
+
+        (lib_dir / "catalog.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "id": "tree_pine",
+                        "category": "foliage",
+                        "tags": [],
+                        "defaultHeightM": 7.0,
+                        "source": "glb",
+                        "builderId": "tree_pine",
+                        "glbFile": "big_hybrid.glb",
+                        "animated": True,
+                        "maxTriangles": 30000,
+                    },
+                    {
+                        "id": "hero_statue",
+                        "category": "prop",
+                        "tags": [],
+                        "defaultHeightM": 2.0,
+                        "source": "glb",
+                        "builderId": None,
+                        "glbFile": "big_only.glb",
+                        "animated": False,
+                        "maxTriangles": 30000,
+                    },
+                ]
+            ),
+            encoding="utf-8",
+        )
+
+        spec_hybrid = _make_valid_story_spec()
+        spec_hybrid["shots"][0]["props"] = [{"assetId": "tree_pine", "position": [0, 0, 0]}]
+        warnings: list[str] = []
+        disabled: set[str] = set()
+        issues_hybrid = validate_story_spec_static(
+            spec_hybrid,
+            composer_dir=composer,
+            warnings_out=warnings,
+            disabled_glb_ids_out=disabled,
+        )
+        assert issues_hybrid == []
+        assert "tree_pine" in disabled
+        assert len(warnings) == 1
+
+        spec_only = _make_valid_story_spec()
+        spec_only["shots"][0]["props"] = [{"assetId": "hero_statue", "position": [0, 0, 0]}]
+        issues_only = validate_story_spec_static(spec_only, composer_dir=composer)
+        assert len(issues_only) == 1
+        assert "hero_statue" in issues_only[0]
