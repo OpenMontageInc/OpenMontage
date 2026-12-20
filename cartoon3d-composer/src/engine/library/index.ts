@@ -1,6 +1,25 @@
 import React from "react";
 import { resolveAssetSource } from "./catalogRegistry.ts";
 import { GlbAsset } from "./GlbAsset.tsx";
+import {
+  BoulderCluster,
+  BroadleafTree,
+  LandslideMoundV3,
+  OrganicPineTree,
+} from "./FoliageParts.tsx";
+import {
+  ExpressLocomotiveV3,
+  PassengerCarriageV3,
+  SpokedWheel,
+} from "./VehicleParts.tsx";
+import {
+  CabinSeatBenchV3,
+  HangingLampV3,
+  SignalTowerV3,
+  StationCanopyV3,
+  SwitchLeverV3,
+  TrackBedV3,
+} from "./ArchitectureParts.tsx";
 
 export interface LibraryBuilderProps {
   position?: [number, number, number];
@@ -26,6 +45,21 @@ export function registerProceduralBuilder(
 export function getRegisteredBuilderIds(): string[] {
   return Array.from(PROCEDURAL_BUILDERS.keys());
 }
+
+// Auto-register all 13 catalog builders
+registerProceduralBuilder("tree_pine", OrganicPineTree);
+registerProceduralBuilder("tree_broadleaf", BroadleafTree);
+registerProceduralBuilder("boulder_cluster", BoulderCluster);
+registerProceduralBuilder("landslide_mound", LandslideMoundV3);
+registerProceduralBuilder("spoked_wheel", SpokedWheel);
+registerProceduralBuilder("express_locomotive", ExpressLocomotiveV3);
+registerProceduralBuilder("passenger_carriage", PassengerCarriageV3);
+registerProceduralBuilder("track_bed_detailed", TrackBedV3);
+registerProceduralBuilder("station_canopy_detailed", StationCanopyV3);
+registerProceduralBuilder("signal_tower_detailed", SignalTowerV3);
+registerProceduralBuilder("switch_lever_detailed", SwitchLeverV3);
+registerProceduralBuilder("cabin_seat_bench", CabinSeatBenchV3);
+registerProceduralBuilder("hanging_lamp", HangingLampV3);
 
 export interface LibraryAssetProps extends LibraryBuilderProps {
   id: string;
