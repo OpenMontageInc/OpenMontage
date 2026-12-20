@@ -1,0 +1,19 @@
+{
+  "default_voice": "Quang-Toan",
+  "voices": {
+    "Quang-Toan": {
+      "kind": "clone",
+      "language": "vi",
+      "ref_audio": "quang_toan_ref.wav",
+      "ref_text": "Xin chào mọi người, hôm nay chúng ta sẽ cùng khám phá câu chuyện này.",
+      "notes": "Primary Vietnamese narrator clone voice. Drop quang_toan_ref.wav into assets/voices/ or pre-register 'Quang-Toan' in VoiceStudio."
+    },
+    "Sample-Vi": {
+      "kind": "clone",
+      "language": "vi",
+      "ref_audio": "sample_vi_ref.wav",
+      "ref_text": "Xin chào mọi người.",
+      "notes": "Minimal committed fixture for Mốc 2C smoke tests."
+    }
+  }
+}
