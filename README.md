@@ -1,3 +1,98 @@
+# `openmontage-cooking` — Pipeline Video Nấu Ăn 9:16 Không Giọng Đọc (`cooking-asmr`)
+
+> Fork tùy biến từ `OpenMontageInc/OpenMontage` dành cho **Claude Code** (`CLAUDE.md`) và **Codex** (`AGENTS.md`), xuất video dọc **`9:16` (`1080x1920 @ 30fps`, audio `48kHz stereo`, `30–60s`, `6–12` cảnh)** không giọng đọc:
+> - **Ảnh & Video AI:** `muse2api` local (`http://127.0.0.1:18610`) — 0đ phí API ngoài.
+> - **Âm thanh:** Nhạc nền (BGM) tạo sẵn từ Gemini Pro web + kho SFX nấu ăn local, mix tự động bằng FFmpeg (auto-ducking).
+> - **Text Overlay:** Remotion (`CookingShort916`) hỗ trợ 3 chế độ **`vi`** (Tiếng Việt có dấu), **`en`** (Tiếng Anh), hoặc **`none`** (ASMR thuần, không chữ).
+
+---
+
+## 1. Yêu cầu môi trường & Chuẩn bị trước khi chạy
+
+1. **Khởi động `muse2api` local** (từ workspace `moonreel-studio`):
+   ```powershell
+   cd D:\Phat\Ferb-claude-code\moonreel-studio
+   python start_all.py
+   ```
+   Kiểm tra trạng thái sẵn sàng (phải thấy `status: "ready"` và `accounts >= 1`):
+   ```powershell
+   Invoke-RestMethod http://127.0.0.1:18610/readyz
+   ```
+   Nếu báo `no_account`, mở `http://127.0.0.1:18610/admin` để kiểm tra cookie tài khoản.
+
+2. **Kiểm tra `.env` trong `D:\Phat\Ferb-claude-code\openmontage-cooking`:**
+   File `.env` (đã gitignore, tham khảo `.env.example`) cần có:
+   ```env
+   MUSE2API_BASE_URL=http://127.0.0.1:18610
+   MUSE2API_KEY=m2a_muse_studio_local_2026
+   MUSE2API_HTTP_TIMEOUT=60
+   MUSE2API_POLL_TIMEOUT=360
+   MUSE2API_POLL_INTERVAL=3
+   MUSE2API_MAX_CONCURRENCY=2
+   ```
+
+3. **Nạp kho nhạc nền (BGM) và tiếng nấu ăn (SFX):**
+   - **BGM:** Bỏ file `.mp3` / `.wav` (tạo từ Gemini Pro web) vào thư mục theo mood:
+     - `assets/bgm/chill/`
+     - `assets/bgm/cozy-acoustic/` (hoặc tạo tên mood tùy ý)
+   - **SFX:** Bỏ file `.wav` / `.mp3` miễn phí bản quyền vào đúng thư mục hành động:
+     - `assets/sfx/chop/` (thái, băm)
+     - `assets/sfx/sizzle/` (chiên, xào xèo xèo)
+     - `assets/sfx/boil/` (luộc, sôi)
+     - `assets/sfx/pour/` (rót nước mắm, dầu ăn)
+     - `assets/sfx/plate/` (bày đĩa)
+
+4. **Môi trường local (đã cài sẵn trong repo này):**
+   - Python `.venv`: luôn gọi `.\.venv\Scripts\python.exe` (không dùng `Activate.ps1` trên PowerShell 5.1).
+   - `ffmpeg` & `ffprobe` trong `PATH`.
+   - Node.js `>= 22.x` và `remotion-composer/node_modules`.
+
+---
+
+## 2. Cách chạy tạo video mới (Claude Code / Codex)
+
+Mở terminal tại `D:\Phat\Ferb-claude-code\openmontage-cooking` và khởi chạy `claude` (hoặc `codex`):
+
+```powershell
+cd D:\Phat\Ferb-claude-code\openmontage-cooking
+claude
+```
+
+### Mẫu prompt chạy tương tác (dừng duyệt ở từng bước quan trọng)
+> Dùng pipeline `cooking-asmr` làm 1 video dọc 9:16 (~35 giây, 6 cảnh) món **"Trứng chiên nước mắm tỏi ớt"**, chế độ chữ `vi`, BGM mood `chill`.
+
+Agent sẽ tự đọc `CLAUDE.md` / `AGENTS.md` → `AGENT_GUIDE.md` → `pipeline_defs/cooking-asmr.yaml` và đi qua **7 stage**:
+1. **`idea`** *(hỏi duyệt)*: Chốt tên món, `text_overlay_mode` (`vi` | `en` | `none`), `bgm_mood`.
+2. **`script`** *(hỏi duyệt)*: Lên kịch bản nhịp hình + định lượng nguyên liệu + nhãn chữ ngắn (không voiceover/TTS).
+3. **`scene_plan`** *(hỏi duyệt)*: Chia `6–12` cảnh (mỗi cảnh `<= 10s`), gắn `sfx_cues`, `keep_clip_audio: false` mặc định, và prompt `muse-video` sạch âm thanh nền. *(Hỗ trợ đọc thêm `style_blueprint.json` nếu phân tích từ Video A mẫu.)*
+4. **`assets`** *(hỏi duyệt)*: Gọi `check_ready()`, sinh ảnh keyframe (`muse2api_image`) → bạn duyệt → sinh clip (`muse2api_video`, concurrency `<= 2`). Bạn có thể xem/nghe thử clip để chọn bật `keep_clip_audio: true` cho từng clip nếu muốn giữ tiếng chảo/dao thật.
+5. **`edit`** *(tự động)*: `cooking_editor` chuẩn hóa mọi clip từ `720p/24fps` → `1080x1920 @ 30fps` (`yuv420p`) và xuất `base_audio.wav`.
+6. **`compose`** *(tự động)*: `cooking_audio_mixer` mix BGM + SFX (`48kHz stereo`, tự ducking BGM khi có SFX) → mux → `remotion_overlay` (`vi`/`en` hoặc bỏ qua nếu `none`).
+7. **`review`** *(tự động)*: `ffprobe` kiểm tra kỹ thuật + review frame mẫu → xuất thành phẩm.
+
+### Kết quả đầu ra
+- Workspace dự án: `projects/<project-id>/`
+- Video thành phẩm: `output/<project-id>/final.mp4` (`1080x1920`, `30fps`, `48kHz stereo`)
+- Metadata cho `youtube-agent-skills`: `output/<project-id>/metadata.json` (`title_candidates`, `dish_name`, `ingredients`, `text_overlay_mode`, `duration_sec`, `scenes`)
+
+---
+
+## 3. Kiểm thử & Bảo trì
+
+- **Chạy toàn bộ test suite `cooking-asmr` (gồm cả real FFmpeg + Remotion render):**
+  ```powershell
+  .\.venv\Scripts\pytest.exe tests/test_muse2api_provider.py tests/test_cooking_audio_mixer.py tests/test_remotion_overlay.py tests/test_cooking_pipeline_schema.py tests/test_e2e_cooking_smoke.py -v
+  ```
+- **Cập nhật bản mới từ `OpenMontage` gốc (`upstream`):**
+  ```powershell
+  git checkout main; git fetch upstream; git merge upstream/main; git push origin main
+  ```
+
+---
+
+<details>
+<summary>Tài liệu gốc của OpenMontage (English)</summary>
+
 **English** | [Português (Brasil)](README_pt-BR.md) | [Español](README_es.md) | [简体中文](README_zh-CN.md)
 
 <p align="center">
@@ -781,3 +876,5 @@ make test
 If this project looks useful to you, a ⭐ would really mean a lot — it helps others discover it too.
 
 If you'd like to go further, [sponsor the project](https://github.com/sponsors/calesthio) — OpenMontage is built nights and weekends, and your support makes that sustainable.
+
+</details>
