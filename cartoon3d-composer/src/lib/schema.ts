@@ -358,6 +358,33 @@ export const WorldStateSchema = z
   .default({});
 export type WorldState = z.infer<typeof WorldStateSchema>;
 
+export const ShotPropSchema = z.object({
+  assetId: z.string().min(1),
+  position: z.tuple([z.number(), z.number(), z.number()]),
+  rotationY: z.number().default(0),
+  heightM: z.number().positive().optional(),
+  scale: z.number().positive().default(1),
+  color: z.string().optional(),
+  glbOverride: z.string().optional(),
+});
+export type ShotProp = z.infer<typeof ShotPropSchema>;
+
+export const CatalogAssetEntrySchema = z.object({
+  id: z.string().min(1),
+  category: z.string().min(1),
+  tags: z.array(z.string()).default([]),
+  defaultHeightM: z.number().positive(),
+  source: z.enum(["glb", "procedural"]),
+  builderId: z.string().nullable(),
+  glbFile: z.string().nullable(),
+  animated: z.boolean().default(false),
+  maxTriangles: z.number().int().positive().default(30000),
+});
+export type CatalogAssetEntry = z.infer<typeof CatalogAssetEntrySchema>;
+
+export const QualityTierSchema = z.enum(["high", "lite"]);
+export type QualityTier = z.infer<typeof QualityTierSchema>;
+
 export const StoryShotSchema = z.object({
   id: z.string(),
   start_sec: z.number().nonnegative(),
@@ -371,6 +398,7 @@ export const StoryShotSchema = z.object({
   transitionIn: ShotTransitionSchema.default({}),
   actors: z.array(ShotActorSchema).default([]),
   crowds: z.array(ShotCrowdSchema).default([]),
+  props: z.array(ShotPropSchema).default([]),
   worldState: WorldStateSchema,
   rigTuples: z.array(RigTupleSchema).default([]),
 });
@@ -401,6 +429,8 @@ export const C3DStorySpecSchema = z.object({
   fps: z.number().int().positive().default(30),
   durationInFrames: z.number().int().positive().default(300),
   styleMode: z.enum(["painted", "diorama", "pbr"]).default("painted"),
+  qualityTier: QualityTierSchema.default("high"),
+  disabledGlbAssetIds: z.array(z.string()).default([]),
   cast: z.record(z.string(), StickmanCastSchema).default({}),
   shots: z.array(StoryShotSchema).min(1),
   vfxEvents: z.array(VfxEventSchema).default([]),

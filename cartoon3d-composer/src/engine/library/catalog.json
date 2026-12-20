@@ -1,0 +1,145 @@
+[
+  {
+    "id": "tree_pine",
+    "category": "foliage",
+    "tags": ["forest", "mountain", "storm", "outdoor", "pine"],
+    "defaultHeightM": 7.0,
+    "source": "procedural",
+    "builderId": "tree_pine",
+    "glbFile": null,
+    "animated": true,
+    "maxTriangles": 1200
+  },
+  {
+    "id": "tree_broadleaf",
+    "category": "foliage",
+    "tags": ["park", "urban", "school", "outdoor", "deciduous"],
+    "defaultHeightM": 5.5,
+    "source": "procedural",
+    "builderId": "tree_broadleaf",
+    "glbFile": null,
+    "animated": true,
+    "maxTriangles": 1200
+  },
+  {
+    "id": "boulder_cluster",
+    "category": "terrain",
+    "tags": ["rock", "mountain", "outdoor", "landslide"],
+    "defaultHeightM": 1.6,
+    "source": "procedural",
+    "builderId": "boulder_cluster",
+    "glbFile": null,
+    "animated": false,
+    "maxTriangles": 1200
+  },
+  {
+    "id": "landslide_mound",
+    "category": "terrain",
+    "tags": ["landslide", "mud", "railway", "hazard"],
+    "defaultHeightM": 3.0,
+    "source": "procedural",
+    "builderId": "landslide_mound",
+    "glbFile": null,
+    "animated": false,
+    "maxTriangles": 2400
+  },
+  {
+    "id": "spoked_wheel",
+    "category": "vehicle",
+    "tags": ["train", "wheel", "metal", "mechanical"],
+    "defaultHeightM": 0.96,
+    "source": "procedural",
+    "builderId": "spoked_wheel",
+    "glbFile": null,
+    "animated": true,
+    "maxTriangles": 1500
+  },
+  {
+    "id": "express_locomotive",
+    "category": "vehicle",
+    "tags": ["train", "locomotive", "railway", "express"],
+    "defaultHeightM": 4.2,
+    "source": "procedural",
+    "builderId": "express_locomotive",
+    "glbFile": null,
+    "animated": true,
+    "maxTriangles": 15000
+  },
+  {
+    "id": "passenger_carriage",
+    "category": "vehicle",
+    "tags": ["train", "carriage", "railway", "passenger"],
+    "defaultHeightM": 4.0,
+    "source": "procedural",
+    "builderId": "passenger_carriage",
+    "glbFile": null,
+    "animated": true,
+    "maxTriangles": 10000
+  },
+  {
+    "id": "track_bed_detailed",
+    "category": "architecture",
+    "tags": ["railway", "tracks", "ballast", "sleepers"],
+    "defaultHeightM": 0.45,
+    "source": "procedural",
+    "builderId": "track_bed_detailed",
+    "glbFile": null,
+    "animated": true,
+    "maxTriangles": 4500
+  },
+  {
+    "id": "station_canopy_detailed",
+    "category": "architecture",
+    "tags": ["railway", "station", "platform", "canopy"],
+    "defaultHeightM": 4.4,
+    "source": "procedural",
+    "builderId": "station_canopy_detailed",
+    "glbFile": null,
+    "animated": false,
+    "maxTriangles": 4000
+  },
+  {
+    "id": "signal_tower_detailed",
+    "category": "architecture",
+    "tags": ["railway", "signal", "lamp", "tower"],
+    "defaultHeightM": 4.2,
+    "source": "procedural",
+    "builderId": "signal_tower_detailed",
+    "glbFile": null,
+    "animated": true,
+    "maxTriangles": 1800
+  },
+  {
+    "id": "switch_lever_detailed",
+    "category": "architecture",
+    "tags": ["railway", "switch", "lever", "mechanical"],
+    "defaultHeightM": 1.35,
+    "source": "procedural",
+    "builderId": "switch_lever_detailed",
+    "glbFile": null,
+    "animated": true,
+    "maxTriangles": 1200
+  },
+  {
+    "id": "cabin_seat_bench",
+    "category": "furniture",
+    "tags": ["train_cabin", "seat", "bench", "interior"],
+    "defaultHeightM": 1.15,
+    "source": "procedural",
+    "builderId": "cabin_seat_bench",
+    "glbFile": null,
+    "animated": false,
+    "maxTriangles": 800
+  },
+  {
+    "id": "hanging_lamp",
+    "category": "lighting",
+    "tags": ["lantern", "lamp", "station", "train_cabin"],
+    "defaultHeightM": 0.45,
+    "source": "procedural",
+    "builderId": "hanging_lamp",
+    "glbFile": null,
+    "animated": false,
+    "maxTriangles": 500
+  }
+]

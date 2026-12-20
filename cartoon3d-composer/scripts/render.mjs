@@ -97,9 +97,11 @@ async function main() {
   const inputProps = loadInputProps(args.props);
   const entryPoint = path.join(PROJECT_ROOT, "src", "index.ts");
 
+  const publicDir = path.join(PROJECT_ROOT, "public");
   const t0 = Date.now();
   const serveUrl = await bundle({
     entryPoint,
+    ...(fs.existsSync(publicDir) ? { publicDir } : {}),
     onProgress: () => {},
   });
 
