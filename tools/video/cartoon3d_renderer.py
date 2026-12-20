@@ -11,7 +11,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageChops, ImageDraw, ImageStat
 
 from lib.paths import REPO_ROOT
 from tools.base_tool import (
@@ -80,6 +80,78 @@ def validate_scene_spec_static(spec: dict[str, Any]) -> list[str]:
                 f"camera.center [{cx:.3f}, {cy:.3f}] outside Shorts safe zone "
                 f"x={SAFE_ZONE_X}, y={SAFE_ZONE_Y}"
             )
+
+    return issues
+
+
+def validate_story_spec_static(spec: dict[str, Any]) -> list[str]:
+    """Tier 1 static QA for C3DStorySpec before launching headless Chromium."""
+    issues: list[str] = []
+    if not isinstance(spec, dict):
+        return ["story_spec must be a JSON object"]
+
+    if spec.get("comp", "StoryShort3D") != "StoryShort3D":
+        issues.append(f"Expected comp='StoryShort3D', got {spec.get('comp')!r}")
+
+    cast = spec.get("cast")
+    if not isinstance(cast, dict):
+        issues.append("cast must be an object mapping castId -> StickmanCast")
+        cast = {}
+
+    shots = spec.get("shots")
+    if not isinstance(shots, list) or len(shots) == 0:
+        issues.append("shots must be a non-empty list")
+        return issues
+
+    prev_end: float | None = None
+    for idx, shot in enumerate(shots):
+        if not isinstance(shot, dict):
+            issues.append(f"shots[{idx}] must be an object")
+            continue
+        sid = str(shot.get("id") or f"shots[{idx}]")
+        start_sec = float(shot.get("start_sec", 0.0))
+        end_sec = float(shot.get("end_sec", 0.0))
+        if end_sec <= start_sec:
+            issues.append(f"{sid}: end_sec ({end_sec}) must be > start_sec ({start_sec})")
+
+        if prev_end is not None:
+            if start_sec < prev_end - 1e-6:
+                issues.append(
+                    f"{sid}: overlap detected (start_sec={start_sec} < prev_end={prev_end})"
+                )
+            elif start_sec - prev_end > 0.05:
+                issues.append(
+                    f"{sid}: timeline gap > 0.05s detected (start_sec={start_sec}, prev_end={prev_end})"
+                )
+        prev_end = end_sec
+
+        camera = shot.get("camera")
+        safe_center = camera.get("safeCenter") if isinstance(camera, dict) else None
+        if (
+            not isinstance(safe_center, (list, tuple))
+            or len(safe_center) != 2
+            or not all(isinstance(v, (int, float)) for v in safe_center)
+        ):
+            issues.append(f"{sid}: camera.safeCenter must be a 2-element [x, y] coordinate")
+        else:
+            cx, cy = float(safe_center[0]), float(safe_center[1])
+            if not (SAFE_ZONE_X[0] <= cx <= SAFE_ZONE_X[1] and SAFE_ZONE_Y[0] <= cy <= SAFE_ZONE_Y[1]):
+                issues.append(
+                    f"{sid}: camera.safeCenter [{cx:.3f}, {cy:.3f}] outside Shorts safe zone "
+                    f"x={SAFE_ZONE_X}, y={SAFE_ZONE_Y}"
+                )
+
+        actors = shot.get("actors") or []
+        if not isinstance(actors, list):
+            issues.append(f"{sid}: actors must be a list")
+        else:
+            for a_idx, actor in enumerate(actors):
+                if not isinstance(actor, dict):
+                    issues.append(f"{sid}.actors[{a_idx}] must be an object")
+                    continue
+                cid = str(actor.get("castId") or "")
+                if cid not in cast:
+                    issues.append(f"{sid}.actors[{a_idx}]: dangling castId {cid!r} not found in cast")
 
     return issues
 
@@ -348,13 +420,12 @@ def _run_render_mjs(
     )
 
 
-def _extract_mid_frame(video_path: Path, frame_png: Path, duration_sec: float) -> None:
-    mid_sec = max(0.0, duration_sec / 2.0)
+def _extract_frame_at(video_path: Path, frame_png: Path, sec: float) -> None:
     cmd = [
         "ffmpeg",
         "-y",
         "-ss",
-        f"{mid_sec:.3f}",
+        f"{max(0.0, sec):.3f}",
         "-i",
         video_path.resolve().as_posix(),
         "-frames:v",
@@ -369,6 +440,86 @@ def _extract_mid_frame(video_path: Path, frame_png: Path, duration_sec: float) -
         encoding="utf-8",
         errors="replace",
     )
+
+
+def _extract_mid_frame(video_path: Path, frame_png: Path, duration_sec: float) -> None:
+    _extract_frame_at(video_path, frame_png, max(0.0, duration_sec / 2.0))
+
+
+def _build_contact_sheet(
+    shot_items: list[tuple[str, Path]],
+    output_path: Path,
+    cols: int = 4,
+) -> None:
+    if not shot_items:
+        return
+    thumb_w, thumb_h = 360, 640
+    rows = (len(shot_items) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * thumb_w, rows * thumb_h), (15, 23, 42))
+    draw = ImageDraw.Draw(sheet)
+
+    for idx, (label, img_path) in enumerate(shot_items):
+        r = idx // cols
+        c = idx % cols
+        x0 = c * thumb_w
+        y0 = r * thumb_h
+        with Image.open(img_path) as im:
+            resized = im.convert("RGB").resize((thumb_w, thumb_h), Image.Resampling.LANCZOS)
+            sheet.paste(resized, (x0, y0))
+        draw.rectangle([x0 + 8, y0 + 8, x0 + 130, y0 + 40], fill=(15, 23, 42))
+        draw.text((x0 + 16, y0 + 16), label, fill=(250, 204, 21))
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(output_path)
+
+
+def _mux_video_audio(video_only: Path, audio_path: Path, output_path: Path) -> None:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-i",
+        video_only.resolve().as_posix(),
+        "-i",
+        audio_path.resolve().as_posix(),
+        "-map",
+        "0:v:0",
+        "-map",
+        "1:a:0",
+        "-c:v",
+        "copy",
+        "-c:a",
+        "copy",
+        "-shortest",
+        "-movflags",
+        "+faststart",
+        output_path.resolve().as_posix(),
+    ]
+    subprocess.run(
+        cmd,
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+
+def _prepare_story_props(story_spec: dict[str, Any]) -> dict[str, Any]:
+    props = json.loads(json.dumps(story_spec))
+    fps = max(1, int(props.get("fps", 30)))
+    words = ((props.get("captions") or {}).get("words")) or []
+    if words:
+        for shot in props.get("shots") or []:
+            if not shot.get("rigTuples"):
+                s0 = float(shot.get("start_sec", 0.0))
+                s1 = float(shot.get("end_sec", s0))
+                shot_words = [
+                    w for w in words
+                    if float(w.get("end_sec", 0.0)) >= s0 and float(w.get("start_sec", 0.0)) <= s1
+                ]
+                shot["rigTuples"] = words_to_rig_tuples(shot_words, fps=fps, scene_start_sec=s0)
+    return props
 
 
 class Cartoon3DRenderer(BaseTool):
@@ -398,6 +549,8 @@ class Cartoon3DRenderer(BaseTool):
         "cartoon3d_still_preview",
         "cartoon3d_scene_render",
         "cartoon3d_safe_concat",
+        "cartoon3d_story_still_sheet",
+        "cartoon3d_story_render",
     ]
 
     input_schema = {
@@ -406,9 +559,17 @@ class Cartoon3DRenderer(BaseTool):
         "properties": {
             "mode": {
                 "type": "string",
-                "enum": ["still_preview", "render_scene", "concat_scenes"],
+                "enum": [
+                    "still_preview",
+                    "render_scene",
+                    "concat_scenes",
+                    "story_still_sheet",
+                    "render_story",
+                ],
             },
             "scene_spec": {"type": "object"},
+            "story_spec": {"type": "object"},
+            "audio_path": {"type": ["string", "null"]},
             "scene_paths": {"type": "array", "items": {"type": "string"}},
             "output_path": {"type": "string"},
             "work_dir": {"type": "string"},
@@ -476,11 +637,14 @@ class Cartoon3DRenderer(BaseTool):
                     duration_seconds=elapsed,
                 )
 
+        if mode in ("story_still_sheet", "render_story"):
+            return self._execute_story_mode(mode, inputs, output_path, started)
+
         if mode not in ("still_preview", "render_scene"):
             elapsed = round(time.monotonic() - started, 3)
             return ToolResult(
                 success=False,
-                error=f"Unsupported mode {mode!r}; expected still_preview, render_scene, or concat_scenes",
+                error=f"Unsupported mode {mode!r}; expected still_preview, render_scene, concat_scenes, story_still_sheet, or render_story",
                 data={"mode": mode, "compute_duration_sec": elapsed},
                 cost_usd=0.0,
                 duration_seconds=elapsed,
@@ -600,6 +764,230 @@ class Cartoon3DRenderer(BaseTool):
         finally:
             shutil.rmtree(remotion_tmp, ignore_errors=True)
             for temp_file in (props_path, probe_png):
+                try:
+                    temp_file.unlink(missing_ok=True)
+                except OSError:
+                    pass
+
+    def _execute_story_mode(
+        self,
+        mode: str,
+        inputs: dict[str, Any],
+        output_path: Path,
+        started: float,
+    ) -> ToolResult:
+        story_spec = inputs.get("story_spec") or {}
+        tier1_issues = validate_story_spec_static(story_spec)
+        if tier1_issues:
+            elapsed = round(time.monotonic() - started, 3)
+            return ToolResult(
+                success=False,
+                error=f"Tier 1 story static QA failed: {'; '.join(tier1_issues)}",
+                data={
+                    "mode": mode,
+                    "tier1_issues": tier1_issues,
+                    "compute_duration_sec": elapsed,
+                },
+                cost_usd=0.0,
+                duration_seconds=elapsed,
+            )
+
+        work_dir = Path(inputs.get("work_dir") or output_path.parent)
+        work_dir.mkdir(parents=True, exist_ok=True)
+        remotion_tmp = work_dir / "_remotion_tmp"
+        remotion_tmp.mkdir(parents=True, exist_ok=True)
+
+        props_path = work_dir / f".story_props_{uuid.uuid4().hex}.json"
+        preflight_png = work_dir / f".preflight_{uuid.uuid4().hex}.png"
+        video_only_mp4 = work_dir / f".video_only_{uuid.uuid4().hex}.mp4"
+        probe_pngs: list[Path] = []
+        gl = str(inputs.get("gl") or "angle")
+        scale = float(inputs.get("scale", 1.0))
+        composer_dir = Path(inputs["composer_dir"]) if inputs.get("composer_dir") else None
+
+        try:
+            props = _prepare_story_props(story_spec)
+            props_path.write_text(
+                json.dumps(props, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            fps = max(1, int(props.get("fps", 30)))
+            duration_frames = max(1, int(props.get("durationInFrames", 300)))
+            duration_sec = duration_frames / fps
+
+            if mode == "story_still_sheet":
+                shot_results: list[dict[str, Any]] = []
+                sheet_items: list[tuple[str, Path]] = []
+                all_passed = True
+
+                for shot in props["shots"]:
+                    sid = str(shot["id"])
+                    s0 = float(shot["start_sec"])
+                    s1 = float(shot["end_sec"])
+                    mid_frame = max(0, min(duration_frames - 1, int(round(((s0 + s1) * 0.5) * fps))))
+                    shot_png = output_path.parent / f"{sid}.png"
+                    shot_png.parent.mkdir(parents=True, exist_ok=True)
+
+                    gl_used = gl
+                    _run_render_mjs(
+                        comp="StoryShort3D",
+                        props_path=props_path,
+                        output_path=shot_png,
+                        gl=gl_used,
+                        scale=scale,
+                        remotion_tmp=remotion_tmp,
+                        still_frame=mid_frame,
+                        composer_dir=composer_dir,
+                    )
+                    qa = evaluate_still_image_qa(shot_png)
+                    if gl_used == "angle" and qa["needs_swangle_fallback"]:
+                        gl_used = "swangle"
+                        _run_render_mjs(
+                            comp="StoryShort3D",
+                            props_path=props_path,
+                            output_path=shot_png,
+                            gl=gl_used,
+                            scale=scale,
+                            remotion_tmp=remotion_tmp,
+                            still_frame=mid_frame,
+                            composer_dir=composer_dir,
+                        )
+                        qa = evaluate_still_image_qa(shot_png)
+
+                    if not qa["passed"]:
+                        all_passed = False
+                    shot_results.append(
+                        {
+                            "id": sid,
+                            "frame": mid_frame,
+                            "path": shot_png.resolve().as_posix(),
+                            "gl_backend_used": gl_used,
+                            "qa": qa,
+                        }
+                    )
+                    sheet_items.append((sid, shot_png))
+
+                _build_contact_sheet(sheet_items, output_path)
+                elapsed = round(time.monotonic() - started, 3)
+                out_posix = output_path.resolve().as_posix()
+                return ToolResult(
+                    success=all_passed,
+                    data={
+                        "output_path": out_posix,
+                        "mode": mode,
+                        "shots": shot_results,
+                        "compute_duration_sec": elapsed,
+                    },
+                    error=None if all_passed else "One or more story shots failed Tier 2 pixel QA",
+                    artifacts=[out_posix, *[s["path"] for s in shot_results]],
+                    cost_usd=0.0,
+                    duration_seconds=elapsed,
+                )
+
+            # mode == "render_story" (Mốc 0: 1-frame ANGLE preflight fail-fast, NO swangle fallback)
+            preflight_frame = min(15, max(0, duration_frames // 4))
+            _run_render_mjs(
+                comp="StoryShort3D",
+                props_path=props_path,
+                output_path=preflight_png,
+                gl=gl,
+                scale=scale,
+                remotion_tmp=remotion_tmp,
+                still_frame=preflight_frame,
+                composer_dir=composer_dir,
+            )
+            preflight_qa = evaluate_still_image_qa(preflight_png)
+            if not preflight_qa["passed"]:
+                elapsed = round(time.monotonic() - started, 3)
+                return ToolResult(
+                    success=False,
+                    error=(
+                        f"GPU preflight failed under --gl {gl} (swangle fallback disabled for render_story): "
+                        f"{'; '.join(preflight_qa['issues'])}"
+                    ),
+                    data={
+                        "mode": mode,
+                        "gl_backend_used": gl,
+                        "preflight_qa": preflight_qa,
+                        "compute_duration_sec": elapsed,
+                    },
+                    cost_usd=0.0,
+                    duration_seconds=elapsed,
+                )
+
+            audio_path_str = inputs.get("audio_path")
+            render_target = video_only_mp4 if audio_path_str else output_path
+            render_target.parent.mkdir(parents=True, exist_ok=True)
+            _run_render_mjs(
+                comp="StoryShort3D",
+                props_path=props_path,
+                output_path=render_target,
+                gl=gl,
+                scale=scale,
+                remotion_tmp=remotion_tmp,
+                still_frame=None,
+                composer_dir=composer_dir,
+            )
+
+            qa_probes: list[dict[str, Any]] = []
+            for pct in (0.15, 0.50, 0.85):
+                p_png = work_dir / f".probe_{int(pct * 100)}_{uuid.uuid4().hex}.png"
+                probe_pngs.append(p_png)
+                _extract_frame_at(render_target, p_png, duration_sec * pct)
+                p_qa = evaluate_still_image_qa(p_png)
+                p_qa["pct"] = pct
+                qa_probes.append(p_qa)
+
+            all_probes_ok = all(p["passed"] for p in qa_probes)
+            if not all_probes_ok:
+                elapsed = round(time.monotonic() - started, 3)
+                return ToolResult(
+                    success=False,
+                    error="Story 3-point Tier 2 pixel QA failed",
+                    data={
+                        "mode": mode,
+                        "gl_backend_used": gl,
+                        "qa_probes": qa_probes,
+                        "compute_duration_sec": elapsed,
+                    },
+                    cost_usd=0.0,
+                    duration_seconds=elapsed,
+                )
+
+            if audio_path_str:
+                audio_p = Path(audio_path_str)
+                if not audio_p.is_file():
+                    raise FileNotFoundError(f"audio_path not found: {audio_p}")
+                _mux_video_audio(render_target, audio_p, output_path)
+
+            elapsed = round(time.monotonic() - started, 3)
+            out_posix = output_path.resolve().as_posix()
+            return ToolResult(
+                success=True,
+                data={
+                    "output_path": out_posix,
+                    "mode": mode,
+                    "gl_backend_used": gl,
+                    "gl_fallback_used": False,
+                    "preflight_qa": preflight_qa,
+                    "qa_probes": qa_probes,
+                    "compute_duration_sec": elapsed,
+                },
+                artifacts=[out_posix],
+                cost_usd=0.0,
+                duration_seconds=elapsed,
+            )
+        except Exception as exc:
+            elapsed = round(time.monotonic() - started, 3)
+            return ToolResult(
+                success=False,
+                error=format_tool_error("cartoon3d_renderer", exc),
+                data={"mode": mode, "compute_duration_sec": elapsed},
+                cost_usd=0.0,
+                duration_seconds=elapsed,
+            )
+        finally:
+            shutil.rmtree(remotion_tmp, ignore_errors=True)
+            for temp_file in (props_path, preflight_png, video_only_mp4, *probe_pngs):
                 try:
                     temp_file.unlink(missing_ok=True)
                 except OSError:

@@ -318,6 +318,226 @@ class TestConcatScenesSafe:
         assert ffmpeg_cmds[0][ffmpeg_cmds[0].index("-pix_fmt") + 1] == "yuv420p"
 
 
+def _make_valid_story_spec() -> dict[str, Any]:
+    return {
+        "comp": "StoryShort3D",
+        "fps": 30,
+        "durationInFrames": 300,
+        "styleMode": "painted",
+        "cast": {
+            "minh": {"id": "minh", "name": "Ông Minh", "hat": "rail_cap"},
+        },
+        "shots": [
+            {
+                "id": "sh01",
+                "start_sec": 0.0,
+                "end_sec": 5.0,
+                "worldPreset": "railway_station",
+                "lightingPreset": "storm_night",
+                "camera": {
+                    "from": [0, 1.8, 6.0],
+                    "to": [0, 1.7, 4.8],
+                    "lookFrom": [0, 1.2, 0],
+                    "lookTo": [0, 1.2, 0],
+                    "safeCenter": [0.44, 0.44],
+                },
+                "actors": [
+                    {
+                        "castId": "minh",
+                        "position": [0, 0, 0],
+                        "rotationY": 0,
+                        "action": "talk",
+                        "expression": "serious",
+                    }
+                ],
+            },
+            {
+                "id": "sh02",
+                "start_sec": 5.0,
+                "end_sec": 10.0,
+                "worldPreset": "train_cabin",
+                "lightingPreset": "cabin_warm",
+                "camera": {
+                    "from": [0, 1.4, 4.0],
+                    "to": [0, 1.4, 1.0],
+                    "lookFrom": [0, 1.1, -2.0],
+                    "lookTo": [0, 1.1, -3.5],
+                    "safeCenter": [0.44, 0.44],
+                },
+                "actors": [],
+            },
+        ],
+        "vfxEvents": [],
+        "captions": {"enabled": True, "words": []},
+    }
+
+
+def _write_textured_png(path: Path) -> None:
+    img = Image.new("RGB", (120, 120), (30, 40, 60))
+    for y in range(120):
+        for x in range(120):
+            img.putpixel((x, y), ((x * 7) % 255, (y * 5) % 255, ((x + y) * 3) % 255))
+    img.save(path)
+
+
+class TestStoryStaticQA:
+    def test_validate_story_spec_passes_valid_multi_shot(self) -> None:
+        from tools.video.cartoon3d_renderer import validate_story_spec_static
+
+        assert validate_story_spec_static(_make_valid_story_spec()) == []
+
+    def test_validate_story_spec_catches_overlap_gap_and_missing_cast_id(self) -> None:
+        from tools.video.cartoon3d_renderer import validate_story_spec_static
+
+        bad = _make_valid_story_spec()
+        bad["shots"][1]["start_sec"] = 4.5  # overlaps sh01
+        bad["shots"][0]["actors"][0]["castId"] = "ghost"
+        issues = validate_story_spec_static(bad)
+        assert any("sh02" in i or "overlap" in i.lower() for i in issues)
+        assert any("ghost" in i for i in issues)
+
+        gapped = _make_valid_story_spec()
+        gapped["shots"][1]["start_sec"] = 5.4  # 0.4s gap > 0.05s
+        gap_issues = validate_story_spec_static(gapped)
+        assert any("gap" in i.lower() or "sh02" in i for i in gap_issues)
+
+    def test_words_to_rig_tuples_handles_punctuation_and_zero_duration_tokens(self) -> None:
+        from tools.video.cartoon3d_renderer import words_to_rig_tuples
+
+        tuples = words_to_rig_tuples(
+            [
+                {"word": "...", "start_sec": 1.0, "end_sec": 1.0},
+                {"word": "11:00", "start_sec": 1.2, "end_sec": 1.2},
+            ],
+            fps=30,
+            scene_start_sec=0.0,
+        )
+        assert len(tuples) == 2
+        for start_f, len_f, stress in tuples:
+            assert start_f >= 0
+            assert len_f >= 1
+            assert 0.0 <= stress <= 2.0
+
+
+class TestRenderStoryPreflightNoSwangle:
+    def test_render_story_fails_fast_on_angle_black_preflight_without_swangle_and_cleans_tmp(
+        self, tmp_path: Path
+    ) -> None:
+        from tools.video.cartoon3d_renderer import Cartoon3DRenderer
+
+        out = tmp_path / "story.mp4"
+        work_dir = tmp_path / "work"
+        gl_calls: list[str] = []
+
+        def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            cmd_str = [str(c) for c in cmd]
+            gl_val = cmd_str[cmd_str.index("--gl") + 1]
+            gl_calls.append(gl_val)
+            out_file = Path(cmd_str[cmd_str.index("--out") + 1])
+            out_file.parent.mkdir(parents=True, exist_ok=True)
+            # Black preflight frame on angle
+            Image.new("RGB", (64, 64), (0, 0, 0)).save(out_file)
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        with patch("tools.video.cartoon3d_renderer.subprocess.run", side_effect=fake_run):
+            res = Cartoon3DRenderer().execute(
+                {
+                    "mode": "render_story",
+                    "story_spec": _make_valid_story_spec(),
+                    "output_path": str(out),
+                    "work_dir": str(work_dir),
+                    "gl": "angle",
+                }
+            )
+
+        assert res.success is False
+        assert "swangle" not in gl_calls
+        assert gl_calls == ["angle"]
+        assert "preflight" in (res.error or "").lower() or "gpu" in (res.error or "").lower()
+        assert not (work_dir / "_remotion_tmp").exists()
+
+    def test_render_story_succeeds_with_3point_qa_and_audio_mux(self, tmp_path: Path) -> None:
+        from tools.video.cartoon3d_renderer import Cartoon3DRenderer
+
+        out = tmp_path / "final.mp4"
+        work_dir = tmp_path / "work"
+        audio = tmp_path / "mix.m4a"
+        audio.write_bytes(b"fake-aac")
+        ffmpeg_calls: list[list[str]] = []
+
+        def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            cmd_str = [str(c) for c in cmd]
+            exe = Path(cmd_str[0]).name.lower()
+            if exe.startswith("node"):
+                out_file = Path(cmd_str[cmd_str.index("--out") + 1])
+                out_file.parent.mkdir(parents=True, exist_ok=True)
+                if "--still-frame" in cmd_str:
+                    _write_textured_png(out_file)
+                else:
+                    out_file.write_bytes(b"video-only-mp4")
+            elif exe.startswith("ffmpeg"):
+                ffmpeg_calls.append(cmd_str)
+                target = Path(cmd_str[-1])
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if target.suffix == ".png":
+                    _write_textured_png(target)
+                else:
+                    target.write_bytes(b"muxed-final-mp4")
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        with patch("tools.video.cartoon3d_renderer.subprocess.run", side_effect=fake_run):
+            res = Cartoon3DRenderer().execute(
+                {
+                    "mode": "render_story",
+                    "story_spec": _make_valid_story_spec(),
+                    "audio_path": str(audio),
+                    "output_path": str(out),
+                    "work_dir": str(work_dir),
+                    "gl": "angle",
+                }
+            )
+
+        assert res.success is True, res.error
+        assert out.is_file()
+        assert res.data["gl_backend_used"] == "angle"
+        assert len(res.data["qa_probes"]) == 3
+        assert any("-c:v" in c and "copy" in c for c in ffmpeg_calls)
+        assert not (work_dir / "_remotion_tmp").exists()
+
+
+class TestStoryStillSheet:
+    def test_story_still_sheet_renders_per_shot_stills_and_builds_contact_sheet(
+        self, tmp_path: Path
+    ) -> None:
+        from tools.video.cartoon3d_renderer import Cartoon3DRenderer
+
+        sheet_out = tmp_path / "stills" / "contact_sheet.png"
+        work_dir = tmp_path / "work"
+
+        def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            cmd_str = [str(c) for c in cmd]
+            out_file = Path(cmd_str[cmd_str.index("--out") + 1])
+            out_file.parent.mkdir(parents=True, exist_ok=True)
+            _write_textured_png(out_file)
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        with patch("tools.video.cartoon3d_renderer.subprocess.run", side_effect=fake_run):
+            res = Cartoon3DRenderer().execute(
+                {
+                    "mode": "story_still_sheet",
+                    "story_spec": _make_valid_story_spec(),
+                    "output_path": str(sheet_out),
+                    "work_dir": str(work_dir),
+                    "gl": "angle",
+                }
+            )
+
+        assert res.success is True, res.error
+        assert sheet_out.is_file()
+        assert len(res.data["shots"]) == 2
+        assert not (work_dir / "_remotion_tmp").exists()
+
+
 def test_registered_in_tool_registry_under_video_post() -> None:
     registry.clear()
     registry.discover()
