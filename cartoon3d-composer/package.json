@@ -1,0 +1,33 @@
+{
+  "name": "openmontage-cartoon3d-composer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Isolated React 19 + Three.js + R3F v9 + Remotion 4 3D cartoon composer for OpenMontage",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "npx remotion studio",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^9.0.0",
+    "@react-three/postprocessing": "^3.0.0",
+    "@remotion/cli": "^4.0.484",
+    "@remotion/renderer": "^4.0.484",
+    "@remotion/three": "^4.0.484",
+    "n8ao": "^1.9.0",
+    "postprocessing": "^6.36.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.484",
+    "three": "^0.174.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.174.0",
+    "typescript": "^5.7.0"
+  }
+}
