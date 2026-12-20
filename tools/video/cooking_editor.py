@@ -138,14 +138,21 @@ def _build_video_timeline(
         dur = f"{clip['duration_sec']:.6f}"
         if clip.get("is_image"):
             cmd.extend(["-loop", "1", "-t", dur, "-i", str(clip["path"])])
+            frames = max(1, int(round(clip["duration_sec"] * target_fps)))
+            filter_parts.append(
+                f"[{idx}:v]scale={TARGET_WIDTH * 2}:{TARGET_HEIGHT * 2}:force_original_aspect_ratio=increase,"
+                f"crop={TARGET_WIDTH * 2}:{TARGET_HEIGHT * 2},"
+                f"zoompan=z='min(zoom+0.0012,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={TARGET_WIDTH}x{TARGET_HEIGHT}:fps={target_fps},"
+                f"setsar=1,format=yuv420p[v{idx}]"
+            )
         else:
             cmd.extend(["-i", str(clip["path"])])
-        filter_parts.append(
-            f"[{idx}:v]trim=0:{dur},setpts=PTS-STARTPTS,"
-            f"scale={TARGET_WIDTH}:{TARGET_HEIGHT}:force_original_aspect_ratio=increase,"
-            f"crop={TARGET_WIDTH}:{TARGET_HEIGHT},setsar=1,"
-            f"fps={target_fps},format=yuv420p[v{idx}]"
-        )
+            filter_parts.append(
+                f"[{idx}:v]trim=0:{dur},setpts=PTS-STARTPTS,"
+                f"scale={TARGET_WIDTH}:{TARGET_HEIGHT}:force_original_aspect_ratio=increase,"
+                f"crop={TARGET_WIDTH}:{TARGET_HEIGHT},setsar=1,"
+                f"framerate=fps={target_fps},format=yuv420p[v{idx}]"
+            )
         concat_inputs.append(f"[v{idx}]")
 
     filter_parts.append(f"{''.join(concat_inputs)}concat=n={len(clips)}:v=1:a=0[vout]")
