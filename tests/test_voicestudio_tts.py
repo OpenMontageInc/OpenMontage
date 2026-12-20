@@ -49,6 +49,10 @@ class TestTTSNormalizerVi:
         assert "gam" in lowered
         assert "mi li lít" in lowered or "mililít" in lowered
 
+    def test_shorthand_currency_respects_word_boundary_before_d_words(self) -> None:
+        assert normalize_for_tts("50k để mua") == "năm mươi nghìn để mua"
+        assert normalize_for_tts("100k đi ăn") == "một trăm nghìn đi ăn"
+
 
 class TestVoiceStudioTTSWireContract:
     def test_tool_contract_attributes(self) -> None:
@@ -247,6 +251,22 @@ class TestVoiceStudioTTSWireContract:
         assert "VoiceStudio" in err
         assert "piper_tts" in err
         assert "1." in err and "2." in err and "3." in err and "4." in err and "5." in err
+
+    def test_missing_output_path_returns_tool_result_failure(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def fake_get(url: str, **kwargs: Any) -> MagicMock:
+            resp = MagicMock()
+            resp.status_code = 200
+            resp.json.return_value = [{"id": "prof-qt", "name": "Quang-Toan", "kind": "clone"}]
+            resp.raise_for_status.return_value = None
+            return resp
+
+        monkeypatch.setattr("tools.audio.voicestudio_tts.requests.get", fake_get)
+        tool = VoiceStudioTTS(base_url="http://127.0.0.1:3900")
+        result = tool.execute({"text": "Xin chào"})
+        assert result.success is False
+        assert "output_path" in (result.error or "")
 
     def test_registry_discovers_voicestudio_tts_in_provider_menu(self) -> None:
         reg = ToolRegistry()

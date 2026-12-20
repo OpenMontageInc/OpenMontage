@@ -150,7 +150,7 @@ def normalize_for_tts(text: str) -> str:
 
     # Number + scale shorthand (+ optional currency): 100k VND, 50tr, 2tr5 -> handle 100k/50tr
     out = re.sub(
-        r"(\d+(?:[.,]\d+)?)\s*(k|tr|tỷ|ty)\b(?:\s*(?:VND|VNĐ|đồng|đ))?",
+        r"(\d+(?:[.,]\d+)?)\s*(k|tr|tỷ|ty)\b(?:\s*(?:VND|VNĐ|đồng|đ)\b)?",
         lambda m: (
             f"{_number_str_to_vietnamese(m.group(1))} "
             f"{_SCALE_SHORTHAND[m.group(2).lower()]}"

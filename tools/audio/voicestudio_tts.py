@@ -266,7 +266,17 @@ class VoiceStudioTTS(BaseTool):
                 model=self.model,
             )
 
-        output_path = Path(inputs["output_path"])
+        raw_output_path = str(inputs.get("output_path") or "").strip()
+        if not raw_output_path:
+            return ToolResult(
+                success=False,
+                error="Input 'output_path' must be a non-empty string.",
+                cost_usd=0.0,
+                duration_seconds=round(time.monotonic() - started, 3),
+                model=self.model,
+            )
+
+        output_path = Path(raw_output_path)
         voice_name = str(inputs.get("voice") or self.default_voice)
         language = str(inputs.get("language") or "vi")
         num_step = int(inputs.get("num_step") if inputs.get("num_step") is not None else self.num_step)
