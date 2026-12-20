@@ -21,33 +21,45 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const token = argv[i];
     const next = argv[i + 1];
-    if (token === "--comp" && next) {
+
+    if (token === "--comp") {
+      if (!next || next.startsWith("--")) {
+        throw new Error("Missing value for --comp.");
+      }
       args.comp = next;
       i++;
-    } else if (token === "--props" && next) {
+    } else if (token === "--props") {
+      if (!next || next.startsWith("--")) {
+        throw new Error("Missing value for --props.");
+      }
       args.props = next;
       i++;
-    } else if (token === "--out" && next) {
+    } else if (token === "--out") {
+      if (!next || next.startsWith("--")) {
+        throw new Error("Missing value for --out.");
+      }
       args.out = next;
       i++;
-    } else if (token === "--gl" && next) {
+    } else if (token === "--gl") {
       if (next !== "angle" && next !== "swangle") {
         throw new Error(`Invalid --gl value "${next}". Expected "angle" or "swangle".`);
       }
       args.gl = next;
       i++;
-    } else if (token === "--scale" && next) {
+    } else if (token === "--scale") {
       args.scale = Number(next);
       if (!Number.isFinite(args.scale) || args.scale <= 0) {
         throw new Error(`Invalid --scale value "${next}".`);
       }
       i++;
-    } else if (token === "--still-frame" && next) {
+    } else if (token === "--still-frame") {
       args.stillFrame = Number.parseInt(next, 10);
       if (!Number.isFinite(args.stillFrame) || args.stillFrame < 0) {
         throw new Error(`Invalid --still-frame value "${next}".`);
       }
       i++;
+    } else {
+      throw new Error(`Unknown CLI argument: ${token}`);
     }
   }
 
@@ -59,10 +71,14 @@ function parseArgs(argv) {
 
 function loadInputProps(propsArg) {
   if (!propsArg) return {};
-  if (fs.existsSync(propsArg)) {
-    return JSON.parse(fs.readFileSync(propsArg, "utf8"));
+  const trimmed = propsArg.trim();
+  if (trimmed.startsWith("{")) {
+    return JSON.parse(trimmed);
   }
-  return JSON.parse(propsArg);
+  if (!fs.existsSync(propsArg)) {
+    throw new Error(`Props file not found: ${propsArg}`);
+  }
+  return JSON.parse(fs.readFileSync(propsArg, "utf8"));
 }
 
 async function main() {
@@ -105,12 +121,14 @@ async function main() {
       chromiumOptions: { gl: args.gl },
     });
   } else {
+    const gop = String(composition.fps || 30);
     await renderMedia({
       composition,
       serveUrl,
       outputLocation: outPath,
       inputProps,
       codec: "h264",
+      imageFormat: "png",
       pixelFormat: "yuv420p",
       crf: 18,
       x264Preset: "medium",
@@ -123,16 +141,20 @@ async function main() {
         const outIdx = ffArgs.length - 1;
         const head = ffArgs.slice(0, outIdx);
         const tail = ffArgs[outIdx];
+        const forcedPixFmt = head.includes("-pix_fmt")
+          ? []
+          : ["-pix_fmt", "yuv420p"];
         return [
           ...head,
+          ...forcedPixFmt,
           "-profile:v",
           "high",
           "-level:v",
           "4.1",
           "-g",
-          "30",
+          gop,
           "-keyint_min",
-          "30",
+          gop,
           "-sc_threshold",
           "0",
           tail,
