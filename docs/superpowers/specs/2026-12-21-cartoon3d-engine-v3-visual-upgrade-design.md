@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-21
 - **Author:** Antigravity + User
-- **Status:** Ready for User Approval (Builder Check Completed 2026-12-21)
+- **Status:** Approved (2026-12-21)
 - **Target Workspace:** `openmontage-cooking` (`cartoon3d-composer/`, `skills/cartoon-3d/`, `skills/pipelines/storytelling-shorts/`, `tools/video/cartoon3d_renderer.py`)
 - **Channel Scope:** All future `cartoon-3d` episodes across the channel
 - **Validation Showcase:** Re-render `projects/nguoi-gac-ghi-300-hanh-khach/` -> `output/nguoi-gac-ghi-300-hanh-khach/final.mp4` (reusing existing `56.90s` audio)
