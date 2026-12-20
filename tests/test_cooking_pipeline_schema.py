@@ -29,6 +29,7 @@ EXPECTED_STAGES = [
     "edit",
     "compose",
     "review",
+    "publish",
 ]
 
 EXPECTED_DIRECTOR_FILES = {
@@ -39,6 +40,7 @@ EXPECTED_DIRECTOR_FILES = {
     "edit": "edit-director.md",
     "compose": "compose-director.md",
     "review": "review-director.md",
+    "publish": "publish-director.md",
 }
 
 FORBIDDEN_PAID_OR_TTS_TOOLS = {
@@ -71,6 +73,7 @@ def test_cooking_manifest_stage_order_and_approval_gates() -> None:
         "edit": False,
         "compose": False,
         "review": False,
+        "publish": True,
     }
     for stage, expected in expected_approvals.items():
         assert get_stage_human_approval_default(manifest, stage) is expected
@@ -86,6 +89,9 @@ def test_cooking_manifest_tools_declared_and_registered() -> None:
     assert "cooking_editor" in get_stage_tools(manifest, "edit")
     assert {"cooking_audio_mixer", "remotion_overlay"}.issubset(
         get_stage_tools(manifest, "compose")
+    )
+    assert {"title_scorer", "muse2api_image", "thumbnail_compositor"}.issubset(
+        get_stage_tools(manifest, "publish")
     )
 
     all_declared = set(get_required_tools(manifest))
@@ -189,22 +195,26 @@ def test_director_skills_contain_required_contracts() -> None:
     ):
         assert token in contents["compose"], f"compose-director.md missing {token!r}"
 
-    # review-director: ffprobe, specs, metadata.json schema keys, youtube-agent-skills
+    # review-director: ffprobe, specs, metadata.json schema keys, video_metadata
     for token in (
         "ffprobe",
         "1080x1920",
         "30fps",
         "48kHz",
         "metadata.json",
+        "video_metadata",
         "title_candidates",
         "dish_name",
         "ingredients",
         "text_overlay_mode",
         "duration_sec",
         "scenes",
-        "youtube-agent-skills",
     ):
         assert token in contents["review"], f"review-director.md missing {token!r}"
+
+    # publish-director: delegates to shared youtube-packaging skill
+    for token in ("youtube-packaging.md", "publish_log", "thumbnail.png"):
+        assert token in contents["publish"], f"publish-director.md missing {token!r}"
 
 
 def test_agent_guide_routes_to_cooking_asmr() -> None:

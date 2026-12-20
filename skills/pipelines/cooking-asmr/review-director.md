@@ -2,14 +2,14 @@
 
 ## When To Use
 
-You have `render_report` and `output/<project>/final.mp4`. This is an automated QA & packaging stage (`human_approval_default: false`). Your job is to run technical `ffprobe` validation, inspect visual/audio/overlay quality, and write `output/<project>/metadata.json` ready for Phase 2 `youtube-agent-skills`.
+You have `render_report` and `output/<project>/final.mp4`. This is an automated QA & metadata stage (`human_approval_default: false`). Your job is to run technical `ffprobe` validation, inspect visual/audio/overlay quality, produce `final_review` and `video_metadata`, and write `output/<project>/metadata.json` for the `publish` stage.
 
 ## Prerequisites
 
 | Layer | Resource | Purpose |
 |-------|----------|---------|
 | Schema | `schemas/artifacts/final_review.schema.json` | Final QA record |
-| Schema | `schemas/artifacts/publish_log.schema.json` | Publish-ready summary artifact |
+| Schema | `schemas/artifacts/video_metadata.schema.json` | Normalized `video_metadata` artifact (`schema_version: "2.0"`) |
 | Prior Artifacts | `state.artifacts["compose"]["render_report"]`, `brief`, `script`, `scene_plan` | Output path, dish details, ingredients, scenes |
 | Tool | `ffprobe` / `ffmpeg` (via shell) | Technical stream verification & spotcheck frame sampling |
 
@@ -36,11 +36,17 @@ Sample at least 4 frames across opening, prep, cooking climax, and plating (`ffm
 
 Update `final_review` with `status: "pass"` only when every check passes.
 
-### 3. Export `output/<project>/metadata.json` for Phase 2 (`youtube-agent-skills`)
+### 3. Export `output/<project>/metadata.json` & `video_metadata` Artifact
 
-Write `output/<project>/metadata.json` (UTF-8 JSON, `ensure_ascii=False`) containing all required fields:
+Write `output/<project>/metadata.json` (UTF-8 JSON, `ensure_ascii=False`) conforming to `schemas/artifacts/video_metadata.schema.json` (`schema_version: "2.0"`):
 ```json
 {
+  "schema_version": "2.0",
+  "project_id": "<project_id>",
+  "pipeline_type": "cooking-asmr",
+  "language": "vi",
+  "duration_sec": 45.0,
+  "aspect_ratio": "9:16",
   "title_candidates": [
     "3–5 hook-led Shorts/Reels title options matching the dish and language"
   ],
@@ -48,8 +54,8 @@ Write `output/<project>/metadata.json` (UTF-8 JSON, `ensure_ascii=False`) contai
   "ingredients": [
     "<ingredient with exact quantity>"
   ],
-  "text_overlay_mode": "vi | en | none",
-  "duration_sec": 45.0,
+  "text_overlay_mode": "vi",
+  "final_video_path": "output/<project>/final.mp4",
   "scenes": [
     {
       "scene_id": "scene_01",
@@ -61,14 +67,14 @@ Write `output/<project>/metadata.json` (UTF-8 JSON, `ensure_ascii=False`) contai
   ]
 }
 ```
-Verify `metadata.json` parses cleanly, has non-empty `title_candidates`, `dish_name`, `ingredients`, `text_overlay_mode` (`"vi"` | `"en"` | `"none"`), numeric `duration_sec`, and the full `scenes` list so Phase 2 `youtube-agent-skills` can consume it directly.
+Verify `metadata.json` parses cleanly and validates against `schemas/artifacts/video_metadata.schema.json` (non-empty `title_candidates`, `dish_name`, `ingredients`, `text_overlay_mode` in `"vi" | "en" | "none"`, numeric `duration_sec`, `aspect_ratio`, `language`, and full `scenes` list) so the `publish` stage (`skills/core/youtube-packaging.md`) can consume it directly.
 
 ### 4. Finalize & Checkpoint
 
-Record `publish_log` referencing `output/<project>/final.mp4` and `output/<project>/metadata.json`, checkpoint `review` with `status="completed"`, and present the final video path + metadata summary to the user.
+Checkpoint `review` with `status="completed"`, `artifacts={"final_review": final_review, "video_metadata": video_metadata}`, and present the QA summary + `output/<project>/metadata.json` path before advancing to `publish`.
 
 ### 5. Quality Gate
 
 - `ffprobe` passed (`1080x1920`, `30fps`, `48kHz stereo`, `30–60s`).
 - Visual, pacing, audio, and overlay QA passed (`final_review.status == "pass"`).
-- `output/<project>/metadata.json` written with `title_candidates`, `dish_name`, `ingredients`, `text_overlay_mode`, `duration_sec`, `scenes` for `youtube-agent-skills`.
+- `video_metadata` artifact and `output/<project>/metadata.json` written matching `schemas/artifacts/video_metadata.schema.json` (`schema_version: "2.0"`).

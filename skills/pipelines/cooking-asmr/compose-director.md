@@ -15,7 +15,6 @@ This pipeline routes through `render_runtime="remotion"` (using `remotion_overla
 | Layer | Resource | Purpose |
 |-------|----------|---------|
 | Schema | `schemas/artifacts/render_report.schema.json` | Validate `render_report` artifact |
-| Schema | `schemas/artifacts/final_review.schema.json` | Initial post-render record |
 | Prior Artifacts | `state.artifacts["edit"]["edit_decisions"]`, `state.artifacts["scene_plan"]["scene_plan"]`, `state.artifacts["idea"]["brief"]` | Normalized video, `base_audio.wav`, `sfx_cues`, `bgm_mood`, `text_overlay_mode` |
 | Tool | `cooking_audio_mixer` (`tools/audio/cooking_audio_mixer.py`) | `select_bgm()` + two-branch `48kHz` stereo audio mix |
 | Tool | `remotion_overlay` (`tools/video/remotion_overlay.py`) | `CookingShort916` `vi` / `en` / `none` overlay render -> `final.mp4` |
@@ -54,9 +53,9 @@ Call `remotion_overlay` (`render_cooking_overlay`):
 
 Note: When `text_overlay_mode == "none"`, `remotion_overlay` performs a direct copy to `output/<project>/final.mp4` without launching Remotion; when `"vi"` or `"en"`, it stages media safely and renders `CookingShort916` at `1080x1920 @ 30fps` (`h264` + `aac`).
 
-### 4. Persist `render_report` & `final_review`
+### 4. Persist `render_report`
 
-Write `render_report` pointing to `output/<project>/final.mp4` and checkpoint `compose` with `status="completed"`.
+Write `render_report` pointing to `output/<project>/final.mp4` and checkpoint `compose` with `status="completed"`. (`final_review` and `video_metadata` are owned by the `review` stage.)
 
 ### 5. Quality Gate
 

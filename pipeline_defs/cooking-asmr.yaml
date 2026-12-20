@@ -31,7 +31,7 @@ extensions:
   custom_scripts: true
   custom_playbooks: true
   custom_skills: true
-  custom_tools: false
+  custom_tools: true
 
 required_skills:
   - pipelines/cooking-asmr/idea-director
@@ -41,6 +41,8 @@ required_skills:
   - pipelines/cooking-asmr/edit-director
   - pipelines/cooking-asmr/compose-director
   - pipelines/cooking-asmr/review-director
+  - pipelines/cooking-asmr/publish-director
+  - core/youtube-packaging
   - meta/reviewer
   - meta/checkpoint-protocol
 
@@ -172,7 +174,6 @@ stages:
       - brief
     produces:
       - render_report
-      - final_review
     required_tools:
       - cooking_audio_mixer
       - remotion_overlay
@@ -187,27 +188,55 @@ stages:
       - Audio muxed cleanly and Remotion CookingShort916 overlay rendered for mode (vi/en/none)
       - output/<project>/final.mp4 exists and passes initial technical checks
     success_criteria:
-      - Schema-valid render_report and final_review artifacts
+      - Schema-valid render_report artifact
       - output/<project>/final.mp4 rendered at 1080x1920 @ 30fps with 48kHz stereo audio
 
   - name: review
     skill: pipelines/cooking-asmr/review-director
     required_artifacts_in:
       - render_report
-      - final_review
     optional_artifacts_in:
       - brief
       - script
       - scene_plan
     produces:
-      - publish_log
+      - final_review
+      - video_metadata
     tools_available: []
     checkpoint_required: true
     human_approval_default: false
     review_focus:
       - ffprobe confirms 1080x1920, 30fps, 48kHz stereo, and 30-60s duration
       - Visual quality, rhythm/pacing, and Vietnamese/English overlay legibility verified
-      - output/<project>/metadata.json generated with all required Phase 2 fields
+      - output/<project>/metadata.json and video_metadata artifact generated matching schema v2.0
     success_criteria:
+      - Schema-valid final_review (status=pass) and video_metadata artifacts
       - output/<project>/final.mp4 passes all ffprobe and visual/audio QA checks
-      - output/<project>/metadata.json valid and ready for youtube-agent-skills
+      - output/<project>/metadata.json valid and ready for publish stage
+
+  - name: publish
+    skill: pipelines/cooking-asmr/publish-director
+    required_artifacts_in:
+      - render_report
+      - final_review
+      - video_metadata
+    optional_artifacts_in:
+      - brief
+      - script
+      - decision_log
+    produces:
+      - publish_log
+    tools_available:
+      - title_scorer
+      - muse2api_image
+      - thumbnail_compositor
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Phase 1 text package approved by user (Top 3 title_scorer titles, <= 120 char lead description, <= 3 hashtags, <= 500 char tags, 9:16 thumbnail brief, <= 3 word thumbnail_text)
+      - Zero muse2api_image calls before Phase 1 approval
+      - Phase 2 English-only prompt -> thumbnail_bg.png -> thumbnail_compositor -> thumbnail.png
+      - output/<project>/publish_package.json and publish_package.md written (UTF-8)
+    success_criteria:
+      - Schema-valid publish_log artifact with human_approved=true
+      - output/<project>/thumbnail_bg.png, thumbnail.png, publish_package.json, and publish_package.md written
