@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { createToonGradientTexture } from "../../lib/toon.ts";
 import { METRIC_SCALE } from "../scale.ts";
 import { computeTrainWheelAngle } from "../worldMath.ts";
+import { getPaintedSurfaceTexture, type SurfacePattern } from "../paintedTextures.ts";
 
 const INK = "#0f172a";
 
@@ -15,6 +16,8 @@ export const InkBox: React.FC<{
   emissive?: string;
   emissiveIntensity?: number;
   roughness?: number;
+  pattern?: SurfacePattern;
+  patternRepeat?: [number, number];
 }> = ({
   args,
   position = [0, 0, 0],
@@ -24,8 +27,17 @@ export const InkBox: React.FC<{
   emissive,
   emissiveIntensity = 0,
   roughness = 0.7,
+  pattern,
+  patternRepeat = [4, 4],
 }) => {
   const toonMap = useMemo(() => createToonGradientTexture(4), []);
+  const surfaceTex = useMemo(
+    () =>
+      pattern
+        ? getPaintedSurfaceTexture(color, pattern, patternRepeat[0], patternRepeat[1])
+        : null,
+    [color, pattern, patternRepeat]
+  );
   const edges = useMemo(
     () => new THREE.EdgesGeometry(new THREE.BoxGeometry(...args), 28),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -44,9 +56,17 @@ export const InkBox: React.FC<{
             roughness={roughness}
           />
         ) : inkOutline ? (
-          <meshToonMaterial color={color} gradientMap={toonMap} />
+          <meshToonMaterial
+            color={surfaceTex ? "#ffffff" : color}
+            map={surfaceTex ?? undefined}
+            gradientMap={toonMap}
+          />
         ) : (
-          <meshStandardMaterial color={color} roughness={roughness} />
+          <meshStandardMaterial
+            color={surfaceTex ? "#ffffff" : color}
+            map={surfaceTex ?? undefined}
+            roughness={roughness}
+          />
         )}
       </mesh>
       {inkOutline && (
@@ -129,12 +149,17 @@ export const TrackBed: React.FC<{
     [length, sleeperCount]
   );
 
+  const groundTex = useMemo(
+    () => getPaintedSurfaceTexture("#1f2937", "gravel", 28, 28),
+    []
+  );
+
   return (
     <group position={[0, 0, zOffset]}>
       {/* Ground plane */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, 0]} receiveShadow>
         <planeGeometry args={[120, 120]} />
-        <meshStandardMaterial color="#1f2937" roughness={0.95} />
+        <meshStandardMaterial map={groundTex} roughness={0.95} />
       </mesh>
       {/* Gravel ballast embankment */}
       <InkBox
@@ -142,6 +167,8 @@ export const TrackBed: React.FC<{
         position={[0, -0.02, 0]}
         color="#475569"
         inkOutline={false}
+        pattern="gravel"
+        patternRepeat={[24, 2]}
       />
       {/* Wooden sleepers */}
       {sleepers.map((x, idx) => (
@@ -511,13 +538,15 @@ export const StationCanopy: React.FC<{
       position={[0, METRIC_SCALE.PLATFORM_HEIGHT / 2, 0]}
       color="#94a3b8"
       inkOutline={inkOutline}
+      pattern="stone"
+      patternRepeat={[14, 4]}
     />
-    {/* 4.6m pitched roof canopy */}
-    {[-6, 0, 6].map((px, i) => (
+    {/* 4.6m pitched roof canopy (posts kept clear of x=0 center sightline) */}
+    {[-6.5, -3.2, 3.2, 6.5].map((px, i) => (
       <InkCylinder
         key={i}
         args={[0.12, 0.14, METRIC_SCALE.CANOPY_HEIGHT - METRIC_SCALE.PLATFORM_HEIGHT, 10]}
-        position={[px, METRIC_SCALE.PLATFORM_HEIGHT + 1.75, -1.4]}
+        position={[px, METRIC_SCALE.PLATFORM_HEIGHT + 1.75, 0.6]}
         color="#334155"
         inkOutline={inkOutline}
       />
@@ -565,6 +594,8 @@ export const LandslideMound: React.FC<{
       rotation={[0.06, 0.04, -0.05]}
       color="#78350f"
       inkOutline={inkOutline}
+      pattern="mud"
+      patternRepeat={[4, 2]}
     />
     <InkBox
       args={[5.4, 2.8, 3.6]}
@@ -572,6 +603,8 @@ export const LandslideMound: React.FC<{
       rotation={[-0.12, 0.18, 0.08]}
       color="#57534e"
       inkOutline={inkOutline}
+      pattern="mud"
+      patternRepeat={[3, 2]}
     />
     <InkBox
       args={[4.2, 3.4, 3.2]}
@@ -579,6 +612,8 @@ export const LandslideMound: React.FC<{
       rotation={[0.08, -0.15, -0.1]}
       color="#44403c"
       inkOutline={inkOutline}
+      pattern="mud"
+      patternRepeat={[3, 2]}
     />
     {/* Broken warning barricade */}
     <InkBox

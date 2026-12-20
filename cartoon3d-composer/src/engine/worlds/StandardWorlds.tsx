@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { InkBox, InkCylinder, PineTreeCluster } from "./RailwayParts.tsx";
+import { getPaintedSurfaceTexture } from "../paintedTextures.ts";
 import type { WorldRenderProps } from "./RailwayWorld.tsx";
 
 export const DioramaStageWorld: React.FC<WorldRenderProps> = ({
@@ -8,12 +9,16 @@ export const DioramaStageWorld: React.FC<WorldRenderProps> = ({
   styleMode,
 }) => {
   const inkOutline = styleMode === "painted";
+  const floorTex = useMemo(
+    () => getPaintedSurfaceTexture("#d6c7b2", "wood", 8, 8),
+    []
+  );
   return (
     <group>
       {/* Grounded warm oak tabletop floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
         <planeGeometry args={[26, 26]} />
-        <meshStandardMaterial color="#d6c7b2" roughness={0.85} />
+        <meshStandardMaterial map={floorTex} roughness={0.85} />
       </mesh>
       {/* Architectural backdrop wall & warm arch */}
       <InkBox
@@ -21,12 +26,16 @@ export const DioramaStageWorld: React.FC<WorldRenderProps> = ({
         position={[0, 3.1, -4.2]}
         color="#334155"
         inkOutline={inkOutline}
+        pattern="plaster"
+        patternRepeat={[6, 3]}
       />
       <InkBox
         args={[4.2, 4.4, 0.35]}
         position={[0, 2.2, -3.9]}
         color="#f97316"
         inkOutline={inkOutline}
+        pattern="plaster"
+        patternRepeat={[3, 3]}
       />
       {/* Real-scale 5.5m-6.8m trees */}
       <PineTreeCluster
@@ -45,12 +54,16 @@ export const DioramaStageWorld: React.FC<WorldRenderProps> = ({
 
 export const CourtroomWorld: React.FC<WorldRenderProps> = ({ styleMode }) => {
   const inkOutline = styleMode === "painted";
+  const marbleTex = useMemo(
+    () => getPaintedSurfaceTexture("#e2e8f0", "stone", 8, 8),
+    []
+  );
   return (
     <group>
       {/* Marble courtroom floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
         <planeGeometry args={[24, 24]} />
-        <meshStandardMaterial color="#e2e8f0" roughness={0.45} />
+        <meshStandardMaterial map={marbleTex} roughness={0.45} />
       </mesh>
       {/* Back wood paneling wall */}
       <InkBox
@@ -58,6 +71,8 @@ export const CourtroomWorld: React.FC<WorldRenderProps> = ({ styleMode }) => {
         position={[0, 3.25, -4.5]}
         color="#451a03"
         inkOutline={inkOutline}
+        pattern="wood"
+        patternRepeat={[6, 3]}
       />
       {/* 4.5m fluted pillars */}
       {[-3.8, 3.8].map((px, i) => (

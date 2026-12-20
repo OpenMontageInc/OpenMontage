@@ -70,6 +70,8 @@ export const TrainCabinWorld: React.FC<WorldRenderProps> = ({
         position={[0, -0.07, -1.5]}
         color="#78350f"
         inkOutline={inkOutline}
+        pattern="wood"
+        patternRepeat={[2, 8]}
       />
       {/* Side walls with window framing */}
       <InkBox
@@ -77,12 +79,16 @@ export const TrainCabinWorld: React.FC<WorldRenderProps> = ({
         position={[-1.45, 0.58, -1.5]}
         color="#92400e"
         inkOutline={inkOutline}
+        pattern="wood"
+        patternRepeat={[8, 1]}
       />
       <InkBox
         args={[0.14, 1.15, 12.0]}
         position={[1.45, 0.58, -1.5]}
         color="#92400e"
         inkOutline={inkOutline}
+        pattern="wood"
+        patternRepeat={[8, 1]}
       />
       {/* Upper walls & ceiling */}
       <InkBox

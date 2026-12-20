@@ -306,10 +306,18 @@ export const Stickman3D: React.FC<Stickman3DProps> = ({
                   <meshBasicMaterial color={INK_COLOR} side={THREE.BackSide} />
                 </mesh>
               )}
-              {/* Curved front face decal panel */}
-              <mesh position={[0, 0, 0.055]}>
+              {/* Curved front face decal panel centered on +Z */}
+              <mesh position={[0, 0, 0.008]}>
                 <sphereGeometry
-                  args={[0.205, 20, 20, -Math.PI * 0.34, Math.PI * 0.68, Math.PI * 0.24, Math.PI * 0.52]}
+                  args={[
+                    0.244,
+                    20,
+                    20,
+                    Math.PI * 0.5 - Math.PI * 0.32,
+                    Math.PI * 0.64,
+                    Math.PI * 0.25,
+                    Math.PI * 0.5,
+                  ]}
                 />
                 <meshBasicMaterial map={faceTex} />
               </mesh>
@@ -323,8 +331,8 @@ export const Stickman3D: React.FC<Stickman3DProps> = ({
               </mesh>
             )}
             {cast.hairStyle !== "bald" && cast.hat === "none" && (
-              <mesh position={[0, 0.12, -0.02]} castShadow>
-                <sphereGeometry args={[0.23, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+              <mesh position={[0, 0.14, -0.02]} castShadow>
+                <sphereGeometry args={[0.23, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.42]} />
                 {renderLimbMaterial(cast.hairColor)}
               </mesh>
             )}
