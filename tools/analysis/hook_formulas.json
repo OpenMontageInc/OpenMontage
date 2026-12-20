@@ -1,0 +1,194 @@
+{
+  "version": "1.0",
+  "formulas": [
+    {
+      "id": "F01",
+      "name": "Costly Mistake Alert",
+      "category": "stakes",
+      "pattern_vi": "[Đối tượng] mất [Số tiền/Thời gian] chỉ vì [Sai lầm] này?",
+      "pattern_en": "You lost [Amount/Time] just because of this [Mistake]?",
+      "example_vi": "Bạn mất 3 triệu chỉ sau 5 phút vì sai lầm ký hợp đồng này?",
+      "signals": ["mất", "sai lầm", "phí tiền", "oan", "lose", "lost", "mistake", "waste"]
+    },
+    {
+      "id": "F02",
+      "name": "Hidden Truth Gap",
+      "category": "curiosity",
+      "pattern_vi": "Sự thật ít ai biết về [Chủ đề] khiến [Đối tượng] bất ngờ?",
+      "pattern_en": "The hidden truth about [Topic] nobody tells you?",
+      "example_vi": "Sự thật ít ai biết về thẻ ngân hàng khiến nhiều người trả giá đắt?",
+      "signals": ["sự thật", "ít ai biết", "chưa ai nói", "truth", "nobody tells", "hidden"]
+    },
+    {
+      "id": "F03",
+      "name": "Why Repeated Failure",
+      "category": "curiosity",
+      "pattern_vi": "Tại sao bạn làm [Hành động] [Số lần] vẫn hỏng vì thiếu [Bí mật]?",
+      "pattern_en": "Why do you keep failing at [Action] without this [Secret]?",
+      "example_vi": "Tại sao bạn chiên trứng 10 lần hỏng cả 10 vì bí mật nhiệt chảo ít ai biết?",
+      "signals": ["tại sao", "vì sao", "hỏng", "thất bại", "why", "fail"]
+    },
+    {
+      "id": "F04",
+      "name": "Hard Warning Imperative",
+      "category": "warning",
+      "pattern_vi": "Đừng [Hành động] nếu bạn chưa biết [Số lượng] dấu hiệu [Rủi ro]?",
+      "pattern_en": "Never [Action] before checking these [Number] warning signs?",
+      "example_vi": "Đừng tin lời sếp bạn nếu chưa biết 3 dấu hiệu sắp mất việc?",
+      "signals": ["đừng", "tuyệt đối đừng", "cảnh báo", "dấu hiệu", "never", "warning"]
+    },
+    {
+      "id": "F05",
+      "name": "Time-Boxed Kitchen Secret",
+      "category": "cooking",
+      "pattern_vi": "Bí mật [Thời gian] biến [Nguyên liệu] thành món [Kết quả] bất ngờ?",
+      "pattern_en": "The [Time] secret that transforms [Ingredient] into [Result]?",
+      "example_vi": "Bạn tốn 200k mua phở bò mà không ngờ bí mật 15 phút hầm nước dùng trong vắt?",
+      "signals": ["bí mật", "bí quyết", "phút", "nguyên liệu", "chảo", "nước dùng", "secret"]
+    },
+    {
+      "id": "F06",
+      "name": "Percent Shock Statistic",
+      "category": "authority",
+      "pattern_vi": "Vì sao [Tỷ lệ %] [Nhóm người] mất [Con số] vì không ngờ điều này?",
+      "pattern_en": "Why do [Percent]% of [Group] lose [Number] over this?",
+      "example_vi": "Vì sao 90% người Việt mất 10 triệu oan khi mua iPhone cũ vì bí mật thợ không ngờ?",
+      "signals": ["%", "phần trăm", "người việt", "không ngờ", "percent"]
+    },
+    {
+      "id": "F07",
+      "name": "Ingredient Ruin Prevention",
+      "category": "cooking",
+      "pattern_vi": "Anh em đừng làm cháy/hỏng [Định lượng] [Món ăn] vì [Số lượng] lỗi nhỏ?",
+      "pattern_en": "Stop ruining [Amount] of [Food] with this one small mistake?",
+      "example_vi": "Anh em đừng làm cháy 500g thịt ba rọi chỉ vì 1 sai lầm ướp gia vị ít ai biết?",
+      "signals": ["cháy", "khét", "thâm đen", "hỏng", "ướp", "gia vị", "ruin"]
+    },
+    {
+      "id": "F08",
+      "name": "Timeline Shock Twist",
+      "category": "storytelling",
+      "pattern_vi": "Bạn sẽ sốc khi biết sau [Số năm] làm [Công việc] vẫn mất trắng [Số tiền]?",
+      "pattern_en": "You will be shocked how [Years] of work vanished in [Amount]?",
+      "example_vi": "Bạn sẽ sốc khi biết sự thật 4 năm làm văn phòng mất trắng 50 triệu vì tin người?",
+      "signals": ["sốc", "mất trắng", "năm", "cái kết", "shock", "shocked"]
+    },
+    {
+      "id": "F09",
+      "name": "Direct Question Challenge",
+      "category": "address",
+      "pattern_vi": "Bạn đã từng mất [Thời gian/Tiền] chỉ vì [Vấn đề] này chưa?",
+      "pattern_en": "Have you ever wasted [Time/Money] on this exact [Problem]?",
+      "example_vi": "Bạn đã từng mất 2 tiếng đồng hồ chỉ để sửa 1 lỗi nhỏ trên laptop chưa?",
+      "signals": ["bạn", "đã từng", "chưa?", "you", "have you"]
+    },
+    {
+      "id": "F10",
+      "name": "Minimal Ingredient Formula",
+      "category": "cooking",
+      "pattern_vi": "Công thức [Số] nguyên liệu trong [Thời gian] cho [Kết quả] bất ngờ",
+      "pattern_en": "This [Number]-ingredient recipe in [Time] gives [Result]",
+      "example_vi": "Mình thử công thức bánh flan 3 nguyên liệu trong 15 phút và kết quả cực kỳ mịn.",
+      "signals": ["công thức", "nguyên liệu", "phút", "recipe", "ingredient"]
+    },
+    {
+      "id": "F11",
+      "name": "First-Person Experiment",
+      "category": "storytelling",
+      "pattern_vi": "Mình thử [Hành động] trong [Thời gian] và cái kết không ngờ",
+      "pattern_en": "I tried [Action] for [Duration] and what happened shocked me",
+      "example_vi": "Mình thử cắt đường hoàn toàn trong 14 ngày và kết quả kiểm tra khiến bác sĩ bất ngờ?",
+      "signals": ["mình thử", "thử", "kết quả", "cái kết", "i tried", "what happens"]
+    },
+    {
+      "id": "F12",
+      "name": "Contrarian Myth Buster",
+      "category": "contrarian",
+      "pattern_vi": "Hóa ra cách bạn [Thói quen] bấy lâu nay đang làm [Hậu quả ngược]?",
+      "pattern_en": "Turns out your daily [Habit] is actually causing [Opposite Result]?",
+      "example_vi": "Hóa ra cách bạn rửa thịt gà bằng nước muối đang khiến vi khuẩn lan nhanh gấp 3 lần?",
+      "signals": ["hóa ra", "lật tẩy", "ngược lại", "turns out", "actually"]
+    },
+    {
+      "id": "F13",
+      "name": "Price vs Homemade Gap",
+      "category": "cooking",
+      "pattern_vi": "Tốn [Giá ngoài quán] ngoài tiệm trong khi tự làm chỉ mất [Chi phí nhỏ]?",
+      "pattern_en": "Paying [High Price] outside when homemade takes just [Low Cost]?",
+      "example_vi": "Tốn 150k ngoài tiệm trong khi tự nấu ở nhà chỉ mất 25k và 10 phút?",
+      "signals": ["tốn", "ngoài tiệm", "tại nhà", "rẻ", "homemade"]
+    },
+    {
+      "id": "F14",
+      "name": "Silent Red Flag",
+      "category": "warning",
+      "pattern_vi": "[Số lượng] dấu hiệu cảnh báo bạn sắp [Rủi ro] mà ít ai để ý?",
+      "pattern_en": "[Number] silent red flags you are about to [Risk]?",
+      "example_vi": "3 dấu hiệu cảnh báo tài khoản của bạn sắp bị khóa vĩnh viễn mà ít ai biết?",
+      "signals": ["dấu hiệu", "cảnh báo", "nguy hiểm", "red flag", "danger"]
+    },
+    {
+      "id": "F15",
+      "name": "High-Stakes Dilemma",
+      "category": "storytelling",
+      "pattern_vi": "Nếu bạn chỉ còn [Thời gian/Tiền], bạn chọn [A] hay [B]?",
+      "pattern_en": "If you only had [Time/Money] left, would you choose [A] or [B]?",
+      "example_vi": "Nếu trong tài khoản chỉ còn đúng 500k cho 10 ngày cuối tháng, bạn sống sao?",
+      "signals": ["nếu bạn", "chỉ còn", "chọn", "if you", "would you"]
+    },
+    {
+      "id": "F16",
+      "name": "Tool-Specific Pitfall",
+      "category": "tech_story",
+      "pattern_vi": "Bạn mất [Số tiền] vì lỗi [Công cụ/Tên riêng] này mà không biết?",
+      "pattern_en": "You lose [Amount] from this [Tool] flaw without realizing it?",
+      "example_vi": "Bạn mất 3 triệu vì lỗi ChatGPT này?",
+      "signals": ["lỗi", "công cụ", "app", "ai", "chatgpt", "flaw"]
+    },
+    {
+      "id": "F17",
+      "name": "Insider Behind-The-Scenes",
+      "category": "authority",
+      "pattern_vi": "Bí mật người trong nghề [Ngành] không bao giờ nói cho bạn biết?",
+      "pattern_en": "The industry secret [Professionals] never tell you?",
+      "example_vi": "Bí mật thợ sửa xe máy không bao giờ nói trước khi báo giá 2 triệu cho bạn?",
+      "signals": ["người trong nghề", "thợ", "bí mật", "không bao giờ", "insider", "secret"]
+    },
+    {
+      "id": "F18",
+      "name": "Sensory Texture Promise",
+      "category": "cooking",
+      "pattern_vi": "Làm sao để [Món ăn] giòn rụm suốt [Thời gian] mà không cần [Bước khó]?",
+      "pattern_en": "How to keep [Dish] crispy for [Time] without [Hard Step]?",
+      "example_vi": "Làm sao để da heo quay giòn rụm suốt 6 tiếng mà không cần phơi nắng?",
+      "signals": ["làm sao", "giòn", "mềm", "thơm", "tiếng", "crispy", "how to"]
+    },
+    {
+      "id": "F19",
+      "name": "Regret In Hindsight",
+      "category": "storytelling",
+      "pattern_vi": "Điều khiến bạn hối hận nhất sau [Số năm] là đã bỏ qua [Cảnh báo] này?",
+      "pattern_en": "What you will regret most in [Years] is ignoring this [Warning]?",
+      "example_vi": "Điều khiến nhiều người hối hận nhất sau 5 năm đi làm là bỏ qua 1 dòng hợp đồng này?",
+      "signals": ["hối hận", "trả giá", "bỏ qua", "năm", "regret", "ignoring"]
+    },
+    {
+      "id": "F20",
+      "name": "Speed Benchmark Comparison",
+      "category": "comparison",
+      "pattern_vi": "Cùng 1 [Nguyên liệu], người biết mẹo chỉ mất [Thời gian ngắn] thay vì [Thời gian dài]?",
+      "pattern_en": "Same [Input], pro trick takes [Short Time] instead of [Long Time]?",
+      "example_vi": "Cùng 1kg sườn heo, làm theo cách này chỉ mất 12 phút thay vì hầm 2 tiếng?",
+      "signals": ["thay vì", "chỉ mất", "nhanh", "instead of", "takes only"]
+    },
+    {
+      "id": "F21",
+      "name": "Unspoken Social Pressure",
+      "category": "storytelling",
+      "pattern_vi": "Tại sao anh em lương [Mức lương] vẫn không dám nói sự thật này với gia đình?",
+      "pattern_en": "Why do people earning [Salary] still hide this truth from family?",
+      "example_vi": "Tại sao anh em lương 20 triệu vẫn mất ngủ cuối tháng vì sự thật ít ai dám kể?",
+      "signals": ["lương", "anh em", "gia đình", "không dám", "salary", "hide"]
+    }
+  ]
+}

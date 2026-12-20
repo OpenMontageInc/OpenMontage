@@ -1,0 +1,126 @@
+{
+  "version": "1.0",
+  "description": "20-hook Vietnamese Shorts golden fixture across cooking and storytelling",
+  "hooks": [
+    {
+      "id": "S1",
+      "label": "strong",
+      "domain": "storytelling",
+      "hook": "Bạn mất 3 triệu chỉ sau 5 phút vì sự thật ít ai biết về thẻ ngân hàng?"
+    },
+    {
+      "id": "S2",
+      "label": "strong",
+      "domain": "cooking",
+      "hook": "Tại sao bạn chiên trứng 10 lần hỏng cả 10 vì bí mật nhiệt chảo ít ai biết?"
+    },
+    {
+      "id": "S3",
+      "label": "strong",
+      "domain": "storytelling",
+      "hook": "Đừng tin lời sếp bạn nếu chưa biết 3 dấu hiệu sắp mất việc và sự thật phía sau?"
+    },
+    {
+      "id": "S4",
+      "label": "strong",
+      "domain": "cooking",
+      "hook": "Bạn tốn 200k mua phở bò mà không ngờ bí mật 15 phút hầm nước dùng trong vắt?"
+    },
+    {
+      "id": "S5",
+      "label": "strong",
+      "domain": "storytelling",
+      "hook": "Vì sao 90% người Việt mất 10 triệu oan khi mua iPhone cũ vì bí mật thợ không ngờ?"
+    },
+    {
+      "id": "S6",
+      "label": "strong",
+      "domain": "cooking",
+      "hook": "Anh em đừng làm cháy 500g thịt ba rọi chỉ vì 1 sai lầm ướp gia vị ít ai biết?"
+    },
+    {
+      "id": "S7",
+      "label": "strong",
+      "domain": "storytelling",
+      "hook": "Bạn sẽ sốc khi biết sự thật 4 năm làm văn phòng mất trắng 50 triệu vì tin người?"
+    },
+    {
+      "id": "M1",
+      "label": "workable",
+      "domain": "cooking",
+      "hook": "Cách bạn ướp thịt nướng 20 phút tránh sai lầm làm khô thịt mà thơm mềm bất ngờ?"
+    },
+    {
+      "id": "M2",
+      "label": "workable",
+      "domain": "storytelling",
+      "hook": "Bạn đã từng mất 2 tiếng đồng hồ chỉ để sửa 1 lỗi nhỏ trên laptop chưa?"
+    },
+    {
+      "id": "M3",
+      "label": "workable",
+      "domain": "cooking",
+      "hook": "Mình thử công thức bánh flan 3 nguyên liệu trong 15 phút mà vẫn hỏng vì sao?"
+    },
+    {
+      "id": "M4",
+      "label": "workable",
+      "domain": "storytelling",
+      "hook": "Người Việt thường hay mắc sai lầm khi chọn phòng trọ ở Sài Gòn vào tháng 9?"
+    },
+    {
+      "id": "M5",
+      "label": "workable",
+      "domain": "cooking",
+      "hook": "Tại sao món rau muống xào tỏi 2 phút của bạn lại bị thâm đen dù xào lửa lớn?"
+    },
+    {
+      "id": "M6",
+      "label": "workable",
+      "domain": "storytelling",
+      "hook": "Anh em đi làm 3 năm vẫn mất 5 triệu mỗi tháng vì thói quen chi tiêu này?"
+    },
+    {
+      "id": "M7",
+      "label": "workable",
+      "domain": "cooking",
+      "hook": "Bí quyết bạn nấu bún bò Huế chỉ tốn 45 phút mà vẫn chuẩn vị ngoài quán?"
+    },
+    {
+      "id": "W1",
+      "label": "weak",
+      "domain": "cooking",
+      "hook": "Hôm nay mình sẽ chia sẻ với mọi người một vài mẹo nấu ăn."
+    },
+    {
+      "id": "W2",
+      "label": "weak",
+      "domain": "storytelling",
+      "hook": "Có thể bạn chưa biết những điều thú vị về cuộc sống hàng ngày."
+    },
+    {
+      "id": "W3",
+      "label": "weak",
+      "domain": "cooking",
+      "hook": "Làm món trứng chiên."
+    },
+    {
+      "id": "W4",
+      "label": "weak",
+      "domain": "storytelling",
+      "hook": "Câu chuyện buồn bởi vì mọi người thường hay bỏ qua những thứ đơn giản."
+    },
+    {
+      "id": "W5",
+      "label": "weak",
+      "domain": "cooking",
+      "hook": "Mọi người ơi hôm nay chúng ta hãy cùng xem cách nấu canh chua cá lóc đơn giản tại nhà cho bữa cơm gia đình cuối tuần thật là ngon và hấp dẫn nhé các bạn ơi."
+    },
+    {
+      "id": "W6",
+      "label": "weak",
+      "domain": "storytelling",
+      "hook": "Trong video này mình đại khái nói về một số điều có lẽ hơi khó tin."
+    }
+  ]
+}
