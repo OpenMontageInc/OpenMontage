@@ -199,6 +199,7 @@ def test_director_skills_contain_required_contracts() -> None:
     # edit-director
     for token in (
         "cartoon3d_renderer",
+        "render_scene",
         "REMOTION_TMP",
         "swangle",
         "render_runtime_selection",
@@ -211,7 +212,9 @@ def test_director_skills_contain_required_contracts() -> None:
         "HyperFrames",
         "short_audio_mixer",
         "48kHz",
+        "final_mix.m4a",
         "StoryShort916",
+        "concat_scenes",
         "concat_scenes_safe",
         "final.mp4",
     ):

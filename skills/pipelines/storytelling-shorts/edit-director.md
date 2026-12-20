@@ -6,15 +6,25 @@ You have approved `scene_plan` and `asset_manifest`. This stage renders per-scen
 
 ## Mode A: `cartoon-3d` (Sequential Scene Render via `cartoon3d_renderer`)
 
-Render each `C3DSceneSpec` sequentially using `cartoon3d_renderer` (`mode="scene"`) with the Mốc 0 Spike defaults:
+Render each `C3DSceneSpec` sequentially using `cartoon3d_renderer` (`mode="render_scene"`) with the Mốc 0 Spike defaults:
 - **GL backend:** Default `gl="angle"` (hardware-accelerated ANGLE). Only fall back to `gl="swangle"` if GPU/ANGLE initialization fails, and log any fallback in `decision_log`.
 - **Temp isolation:** `cartoon3d_renderer` isolates `REMOTION_TMP` per render to prevent Windows `TEMP` collisions; do not run parallel Remotion renders against the same `work_dir`.
 - **Resolution:** `1080x1920 @ 30fps` (`scale=1`).
+- **`scene_spec` is an object/dict:** Load the scene JSON into a Python dict before passing it to `cartoon3d_renderer`, along with `words` and `scene_start_sec` when driving `words_to_rig_tuples`.
 
 ```python
+import json
+from pathlib import Path
+
+scene_spec = json.loads(
+    Path("projects/<project>/scenes/scene_01.json").read_text(encoding="utf-8")
+)
+
 cartoon3d_renderer.execute({
-    "mode": "scene",
-    "scene_spec": "projects/<project>/scenes/scene_01.json",
+    "mode": "render_scene",
+    "scene_spec": scene_spec,
+    "words": scene_words,
+    "scene_start_sec": 0.0,
     "output_path": "projects/<project>/renders/scene_01.mp4",
     "work_dir": "projects/<project>/work/scene_01",
     "gl": "angle",
