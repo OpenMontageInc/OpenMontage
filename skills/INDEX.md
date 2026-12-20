@@ -300,6 +300,7 @@ Cross-cutting skills that apply to all pipelines:
 
 | Skill | File | Purpose |
 |-------|------|---------|
+| Video Reference Analyst | `meta/video-reference-analyst.md` | Single entry point for reference video analysis (`blueprint_enricher`), 10 Vietnamese concepts (`hook_scorer`), hook selection gate, and `speech_ratio` routing |
 | Onboarding | `meta/onboarding.md` | First-interaction greeting, capability discovery, starter prompts |
 | Reviewer | `meta/reviewer.md` | Self-review protocol after every stage |
 | Checkpoint Protocol | `meta/checkpoint-protocol.md` | When/how to checkpoint and request human approval |

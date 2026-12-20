@@ -25,17 +25,20 @@ Do NOT trigger when:
 
 ## Protocol
 
-### Step 1: Analyze the Reference
+### Step 1: Analyze the Reference & Cache Blueprint
 
-Run VideoAnalyzer with `analysis_depth: "standard"`:
+Run `blueprint_enricher` (thin wrapper over `video_analyzer`) with `analysis_depth: "standard"` to cache `blueprints/<ref-slug>/video_analysis_brief.json` and `blueprints/<ref-slug>/keyframes/`:
 
 ```python
-video_analyzer.execute({
+blueprint_enricher.execute({
     "source": "<url or path>",
+    "slug": "<ref-slug>",
     "analysis_depth": "standard",
     "max_keyframes": 20
 })
 ```
+
+If a URL hits a login/download wall (e.g., Facebook Reels / TikTok), `blueprint_enricher` returns a structured 5-step escalation asking the user for a local `.mp4` — present those steps instead of guessing.
 
 Read the resulting VideoAnalysisBrief. Before proceeding, present a summary to the
 user. This is NOT a raw dump. It's a conversational interpretation, and it MUST be
@@ -415,3 +418,54 @@ When the user provides multiple reference URLs:
 
 Never silently skip analysis steps. If something fails, tell the user what happened
 and what the impact is on the analysis quality.
+
+## Phase 2 Continuation Workflow (`openmontage-cooking` — Blueprint → 10 Vietnamese Scripts → Hook Gate → Routing)
+
+When producing vertical `9:16` Shorts (`cooking-asmr` or `storytelling-shorts`) from a reference video, this file remains the **single entry point**. Follow these 5 steps in order:
+
+### 1. Cache Reusable Blueprint (`blueprint_enricher`)
+
+Call `blueprint_enricher` (using exact `input_schema` keys) to write `blueprints/<ref-slug>/video_analysis_brief.json` and `blueprints/<ref-slug>/keyframes/`:
+
+```python
+blueprint_enricher.execute({
+    "source": "<url or local .mp4 path>",
+    "slug": "<ref-slug>",
+    "analysis_depth": "standard",
+    "max_keyframes": 20
+})
+```
+
+### 2. Vision Enrichment Step
+
+Inspect the extracted images in `blueprints/<ref-slug>/keyframes/` and update `blueprints/<ref-slug>/video_analysis_brief.json`:
+- `style_profile` (color palette, typography observed, transitions, production quality)
+- `content_analysis.hook_technique`
+- `metadata.text_timing.has_on_screen_text` — **explicitly mark as Vision inference** (never fabricate as deterministic tool output)
+- `replication_guidance` (`key_elements_to_replicate`, `creative_differentiation_seeds`)
+
+### 3. Generate 10 Original Vietnamese Scripts (`blueprints/<ref-slug>/ideas.json`)
+
+Keep the reference **shell** (cut timestamps, scene durations, pacing rhythm, hook structure) while writing **100% original Vietnamese content** (new topic/angle/story, zero copy). Save all 10 concepts to `blueprints/<ref-slug>/ideas.json` (each with `id`, `title`, `hook`, `script`, `status: "draft"`), and score every hook via `hook_scorer`:
+
+```python
+hook_scorer.execute({
+    "hooks": ["<hook 1>", "<hook 2>"],
+    "language": "vi"
+})
+```
+
+### 4. Mandatory User Gate (Concept & Hook Selection)
+
+Present the 10 scored Vietnamese concepts to the user and **wait for explicit selection**:
+- User picks concept `#1..#10` and either **confirms its hook** or asks to **regenerate 5–10 new hooks**.
+- If the hook is changed or regenerated, re-score with `hook_scorer` and log the updated choice in `decision_log` with `("hook_selection", "Hook 3 giây đầu")`.
+
+### 5. Route by 3-Band `speech_ratio` & Track Idea Status
+
+Read `metadata.speech_ratio` / `metadata.routing_decision` from `video_analysis_brief.json`:
+- `< 0.10` → route to `cooking-asmr`
+- `0.10 – 0.35` → **ask user** whether to route to `cooking-asmr` or `storytelling-shorts`
+- `> 0.35` → route to `storytelling-shorts`
+
+Mark the chosen entry in `blueprints/<ref-slug>/ideas.json` as `status: "in_progress"` when entering the pipeline, and update it to `status: "produced"` upon completion.
