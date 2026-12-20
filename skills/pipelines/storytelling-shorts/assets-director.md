@@ -6,11 +6,12 @@ You have an approved `scene_plan` with `10–16` TTS-aligned scenes. Build all v
 
 ## Mode A: `cartoon-3d` (Default)
 
-No `muse2api` calls are required for scenes. Author and validate deterministic scene specs:
+No `muse2api` calls are required for scenes. Author and validate the unified `story_spec.json` (`StoryShort3D` / `C3DStorySpecSchema`):
 
-1. **Read `skills/cartoon-3d/SKILL.md`** for style cards (`DioramaShort`, `PaintedShort`, `CourtPBRShort`), Shorts safe-zone (`x in [0.04, 0.84]`, `y in [0.08, 0.75]`), camera recipes, and `character_bible` fields.
-2. **Build `C3DSceneSpec` JSON** for each of the `10–16` scenes (`projects/<project>/scenes/scene_XX.json`), matching each scene's `durationInFrames = round(duration_sec * 30)` and `fps = 30`.
-3. Validate every `C3DSceneSpec` against `C3DSceneSpecSchema` (`cartoon3d-composer/src/lib/schema.ts`) before completing the stage.
+1. **Read `skills/cartoon-3d/SKILL.md`** plus `bible/{characters,camera,environment,style}.md` and `presets/*.json` for metric scale (`1u = 1m`), Shorts safe-zone (`x in [0.04, 0.84]`, `y in [0.08, 0.75]`), `Stickman3D` acting/expressions, and `styleMode: "painted"`.
+2. **Build `story_spec.json`** (`projects/<project>/story_spec.json`) mapping all `10–16` aligned beats into non-overlapping `shots[]`, `cast`, `vfxEvents`, and full-video `captions.words` from `word_timestamps.json`.
+3. **Render & Inspect Still Contact Sheet (`story_still_sheet`):** Run `cartoon3d_renderer` (`mode="story_still_sheet"`) to generate per-shot mid-frames + `contact_sheet.png` and verify against `skills/cartoon-3d/presets/REVIEW_RUBRIC.md` before full video render.
+(Legacy per-scene `C3DSceneSpec` JSONs remain supported for single-scene workflows.)
 
 ## Mode B: `hybrid-2d`
 

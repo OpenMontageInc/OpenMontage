@@ -4,13 +4,13 @@
 
 You have approved `scene_plan` and `asset_manifest`. This stage renders per-scene video clips (`cartoon-3d`) or normalizes/trims generated clips (`hybrid-2d`) to `1080x1920 @ 30fps` (`yuv420p`) while honoring the locked `render_runtime_selection` from `decision_log`.
 
-## Mode A: `cartoon-3d` (Sequential Scene Render via `cartoon3d_renderer`)
+## Mode A: `cartoon-3d` (Unified `StoryShort3D` Render via `cartoon3d_renderer`)
 
-Render each `C3DSceneSpec` sequentially using `cartoon3d_renderer` (`mode="render_scene"`) with the Mốc 0 Spike defaults:
-- **GL backend:** Default `gl="angle"` (hardware-accelerated ANGLE). Only fall back to `gl="swangle"` if GPU/ANGLE initialization fails, and log any fallback in `decision_log`.
+Render the unified multi-shot `story_spec.json` using `cartoon3d_renderer` (`mode="render_story"`):
+- **ANGLE Preflight Policy (Mốc 0 No-Go):** `mode="render_story"` runs a 1-frame `--gl angle` preflight probe and fails fast if `angle` produces a black/broken frame — NEVER fall back to `--gl swangle` for full-length production video renders.
 - **Temp isolation:** `cartoon3d_renderer` isolates `REMOTION_TMP` per render to prevent Windows `TEMP` collisions; do not run parallel Remotion renders against the same `work_dir`.
-- **Resolution:** `1080x1920 @ 30fps` (`scale=1`).
-- **`scene_spec` is an object/dict:** Load the scene JSON into a Python dict before passing it to `cartoon3d_renderer`, along with `words` and `scene_start_sec` when driving `words_to_rig_tuples`.
+- **Resolution:** `1080x1920 @ 30fps` (`scale=1`), single `<ThreeCanvas>` for the entire timeline.
+- (Legacy `mode="render_scene"` remains available for single-scene `C3DSceneSpec` clips.)
 
 ```python
 import json

@@ -8,7 +8,7 @@ You have `edit_decisions` and `asset_manifest`. This stage mixes the final `48kH
 
 Read `render_runtime` from `brief.metadata` / `decision_log`:
 - **`render_runtime = "remotion"` (default):**
-  - **`cartoon-3d`:** Concatenate the rendered scene MP4s via `cartoon3d_renderer` (`mode="concat_scenes"`, which runs `concat_scenes_safe` with normalized timestamps) to an intermediate video-only file `projects/<project>/renders/concat_video.mp4`, then mux it with the mixed `48kHz` stereo AAC track (`projects/<project>/audio/final_mix.m4a`) via FFmpeg to produce `output/<project>/final.mp4`.
+  - **`cartoon-3d`:** For `StoryShort3D`, pass `audio_path="projects/<project>/assets/audio/final_mix.m4a"` directly to `cartoon3d_renderer(mode="render_story")` (or FFmpeg-mux the rendered video-only `StoryShort3D` MP4 with `final_mix.m4a`) -> `output/<project>/final.mp4`. For legacy per-scene `render_scene` clips, run `mode="concat_scenes"` (`concat_scenes_safe`) then mux `final_mix.m4a`.
   - **`hybrid-2d`:** Composite scenes, `words.json` Vietnamese word-level captions, and mixed audio (`projects/<project>/audio/final_mix.m4a`) through Remotion `StoryShort916` via `story_short_renderer` -> `output/<project>/final.mp4`.
 - **`render_runtime = "hyperframes"`:** If the user explicitly selected `HyperFrames` at `idea`, render the HTML/GSAP composition with the mixed `48kHz` stereo audio (`projects/<project>/audio/final_mix.m4a`) to `output/<project>/final.mp4` (note: `DioramaShort`/`StoryShort916` parity requires custom HTML/Three.js scenes).
 

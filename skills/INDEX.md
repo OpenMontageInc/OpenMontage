@@ -316,7 +316,7 @@ Audio-first vertical `9:16` Vietnamese storytelling pipeline (`storytelling-shor
 
 | Skill | File | Stage | Key Capabilities |
 |-------|------|-------|-----------------|
-| Cartoon 3D Bible | `cartoon-3d/SKILL.md` | `assets`/`edit` | `DioramaShort` / `PaintedShort` / `CourtPBRShort`, Shorts safe-zone, `C3DSceneSpec` |
+| Cartoon 3D Bible | `cartoon-3d/SKILL.md` | `assets`/`edit` | `StoryShort3D` (`C3DStorySpec`, `bible/`, `presets/`), legacy `DioramaShort` / `PaintedShort` / `CourtPBRShort`, Shorts safe-zone |
 | Idea Director | `pipelines/storytelling-shorts/idea-director.md` | `idea` | `visual_mode_selection` (`cartoon-3d` \| `hybrid-2d`), VoiceStudio clone voice, `render_runtime_selection` |
 | Script Director | `pipelines/storytelling-shorts/script-director.md` | `script` | `45–90s` Vietnamese script, `hook_scorer` (`hook_selection`), `10–16` narrative beats |
 | Scene Plan Director | `pipelines/storytelling-shorts/scene-plan-director.md` | `scene_plan` | Audio-first `voicestudio_tts` (`flush-memory`) + `faster-whisper` + `vi_alignment` |

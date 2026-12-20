@@ -1,0 +1,68 @@
+{
+  "version": 2,
+  "schema": "openmontage/cartoon-3d-v2",
+  "about": "Vertical 9:16 camera recipes for CameraRig.tsx (Shorts safe-zone x in [0.04, 0.84], y in [0.08, 0.75])",
+  "recipes": {
+    "low_hero_push": {
+      "from": [0.3, 1.35, 5.4],
+      "to": [0.2, 1.45, 4.1],
+      "lookFrom": [0, 1.25, 0],
+      "lookTo": [0, 1.35, 0],
+      "fovFrom": 44,
+      "fovTo": 38,
+      "safeCenter": [0.44, 0.44],
+      "ease": "smooth"
+    },
+    "tight_face_tension": {
+      "from": [0.15, 1.55, 2.9],
+      "to": [0.08, 1.58, 2.3],
+      "lookFrom": [0, 1.48, 0],
+      "lookTo": [0, 1.50, 0],
+      "fovFrom": 38,
+      "fovTo": 32,
+      "safeCenter": [0.44, 0.42],
+      "ease": "easeOut"
+    },
+    "wide_establish_glide": {
+      "from": [-3.6, 2.6, 8.8],
+      "to": [-1.2, 2.4, 7.6],
+      "lookFrom": [0, 1.8, 0.5],
+      "lookTo": [0.5, 1.7, 0.5],
+      "fovFrom": 48,
+      "fovTo": 45,
+      "safeCenter": [0.44, 0.45],
+      "ease": "smooth"
+    },
+    "cabin_aisle_dolly": {
+      "from": [0, 1.45, 4.4],
+      "to": [0, 1.42, 0.8],
+      "lookFrom": [0, 1.15, -2.5],
+      "lookTo": [0, 1.15, -4.5],
+      "fovFrom": 50,
+      "fovTo": 46,
+      "safeCenter": [0.44, 0.44],
+      "ease": "linear"
+    },
+    "dutch_strain_climax": {
+      "from": [-1.4, 1.05, 3.8],
+      "to": [-1.1, 1.15, 3.1],
+      "lookFrom": [0, 1.15, 0],
+      "lookTo": [0, 1.25, 0],
+      "fovFrom": 44,
+      "fovTo": 39,
+      "rollDeg": -4,
+      "safeCenter": [0.44, 0.44],
+      "ease": "easeOut"
+    },
+    "golden_pull_back": {
+      "from": [0.6, 1.55, 4.2],
+      "to": [1.8, 2.4, 8.6],
+      "lookFrom": [0, 1.35, 0],
+      "lookTo": [0, 1.6, -1.5],
+      "fovFrom": 40,
+      "fovTo": 46,
+      "safeCenter": [0.44, 0.44],
+      "ease": "smooth"
+    }
+  }
+}

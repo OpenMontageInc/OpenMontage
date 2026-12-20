@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "schema": "openmontage/cartoon-3d-v2",
+  "about": "StoryShort3D acting presets for volumetric Stickman3D + springRig.ts",
+  "presets": {
+    "narrate_serious": {
+      "action": "talk",
+      "expression": "serious",
+      "notes": "Steady gesture cadence driven by rigTuples; continuous chest breath and periodic blink."
+    },
+    "station_patrol": {
+      "action": "walk",
+      "expression": "worried",
+      "notes": "Rhythmic arm/leg stride with grounded soles and slight forward lean."
+    },
+    "signal_shock": {
+      "action": "look_up",
+      "expression": "panicked",
+      "notes": "Head tilts up toward signal tower, arms raised in reflex, sweat drop active."
+    },
+    "emergency_sprint": {
+      "action": "run",
+      "expression": "panicked",
+      "notes": "High-cadence pumping arms/legs with forward torso lean; pair with rhythmic camera bounce."
+    },
+    "lever_strain": {
+      "action": "pull_lever",
+      "expression": "straining",
+      "notes": "Both arms extended gripping lever handle, torso leaning back (-0.18 rad+), sweatActive true."
+    },
+    "cabin_sleep": {
+      "action": "sit_sleeping",
+      "expression": "sleeping",
+      "notes": "Seated posture with closed curved eyes and gentle nodding head bob."
+    },
+    "cabin_mother": {
+      "action": "hold_baby",
+      "expression": "relieved",
+      "notes": "Seated posture cradling 0.45m baby_bundle prop with gentle rocking sway."
+    },
+    "relief_wave": {
+      "action": "relieved",
+      "expression": "relieved",
+      "notes": "Shoulders drop on exhale, soft smile, slow lantern wave."
+    }
+  }
+}

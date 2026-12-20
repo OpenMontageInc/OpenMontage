@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "schema": "openmontage/cartoon-3d-v2",
+  "about": "Deterministic Remotion screen-space VFX recipes distilled from video-shotcraft and adapted for RemotionVfxLayer.tsx",
+  "recipes": {
+    "lightning_flash": {
+      "type": "lightning_flash",
+      "defaultDurationSec": 0.45,
+      "intensity": 0.95,
+      "notes": "Double-flicker white sky/screen flash paired with ambient lighting boost."
+    },
+    "impact_flash": {
+      "type": "impact_flash",
+      "defaultDurationSec": 0.35,
+      "intensity": 1.0,
+      "notes": "Crisp impact white flash at cut/climax onset decaying to 0."
+    },
+    "camera_shake": {
+      "type": "camera_shake",
+      "defaultDurationSec": 0.6,
+      "intensity": 0.75,
+      "notes": "High-frequency alternating-sign deterministic kick-shake."
+    },
+    "speed_lines": {
+      "type": "speed_lines",
+      "intensity": 0.8,
+      "notes": "Radial comic edge speed lines for high-speed train and sprint shots."
+    },
+    "stat_callout": {
+      "type": "stat_callout",
+      "position": "top",
+      "accentColor": "#facc15",
+      "notes": "Vietnamese bold pill callout in Shorts safe-zone (top: 150px, left: 56px, maxWidth: 74%)."
+    },
+    "countdown_badge": {
+      "type": "countdown_badge",
+      "position": "upper_mid",
+      "accentColor": "#ef4444",
+      "notes": "Urgent pulsing red badge for countdown/deadline beats."
+    },
+    "vignette_pulse": {
+      "type": "vignette_pulse",
+      "intensity": 0.65,
+      "notes": "Dark radial edge pulse for suspense and hesitation beats."
+    }
+  }
+}
