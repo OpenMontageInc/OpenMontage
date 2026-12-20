@@ -21,6 +21,11 @@ import {
   CookingShort916Props,
   calculateCookingShortMetadata,
 } from "./CookingShort916";
+import {
+  StoryShort916,
+  StoryShort916Props,
+  calculateStoryShortMetadata,
+} from "./StoryShort916";
 
 // ---------------------------------------------------------------------------
 // Theme System — prevents every video from looking like dark fintech
@@ -318,6 +323,22 @@ export const Root: React.FC = () => {
           durationInFrames: 150,
         } as CookingShort916Props}
         calculateMetadata={calculateCookingShortMetadata}
+      />
+      <Composition
+        id="StoryShort916"
+        component={StoryShort916}
+        durationInFrames={150}
+        fps={30}
+        width={1080}
+        height={1920}
+        defaultProps={{
+          scenes: [],
+          words: [],
+          captionsEnabled: true,
+          fps: 30,
+          durationInFrames: 150,
+        } as StoryShort916Props}
+        calculateMetadata={calculateStoryShortMetadata}
       />
       <Composition
         id="EndTag"
