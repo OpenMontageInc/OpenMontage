@@ -143,7 +143,7 @@ export const StationCanopyV3: React.FC<LibraryBuilderProps> = ({
     <group position={position} scale={[scale, scale, scale]}>
       {/* Elevated 1.05m stone-tiled platform */}
       <mesh position={[0, METRIC_SCALE.PLATFORM_HEIGHT * 0.5, 0]} castShadow receiveShadow>
-        <boxGeometry args={[4.4, METRIC_SCALE.PLATFORM_HEIGHT, 24]} />
+        <boxGeometry args={[7.2, METRIC_SCALE.PLATFORM_HEIGHT, 28]} />
         <meshStandardMaterial
           map={stonePbr.map}
           bumpMap={stonePbr.bumpMap}
@@ -153,8 +153,8 @@ export const StationCanopyV3: React.FC<LibraryBuilderProps> = ({
         />
       </mesh>
       {/* Yellow safety edge strip */}
-      <mesh position={[-2.08, METRIC_SCALE.PLATFORM_HEIGHT + 0.008, 0]}>
-        <boxGeometry args={[0.22, 0.02, 24]} />
+      <mesh position={[-3.48, METRIC_SCALE.PLATFORM_HEIGHT + 0.008, 0]}>
+        <boxGeometry args={[0.24, 0.02, 28]} />
         <meshStandardMaterial color="#facc15" roughness={0.6} />
       </mesh>
 

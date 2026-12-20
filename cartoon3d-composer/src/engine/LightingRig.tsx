@@ -152,7 +152,8 @@ export const LightingRig: React.FC<LightingRigProps> = ({
         shadow-camera-right={12}
         shadow-camera-top={12}
         shadow-camera-bottom={-12}
-        shadow-bias={-0.0005}
+        shadow-normalBias={0.03}
+        shadow-bias={-0.0003}
       />
       <directionalLight
         position={cfg.rimPos}

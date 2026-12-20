@@ -1,15 +1,16 @@
-import React from "react";
+import React, { useMemo } from "react";
 import type { StoryShot } from "../../lib/schema.ts";
+import { getPbrTextureSet } from "../pbrTextures.ts";
+import { SkyDome } from "../SkyDome.tsx";
+import { LandslideMoundV3, PineForestCluster } from "../library/FoliageParts.tsx";
+import { ExpressTrainV3 } from "../library/VehicleParts.tsx";
 import {
-  ExpressTrain,
-  LandslideMound,
-  PineTreeCluster,
-  SignalTower,
-  Sparks3D,
-  StationCanopy,
-  SwitchLeverBox,
-  TrackBed,
-} from "./RailwayParts.tsx";
+  SignalTowerV3,
+  StationCanopyV3,
+  SwitchLeverV3,
+  TrackBedV3,
+} from "../library/ArchitectureParts.tsx";
+import { Sparks3D } from "./RailwayParts.tsx";
 
 export interface WorldRenderProps {
   shot: StoryShot;
@@ -36,24 +37,21 @@ export const RailwayWorld: React.FC<WorldRenderProps> = ({
   shotDurationFrames,
   globalFrame,
   fps,
-  styleMode,
 }) => {
-  const inkOutline = styleMode === "painted";
   const prog =
     shotDurationFrames <= 1
       ? 0
       : Math.min(1, Math.max(0, shotLocalFrame / (shotDurationFrames - 1)));
   const globalSec = globalFrame / Math.max(1, fps);
   const ws = shot.worldState ?? {};
+  const soilPbr = useMemo(() => getPbrTextureSet("soil_bumpy", "#263322", 16, 16), []);
 
-  // Train position & wheel distance
   const trainRange = ws.trainProgress ?? [-38, -38];
   const trainX = trainRange[0] + (trainRange[1] - trainRange[0]) * prog;
-  const distanceM = Math.abs(trainX - trainRange[0]) + globalSec * 2;
+  const speedKmh = ws.trainSpeedKmh ?? 80;
   const showTrain =
     ws.trainProgress !== undefined || shot.worldPreset === "railway_track";
 
-  // Signal state (supports blackout at timestamp)
   let signalState = ws.signalState ?? "red";
   if (
     ws.signalBlackoutAtSec !== undefined &&
@@ -62,17 +60,15 @@ export const RailwayWorld: React.FC<WorldRenderProps> = ({
     signalState = "blackout";
   }
 
-  // Switch lever angle & blade rotation
   const leverRange = ws.leverAngle ?? [0, 0];
   const leverAngleDeg =
     leverRange[0] + (leverRange[1] - leverRange[0]) * prog;
-  const switchAngleRad =
+  const switchSnap =
     ws.switchTrack === "safe" ||
     (ws.switchSnapAtSec !== undefined && globalSec >= ws.switchSnapAtSec)
-      ? 0.09
+      ? 1
       : 0;
 
-  // Sparks window (around sparksAtSec +/- 0.45s)
   const sparksActive =
     ws.sparksAtSec !== undefined &&
     Math.abs(globalSec - ws.sparksAtSec) <= 0.45;
@@ -81,62 +77,75 @@ export const RailwayWorld: React.FC<WorldRenderProps> = ({
 
   return (
     <group>
-      {/* Main Track 1 (safe) and Track 2 (landslide track) */}
-      <TrackBed
-        length={90}
-        zOffset={0}
-        switchAngleRad={switchAngleRad}
-        inkOutline={inkOutline}
-      />
-      <TrackBed length={90} zOffset={-3.6} inkOutline={inkOutline} />
+      <SkyDome preset={shot.lightingPreset} frame={globalFrame} fps={fps} />
 
-      {/* Tall 6-8.5m forest pines */}
-      <PineTreeCluster
+      {/* Ground terrain plane */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
+        <planeGeometry args={[120, 120]} />
+        <meshStandardMaterial
+          map={soilPbr.map}
+          bumpMap={soilPbr.bumpMap}
+          roughnessMap={soilPbr.roughnessMap}
+          bumpScale={soilPbr.defaultBumpScale}
+          roughness={0.92}
+        />
+      </mesh>
+
+      {/* Main Track 1 (safe, along X) and Track 2 (landslide track, along X) */}
+      <group position={[0, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <TrackBedV3 switchSnap={switchSnap} />
+      </group>
+      <group position={[0, 0, -3.6]} rotation={[0, Math.PI / 2, 0]}>
+        <TrackBedV3 switchSnap={0} />
+      </group>
+
+      {/* Organic 6-8.5m forest pines */}
+      <PineForestCluster
         trees={STATION_TREES}
         windStrength={shot.weather.windStrength}
         frame={globalFrame}
         fps={fps}
-        inkOutline={inkOutline}
       />
 
       {/* Station canopy & signal tower */}
       {shot.worldPreset === "railway_station" && (
         <>
-          <StationCanopy inkOutline={inkOutline} />
-          <SignalTower
+          <group position={[0, 0, 5.4]} rotation={[0, -Math.PI / 2, 0]}>
+            <StationCanopyV3 position={[0, 0, 0]} />
+          </group>
+          <SignalTowerV3
             position={[-3.5, 0, -2.5]}
             signalState={signalState}
             frame={globalFrame}
-            inkOutline={inkOutline}
           />
         </>
       )}
 
       {/* Switch lever box */}
       {shot.worldPreset === "railway_switch" && (
-        <SwitchLeverBox
+        <SwitchLeverV3
           position={[-0.9, 0, 1.55]}
-          leverAngleDeg={leverAngleDeg}
-          inkOutline={inkOutline}
+          leverAngleDeg={leverAngleDeg - 35}
         />
       )}
 
       {/* Landslide mound on Track 2 */}
       {(shot.worldPreset === "railway_landslide" ||
         (ws.landslideSeverity ?? 0) > 0) && (
-        <LandslideMound position={[2.0, 0, -3.6]} inkOutline={inkOutline} />
+        <LandslideMoundV3 position={[2.0, 0, -3.6]} />
       )}
 
-      {/* Express Train */}
+      {/* Express Train oriented along +X */}
       {showTrain && (
-        <ExpressTrain
-          positionX={trainX}
-          positionZ={0}
-          distanceM={distanceM}
-          headlightIntensity={ws.headlightIntensity ?? 2.4}
-          inkOutline={inkOutline}
-          carriages={2}
-        />
+        <group position={[trainX, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+          <ExpressTrainV3
+            trainZ={0}
+            headlightIntensity={ws.headlightIntensity ?? 2.6}
+            speedKmh={speedKmh}
+            frame={globalFrame}
+            fps={fps}
+          />
+        </group>
       )}
 
       {/* 3D Sparks burst */}

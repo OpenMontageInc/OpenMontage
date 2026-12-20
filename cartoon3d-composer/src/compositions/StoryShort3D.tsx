@@ -1,5 +1,7 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { ThreeCanvas } from "@remotion/three";
+import { EffectComposer, N8AO, ToneMapping } from "@react-three/postprocessing";
+import { ToneMappingMode } from "postprocessing";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import type { C3DStorySpec, RigTuple } from "../lib/schema.ts";
 import { CaptionOverlay } from "../components/CaptionOverlay.tsx";
@@ -8,6 +10,7 @@ import { CameraRig } from "../engine/CameraRig.tsx";
 import { Stickman3D } from "../engine/Stickman3D.tsx";
 import { RemotionVfxLayer } from "../engine/RemotionVfxLayer.tsx";
 import { computeLightningBoost, resolveActiveShot } from "../engine/vfxMath.ts";
+import { LibraryAsset } from "../engine/library/index.ts";
 import { getWorldGroundY, resolveWorldComponent } from "../engine/worlds/index.ts";
 
 function sliceShotRigTuples(
@@ -64,9 +67,14 @@ export const StoryShort3D: React.FC<C3DStorySpec> = (props) => {
       ? Math.min(1, Math.max(0, shotProgress))
       : 0.5;
 
+  const disabledGlbSet = useMemo(
+    () => new Set(props.disabledGlbAssetIds ?? []),
+    [props.disabledGlbAssetIds]
+  );
+
   return (
     <AbsoluteFill style={{ backgroundColor: "#0f172a" }}>
-      <ThreeCanvas width={width} height={height} shadows dpr={[1, 2]}>
+      <ThreeCanvas width={width} height={height} shadows dpr={1}>
         <LightingRig
           preset={activeShot.lightingPreset}
           frame={frame}
@@ -89,6 +97,29 @@ export const StoryShort3D: React.FC<C3DStorySpec> = (props) => {
           fps={fps}
           styleMode={props.styleMode}
         />
+        {(activeShot.props ?? []).map((prop, idx) => {
+          const groundY = getWorldGroundY(
+            activeShot.worldPreset,
+            prop.position[0],
+            prop.position[2]
+          );
+          return (
+            <LibraryAsset
+              key={`${activeShot.id}-prop-${prop.assetId}-${idx}`}
+              id={prop.assetId}
+              position={[prop.position[0], groundY + prop.position[1], prop.position[2]]}
+              rotationY={prop.rotationY}
+              heightM={prop.heightM}
+              scale={prop.scale}
+              color={prop.color}
+              glbOverride={prop.glbOverride}
+              disableGlbIds={disabledGlbSet}
+              frame={frame}
+              fps={fps}
+              windStrength={activeShot.weather.windStrength}
+            />
+          );
+        })}
         {activeShot.actors.map((actor, idx) => {
           const castDef = props.cast[actor.castId];
           if (!castDef) return null;
@@ -113,6 +144,21 @@ export const StoryShort3D: React.FC<C3DStorySpec> = (props) => {
             />
           );
         })}
+        <EffectComposer multisampling={0}>
+          {props.qualityTier !== "lite" ? (
+            <N8AO
+              halfRes
+              aoRadius={props.styleMode === "diorama" ? 0.85 : 0.65}
+              intensity={props.styleMode === "diorama" ? 1.85 : 1.6}
+              distanceFalloff={1.0}
+              aoSamples={8}
+              denoiseSamples={4}
+            />
+          ) : (
+            <></>
+          )}
+          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        </EffectComposer>
       </ThreeCanvas>
 
       <RemotionVfxLayer
