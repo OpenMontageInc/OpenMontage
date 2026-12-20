@@ -392,7 +392,7 @@ export const VfxEventSchema = z.object({
   text: z.string().optional(),
   subtext: z.string().optional(),
   accentColor: z.string().optional(),
-  position: z.enum(["top", "upper_mid"]).default("top"),
+  position: z.enum(["top", "upper_mid"]).optional(),
 });
 export type VfxEvent = z.infer<typeof VfxEventSchema>;
 
