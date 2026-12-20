@@ -2,9 +2,10 @@
 
 `cartoon3d-composer/` is an isolated React 19 + Three.js + React Three Fiber v9 + `n8ao` Remotion 4 workspace for deterministic `9:16` (`1080x1920 @ 30fps`) storytelling shorts with 1-pass Vietnamese-safe captions.
 
-## 0. Engine v2 (`StoryShort3D` Multi-Shot) vs Legacy Single-Scene
+## 0. Engine v3 (`StoryShort3D` Multi-Shot) vs Legacy Single-Scene
 
-- **Production Default (`StoryShort3D`, `C3DStorySpec`):** Single `<ThreeCanvas>` multi-shot composition driven by `story_spec.json` (`shots[]`, `cast`, `vfxEvents`, `captions`). Renders volumetric articulated `Stickman3D` actors/crowds, `1u = 1m` real-scale 3D worlds (`worlds/index.ts` + `customSetId`), `painted` comic ink outlines (inverted-hull + `EdgesGeometry`), `CameraRig` glides/zoom/kick-shakes, and `RemotionVfxLayer` atmospheric transitions (`cut`, `flash`, `dip_black`, `dip_warm`).
+- **Production Default (`StoryShort3D`, `C3DStorySpec`):** Single `dpr={1}` `<ThreeCanvas>` multi-shot composition driven by `story_spec.json` (`shots[]`, `cast`, `vfxEvents`, `captions`, optional `qualityTier: "high" | "lite"`). Renders smooth-mesh `Stickman3D` v3 actors (`32×32` head, `outfitCanvas` 2D-illustrated outfits, smooth-normal extruded `#0f172a` ink outlines), tactile `1u = 1m` PBR 3D worlds (`pbrTextures` 512px `map + bumpMap + roughnessMap`, `SkyDome`, `N8AO halfRes` + `ToneMapping ACES_FILMIC`, zero `EdgesGeometry`), `CameraRig` glides/zoom/kick-shakes, and `RemotionVfxLayer` atmospheric transitions.
+- **Lookup-First Asset Library (`catalog.json` + `.glb` Priority Slot):** Before authoring a new episode's `story_spec.json` or `customSetId`, always read `cartoon3d-composer/src/engine/library/catalog.json` first. Reuse existing procedural builders or `.glb` assets by `assetId` via `shots[].props[]` or `<LibraryAsset>`, and only build & register a new procedural builder under `src/engine/library/` when missing. Drop-in `.glb` files live in `cartoon3d-composer/public/assets/glb/` (`<= 3 MB`, `<= 30,000` triangles, auto-scaled to `1u = 1m` and grounded at `y = 0`).
 - **Knowledge Pack:** Read `bible/{characters,camera,environment,style}.md`, `presets/{acting_presets,camera_recipes,vfx_recipes}.json`, `presets/REVIEW_RUBRIC.md`, and `references/STYLE_BIBLE.md` before authoring `story_spec.json`.
 - **Legacy Single-Scene (`C3DSceneSpec`):** `DioramaShort`, `PaintedShort`, `CourtPBRShort` remain 100% supported for backwards-compatible single-scene clips.
 

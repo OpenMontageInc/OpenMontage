@@ -8,8 +8,8 @@ You have an approved `scene_plan` with `10–16` TTS-aligned scenes. Build all v
 
 No `muse2api` calls are required for scenes. Author and validate the unified `story_spec.json` (`StoryShort3D` / `C3DStorySpecSchema`):
 
-1. **Read `skills/cartoon-3d/SKILL.md`** plus `bible/{characters,camera,environment,style}.md` and `presets/*.json` for metric scale (`1u = 1m`), Shorts safe-zone (`x in [0.04, 0.84]`, `y in [0.08, 0.75]`), `Stickman3D` acting/expressions, and `styleMode: "painted"`.
-2. **Build `story_spec.json`** (`projects/<project>/story_spec.json`) mapping all `10–16` aligned beats into non-overlapping `shots[]`, `cast`, `vfxEvents`, and full-video `captions.words` from `word_timestamps.json`.
+1. **Read `skills/cartoon-3d/SKILL.md`** plus `bible/{characters,camera,environment,style}.md`, `presets/*.json`, and **`cartoon3d-composer/src/engine/library/catalog.json`** (Lookup-First: reuse existing `.glb` or procedural `assetId`s via `shots[].props[]` before building new library builders; any drop-in `.glb` in `cartoon3d-composer/public/assets/glb/` must be `<= 3 MB` and `<= 30,000` triangles).
+2. **Build `story_spec.json`** (`projects/<project>/story_spec.json`) mapping all `10–16` aligned beats into non-overlapping `shots[]` (with `props[]` where needed), `cast`, `vfxEvents`, and full-video `captions.words` from `word_timestamps.json`.
 3. **Render & Inspect Still Contact Sheet (`story_still_sheet`):** Run `cartoon3d_renderer` (`mode="story_still_sheet"`) to generate per-shot mid-frames + `contact_sheet.png` and verify against `skills/cartoon-3d/presets/REVIEW_RUBRIC.md` before full video render.
 (Legacy per-scene `C3DSceneSpec` JSONs remain supported for single-scene workflows.)
 
@@ -41,7 +41,7 @@ muse2api_video.execute({
 
 ## Quality Gate
 
-- `cartoon-3d`: all `10–16` `C3DSceneSpec` JSON files exist and pass schema validation.
+- `cartoon-3d`: unified `story_spec.json` (`C3DStorySpec`) passes Tier 1 static QA (`catalog.json` `assetId` + `.glb` budget validation), and `story_still_sheet` `contact_sheet.png` passes `REVIEW_RUBRIC.md` visual inspection.
 - `hybrid-2d`: Character Sheet + all scene images/clips exist on disk, generated with `<= 2` concurrency and 100% English prompts.
 
 ---
