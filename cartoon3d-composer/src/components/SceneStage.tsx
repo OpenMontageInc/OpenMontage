@@ -192,10 +192,11 @@ export const SceneStage: React.FC<{
   const safeX = (camera.center[0] - 0.5) * 1.6;
   const safeY = (0.5 - camera.center[1]) * 0.8;
 
+  const baseCharPos = character_bible.position ?? [0.35, -0.05, 0.25];
   const charPos: [number, number, number] = [
-    character_bible.position[0] + safeX,
-    character_bible.position[1] + safeY + pose.headBobY,
-    character_bible.position[2],
+    baseCharPos[0] + safeX,
+    baseCharPos[1] + safeY + pose.headBobY,
+    baseCharPos[2],
   ];
 
   return (
@@ -306,8 +307,8 @@ export const SceneStage: React.FC<{
         position={charPos}
         rotation={[0, 0, pose.headTiltZ + pose.bodySwayZ]}
         scale={[
-          character_bible.scale * pose.scaleX,
-          character_bible.scale * pose.scaleY,
+          (character_bible.scale ?? 1.0) * pose.scaleX,
+          (character_bible.scale ?? 1.0) * pose.scaleY,
           1,
         ]}
         castShadow

@@ -202,27 +202,35 @@ def transcribe_wav_words(
     except Exception:
         pass
 
-    model = WhisperModel(model_size, device=device, compute_type=compute_type)
-    segments_iter, _ = model.transcribe(
-        audio,
-        language="vi",
-        word_timestamps=True,
-        vad_filter=False,
-    )
-
-    words: list[dict[str, Any]] = []
-    for seg in segments_iter:
-        if not seg.words:
-            continue
-        for w in seg.words:
-            text = w.word.strip()
-            if not text:
+    def _run_on(dev: str, ctype: str) -> list[dict[str, Any]]:
+        model = WhisperModel(model_size, device=dev, compute_type=ctype)
+        segments_iter, _ = model.transcribe(
+            audio,
+            language="vi",
+            word_timestamps=True,
+            vad_filter=False,
+        )
+        out: list[dict[str, Any]] = []
+        for seg in segments_iter:
+            if not seg.words:
                 continue
-            words.append(
-                {
-                    "word": text,
-                    "start_sec": round(float(w.start), 3),
-                    "end_sec": round(float(w.end), 3),
-                }
-            )
+            for w in seg.words:
+                text = w.word.strip()
+                if not text:
+                    continue
+                out.append(
+                    {
+                        "word": text,
+                        "start_sec": round(float(w.start), 3),
+                        "end_sec": round(float(w.end), 3),
+                    }
+                )
+        return out
+
+    try:
+        words = _run_on(device, compute_type)
+    except RuntimeError:
+        if device == "cpu":
+            raise
+        words = _run_on("cpu", "int8")
     return words, duration_sec

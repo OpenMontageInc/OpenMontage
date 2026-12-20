@@ -84,6 +84,9 @@ def _probe_video_duration(path: Path) -> float:
     raise ValueError(f"Could not determine video duration for clip: {path}")
 
 
+_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
+
+
 def _validate_clips(clips: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Validate clip entries and normalize their types."""
     if not clips:
@@ -101,17 +104,20 @@ def _validate_clips(clips: list[dict[str, Any]]) -> list[dict[str, Any]]:
             raise ValueError(
                 f"clip[{idx}] duration_sec must be in (0, {MAX_CLIP_DURATION_SEC}], got {duration_sec}"
             )
-        actual_duration = _probe_video_duration(path)
-        if actual_duration + 0.05 < duration_sec:
-            raise ValueError(
-                f"clip[{idx}] ({path}) actual duration {actual_duration:.3f}s "
-                f"is shorter than requested duration_sec {duration_sec:.3f}s"
-            )
+        is_image = path.suffix.lower() in _IMAGE_EXTENSIONS
+        if not is_image:
+            actual_duration = _probe_video_duration(path)
+            if actual_duration + 0.05 < duration_sec:
+                raise ValueError(
+                    f"clip[{idx}] ({path}) actual duration {actual_duration:.3f}s "
+                    f"is shorter than requested duration_sec {duration_sec:.3f}s"
+                )
         normalized.append(
             {
                 "path": path,
                 "duration_sec": duration_sec,
-                "keep_clip_audio": bool(clip.get("keep_clip_audio", False)),
+                "is_image": is_image,
+                "keep_clip_audio": False if is_image else bool(clip.get("keep_clip_audio", False)),
             }
         )
     return normalized
@@ -129,8 +135,11 @@ def _build_video_timeline(
     concat_inputs: list[str] = []
 
     for idx, clip in enumerate(clips):
-        cmd.extend(["-i", str(clip["path"])])
         dur = f"{clip['duration_sec']:.6f}"
+        if clip.get("is_image"):
+            cmd.extend(["-loop", "1", "-t", dur, "-i", str(clip["path"])])
+        else:
+            cmd.extend(["-i", str(clip["path"])])
         filter_parts.append(
             f"[{idx}:v]trim=0:{dur},setpts=PTS-STARTPTS,"
             f"scale={TARGET_WIDTH}:{TARGET_HEIGHT}:force_original_aspect_ratio=increase,"

@@ -49,10 +49,14 @@ const COURT_PBR_DEFAULT_PROPS = C3DScenePropsSchema.parse({
   captionText: "Phòng xử án PBR ánh sáng sắc nét",
 });
 
-const calculateMetadata = ({ props }: { props: C3DSceneProps }) => ({
-  durationInFrames: props.durationInFrames ?? 150,
-  fps: props.fps ?? 30,
-});
+const calculateMetadata = ({ props }: { props: C3DSceneProps }) => {
+  const parsed = C3DScenePropsSchema.parse(props);
+  return {
+    durationInFrames: parsed.durationInFrames,
+    fps: parsed.fps,
+    props: parsed,
+  };
+};
 
 export const RemotionRoot: React.FC = () => {
   return (

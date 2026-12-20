@@ -159,12 +159,45 @@ class Transcriber(BaseTool):
                 device=selected_device,
                 compute_type=selected_compute_type,
             )
-            segments_iter, transcription_info = model.transcribe(
-                str(input_path),
-                language=language,
-                word_timestamps=True,
-                vad_filter=True,
-            )
+            try:
+                segments_iter, transcription_info = model.transcribe(
+                    str(input_path),
+                    language=language,
+                    word_timestamps=True,
+                    vad_filter=True,
+                )
+            except TypeError as exc:
+                if "metadata_errors" not in str(exc):
+                    raise
+                import subprocess
+                import numpy as np
+
+                pcm_proc = subprocess.run(
+                    [
+                        "ffmpeg",
+                        "-y",
+                        "-i",
+                        str(input_path),
+                        "-f",
+                        "f32le",
+                        "-acodec",
+                        "pcm_f32le",
+                        "-ac",
+                        "1",
+                        "-ar",
+                        "16000",
+                        "-",
+                    ],
+                    capture_output=True,
+                    check=True,
+                )
+                audio_arr = np.frombuffer(pcm_proc.stdout, dtype=np.float32)
+                segments_iter, transcription_info = model.transcribe(
+                    audio_arr,
+                    language=language,
+                    word_timestamps=True,
+                    vad_filter=True,
+                )
 
             parsed_segments = []
             parsed_words = []

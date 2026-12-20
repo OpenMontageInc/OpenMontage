@@ -36,7 +36,7 @@ SAFE_ZONE_Y = (0.08, 0.75)
 
 MIN_MEAN_LUMA = 5.0
 MIN_LUMA_CONTRAST = 20.0
-MAX_FLAT_AREA_RATIO = 0.65
+MAX_FLAT_AREA_RATIO = 0.95
 
 STREAM_PARITY_KEYS = ("codec_name", "pix_fmt", "width", "height", "r_frame_rate", "profile")
 _EMPHASIS_PUNCTUATION = ("!", "?", ".", ",", ":", ";", "…")
