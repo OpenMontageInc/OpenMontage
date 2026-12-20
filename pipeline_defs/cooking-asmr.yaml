@@ -1,0 +1,213 @@
+name: cooking-asmr
+version: "1.0"
+description: >
+  Vertical 9:16 cooking ASMR recipe and food reel pipeline powered by local
+  muse2api image/video generation, FFmpeg timeline normalization and two-branch
+  audio mixing (BGM + SFX/base audio sidechain ducking), and Remotion
+  CookingShort916 overlays (vi / en / none). Zero-TTS, zero paid cloud APIs,
+  producing 1080x1920 @ 30fps, 48kHz stereo final.mp4 and metadata.json for
+  Phase 2 youtube-agent-skills publishing.
+category: custom
+stability: beta
+default_checkpoint_policy: guided
+
+# Reference video (Video A) input support -> optional style_blueprint.json
+reference_input:
+  supported: true
+  analysis_depth: standard
+  analysis_tools:
+    - video_analyzer
+    - frame_sampler
+    - scene_detect
+
+orchestration:
+  mode: stage-by-stage
+  budget_default_usd: 0.0
+  max_revisions_per_stage: 3
+  max_send_backs: 2
+  max_wall_time_minutes: 15
+
+extensions:
+  custom_scripts: true
+  custom_playbooks: true
+  custom_skills: true
+  custom_tools: false
+
+required_skills:
+  - pipelines/cooking-asmr/idea-director
+  - pipelines/cooking-asmr/script-director
+  - pipelines/cooking-asmr/scene-plan-director
+  - pipelines/cooking-asmr/assets-director
+  - pipelines/cooking-asmr/edit-director
+  - pipelines/cooking-asmr/compose-director
+  - pipelines/cooking-asmr/review-director
+  - meta/reviewer
+  - meta/checkpoint-protocol
+
+compatible_playbooks:
+  recommended:
+    - clean-professional
+    - flat-motion-graphics
+  also_works:
+    - minimalist-diagram
+    - premium-minimalist
+  custom_allowed: true
+
+stages:
+  - name: idea
+    skill: pipelines/cooking-asmr/idea-director
+    optional_artifacts_in:
+      - video_analysis_brief
+      - source_media_review
+    produces:
+      - brief
+      - decision_log
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - text_overlay_mode explicitly chosen and locked (vi | en | none)
+      - Dish name, 9:16 vertical visual style, and bgm_mood are defined
+      - No TTS or narration planned (visual + ASMR SFX + BGM only)
+      - Runtime selection recorded (remotion or ffmpeg; hyperframes deferred)
+    success_criteria:
+      - Schema-valid brief artifact with text_overlay_mode and bgm_mood
+      - Decision log records render_runtime_selection and text_overlay_mode
+
+  - name: script
+    skill: pipelines/cooking-asmr/script-director
+    required_artifacts_in:
+      - brief
+    produces:
+      - script
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Zero voiceover / zero TTS narration anywhere in the script
+      - Accurate ingredients with exact quantities and culinary beats
+      - step_label and ingredients match approved text_overlay_mode (empty when none)
+    success_criteria:
+      - Schema-valid script artifact without narration/TTS cues
+      - Complete ingredient list with quantities and step labels
+
+  - name: scene_plan
+    skill: pipelines/cooking-asmr/scene-plan-director
+    required_artifacts_in:
+      - script
+    optional_artifacts_in:
+      - brief
+      - video_analysis_brief
+    produces:
+      - scene_plan
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - 6-12 scenes totaling 30-60s, with every scene duration_sec <= 10s
+      - Optional style_blueprint.json applied when present
+      - sfx_cues, bgm_mood, and per-scene keep_clip_audio (default false) defined
+      - Every muse-video prompt explicitly specifies clean audio (no BGM/voiceover)
+    success_criteria:
+      - Schema-valid scene_plan artifact with 6-12 scenes (total 30-60s, max 10s/scene)
+      - Every scene defines sfx_cues, keep_clip_audio, and clean muse-video audio prompt
+
+  - name: assets
+    skill: pipelines/cooking-asmr/assets-director
+    required_artifacts_in:
+      - scene_plan
+    optional_artifacts_in:
+      - script
+      - brief
+    produces:
+      - asset_manifest
+    required_tools:
+      - muse2api_video
+    optional_tools:
+      - muse2api_image
+    tools_available:
+      - muse2api_image
+      - muse2api_video
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - check_ready() passed before any generation call
+      - Concurrency kept <= 2 with clean audio prompts for muse-video
+      - All planned scenes have generated 9:16 assets on disk
+      - User previewed generated clips and confirmed any keep_clip_audio overrides
+    success_criteria:
+      - Schema-valid asset_manifest artifact with all clip paths verified on disk
+      - Per-clip keep_clip_audio flags confirmed by user
+
+  - name: edit
+    skill: pipelines/cooking-asmr/edit-director
+    required_artifacts_in:
+      - scene_plan
+      - asset_manifest
+    optional_artifacts_in:
+      - script
+    produces:
+      - edit_decisions
+    required_tools:
+      - cooking_editor
+    tools_available:
+      - cooking_editor
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Every clip trimmed to planned duration_sec (<= 10s)
+      - Normalized from 720p/24fps to 1080x1920 @ 30fps (yuv420p)
+      - edited_video.mp4 and conditional base_audio.wav generated cleanly
+    success_criteria:
+      - Schema-valid edit_decisions artifact
+      - edited_video.mp4 verified at 1080x1920 @ 30fps yuv420p
+
+  - name: compose
+    skill: pipelines/cooking-asmr/compose-director
+    required_artifacts_in:
+      - edit_decisions
+      - asset_manifest
+    optional_artifacts_in:
+      - scene_plan
+      - brief
+    produces:
+      - render_report
+      - final_review
+    required_tools:
+      - cooking_audio_mixer
+      - remotion_overlay
+    tools_available:
+      - cooking_audio_mixer
+      - remotion_overlay
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - BGM picked via select_bgm() and mixed at 48kHz stereo via cooking_audio_mixer
+      - Proper branch selected (BGM-only vs foreground ducking with SFX/base_audio)
+      - Audio muxed cleanly and Remotion CookingShort916 overlay rendered for mode (vi/en/none)
+      - output/<project>/final.mp4 exists and passes initial technical checks
+    success_criteria:
+      - Schema-valid render_report and final_review artifacts
+      - output/<project>/final.mp4 rendered at 1080x1920 @ 30fps with 48kHz stereo audio
+
+  - name: review
+    skill: pipelines/cooking-asmr/review-director
+    required_artifacts_in:
+      - render_report
+      - final_review
+    optional_artifacts_in:
+      - brief
+      - script
+      - scene_plan
+    produces:
+      - publish_log
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - ffprobe confirms 1080x1920, 30fps, 48kHz stereo, and 30-60s duration
+      - Visual quality, rhythm/pacing, and Vietnamese/English overlay legibility verified
+      - output/<project>/metadata.json generated with all required Phase 2 fields
+    success_criteria:
+      - output/<project>/final.mp4 passes all ffprobe and visual/audio QA checks
+      - output/<project>/metadata.json valid and ready for youtube-agent-skills
