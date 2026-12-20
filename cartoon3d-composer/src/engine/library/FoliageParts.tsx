@@ -57,19 +57,19 @@ export const OrganicPineTree: React.FC<PineTreeProps> = ({
         />
       </mesh>
       {/* Overlapping ruffled foliage tiers */}
-      <mesh geometry={tier0} position={[0, h * 0.34, 0]} scale={[h * 0.14, h * 0.14, h * 0.14]} castShadow receiveShadow>
+      <mesh geometry={tier0} position={[0, h * 0.34, 0]} scale={[h * 0.15, h * 0.15, h * 0.15]} castShadow receiveShadow>
         <meshStandardMaterial color="#14532d" roughness={0.88} />
       </mesh>
-      <mesh geometry={tier1} position={[0.04, h * 0.48, -0.03]} scale={[h * 0.14, h * 0.14, h * 0.14]} castShadow receiveShadow>
+      <mesh geometry={tier1} position={[0.04, h * 0.47, -0.03]} scale={[h * 0.15, h * 0.15, h * 0.15]} castShadow receiveShadow>
         <meshStandardMaterial color="#166534" roughness={0.86} />
       </mesh>
-      <mesh geometry={tier2} position={[-0.03, h * 0.62, 0.04]} scale={[h * 0.14, h * 0.14, h * 0.14]} castShadow receiveShadow>
+      <mesh geometry={tier2} position={[-0.03, h * 0.60, 0.04]} scale={[h * 0.15, h * 0.15, h * 0.15]} castShadow receiveShadow>
         <meshStandardMaterial color="#15803d" roughness={0.84} />
       </mesh>
-      <mesh geometry={tier3} position={[0.02, h * 0.76, 0]} scale={[h * 0.14, h * 0.14, h * 0.14]} castShadow receiveShadow>
+      <mesh geometry={tier3} position={[0.02, h * 0.72, 0]} scale={[h * 0.15, h * 0.15, h * 0.15]} castShadow receiveShadow>
         <meshStandardMaterial color="#16a34a" roughness={0.82} />
       </mesh>
-      <mesh geometry={tier4} position={[0, h * 0.89, 0]} scale={[h * 0.14, h * 0.15, h * 0.14]} castShadow receiveShadow>
+      <mesh geometry={tier4} position={[0, h * 0.83, 0]} scale={[h * 0.15, h * 0.16, h * 0.15]} castShadow receiveShadow>
         <meshStandardMaterial color="#22c55e" roughness={0.8} />
       </mesh>
     </group>

@@ -286,12 +286,12 @@ export const Stickman3D: React.FC<Stickman3DProps> = ({
             position={[0, 1.0, 0]}
             scale={[widthFactor, pose.torsoBreathScaleY, 1]}
           >
-            <mesh rotation={[0, -Math.PI / 2, 0]} castShadow receiveShadow>
+            <mesh rotation={[0, Math.PI, 0]} castShadow receiveShadow>
               <capsuleGeometry args={[0.17, 0.28, 16, 24]} />
               <meshStandardMaterial map={outfitTex} roughness={0.82} metalness={0.04} />
             </mesh>
             {bodyInkMat && (
-              <mesh rotation={[0, -Math.PI / 2, 0]} material={bodyInkMat}>
+              <mesh rotation={[0, Math.PI, 0]} material={bodyInkMat}>
                 <capsuleGeometry args={[0.17, 0.28, 16, 24]} />
               </mesh>
             )}

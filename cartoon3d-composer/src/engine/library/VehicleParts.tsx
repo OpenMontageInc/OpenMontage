@@ -240,7 +240,7 @@ export const ExpressLocomotiveV3: React.FC<LibraryBuilderProps & {
               <meshBasicMaterial
                 color="#fef08a"
                 transparent
-                opacity={0.14}
+                opacity={0.07}
                 depthWrite={false}
                 side={THREE.DoubleSide}
               />
