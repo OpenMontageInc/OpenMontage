@@ -29,15 +29,16 @@ This is a first-class workflow in OpenMontage.
 ### Required behavior
 
 1. **Read:** `skills/meta/video-reference-analyst.md`
-2. **Run the reference analysis workflow** using the local analysis tools (`video_analyzer`, transcript extraction, scene detection, frame sampling)
+2. **Run the reference analysis workflow** using the local analysis tools (`blueprint_enricher` / `video_analyzer`, transcript extraction, scene detection, frame sampling) and cache the reusable blueprint under `blueprints/<ref-slug>/` (`video_analysis_brief.json` + `keyframes/`)
 3. **Produce a grounded summary** of what the reference is doing:
    - content
    - pacing
    - structure
    - style
    - what makes it work
-4. **Then** run normal capability audit and pipeline selection
-5. Present **2-3 differentiated concepts** for the user's version — not a carbon copy
+4. **Generate 10 new Vietnamese concepts (`ideas.json`)** scored by `hook_scorer` (with explicit hook-choice/regeneration gate) and route by `speech_ratio` (`cooking-asmr` vs `storytelling-shorts`)
+5. **Then** run normal capability audit and pipeline selection
+6. Present **2-3 differentiated concepts** (or the scored 10-concept Vietnamese slate) for the user's version — not a carbon copy
 
 ### Important distinction
 
@@ -255,6 +256,7 @@ If the folder has tracks, the proposal and asset stages should present them as o
 | `animation` | Motion-graphics and animation-first videos | production |
 | `character-animation` | Local rigged cartoon characters and reusable character acting | beta |
 | `cooking-asmr` | Vertical 9:16 cooking ASMR recipes & food reels (`pipeline_defs/cooking-asmr.yaml`, `skills/pipelines/cooking-asmr/`) | beta |
+| `storytelling-shorts` | Audio-first 9:16 Vietnamese storytelling shorts (`cartoon-3d` / `hybrid-2d`, `pipeline_defs/storytelling-shorts.yaml`, `skills/pipelines/storytelling-shorts/`) | beta |
 | `hybrid` | Source footage plus support visuals | production |
 | `avatar-spokesperson` | Presenter-led avatar or lip-sync videos | production |
 | `localization-dub` | Subtitle, dub, and translated variants | beta |
