@@ -310,6 +310,22 @@ Zero-TTS vertical `9:16` cooking ASMR recipe and food reel pipeline (`cooking-as
 | Review Director | `pipelines/cooking-asmr/review-director.md` | `review` | `ffprobe` QA + `final_review` + `video_metadata` (`output/<project>/metadata.json`) |
 | Publish Director | `pipelines/cooking-asmr/publish-director.md` | `publish` | 2-phase YouTube packaging via `core/youtube-packaging.md` (`publish_log`) |
 
+### Storytelling Shorts Pipeline (`pipelines/storytelling-shorts/`)
+
+Audio-first vertical `9:16` Vietnamese storytelling pipeline (`storytelling-shorts.yaml`, `beta`) supporting `cartoon-3d` (`cartoon-3d/SKILL.md`, default `--gl angle`) and `hybrid-2d` (`StoryShort916`).
+
+| Skill | File | Stage | Key Capabilities |
+|-------|------|-------|-----------------|
+| Cartoon 3D Bible | `cartoon-3d/SKILL.md` | `assets`/`edit` | `DioramaShort` / `PaintedShort` / `CourtPBRShort`, Shorts safe-zone, `C3DSceneSpec` |
+| Idea Director | `pipelines/storytelling-shorts/idea-director.md` | `idea` | `visual_mode_selection` (`cartoon-3d` \| `hybrid-2d`), VoiceStudio clone voice, `render_runtime_selection` |
+| Script Director | `pipelines/storytelling-shorts/script-director.md` | `script` | `45–90s` Vietnamese script, `hook_scorer` (`hook_selection`), `10–16` narrative beats |
+| Scene Plan Director | `pipelines/storytelling-shorts/scene-plan-director.md` | `scene_plan` | Audio-first `voicestudio_tts` (`flush-memory`) + `faster-whisper` + `vi_alignment` |
+| Assets Director | `pipelines/storytelling-shorts/assets-director.md` | `assets` | `C3DSceneSpec` (`cartoon-3d`) or English-only Character Sheet + `muse2api_*` (`hybrid-2d`) |
+| Edit Director | `pipelines/storytelling-shorts/edit-director.md` | `edit` | `cartoon3d_renderer` (`--gl angle`, `REMOTION_TMP`) or `hybrid-2d` clip normalization |
+| Compose Director | `pipelines/storytelling-shorts/compose-director.md` | `compose` | `short_audio_mixer` (`48kHz`) + `concat_scenes_safe` / `StoryShort916` -> `final.mp4` |
+| Review Director | `pipelines/storytelling-shorts/review-director.md` | `review` | `ffprobe` QA (`1080x1920`, `30fps`, `48kHz`) + `video_metadata` (`metadata.json`) |
+| Publish Director | `pipelines/storytelling-shorts/publish-director.md` | `publish` | 2-phase YouTube packaging (`title_scorer`, `thumbnail_compositor`, `youtube-packaging.md`) |
+
 ## Meta Skills
 
 Cross-cutting skills that apply to all pipelines:

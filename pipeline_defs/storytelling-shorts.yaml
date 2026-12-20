@@ -1,0 +1,287 @@
+name: storytelling-shorts
+version: "1.0"
+description: >
+  Audio-first vertical 9:16 Vietnamese storytelling shorts pipeline powered by
+  local VoiceStudio clone TTS + faster-whisper word-level alignment, supporting
+  two visual modes: cartoon-3d (cartoon3d-composer React 19 + Three.js + R3F v9
+  + n8ao, default --gl angle) and hybrid-2d (Character Sheet + muse2api_image /
+  muse2api_video + Remotion StoryShort916), plus short_audio_mixer (48kHz stereo)
+  and 2-phase YouTube Shorts packaging. Zero paid cloud APIs.
+category: custom
+stability: beta
+default_checkpoint_policy: guided
+
+reference_input:
+  supported: true
+  analysis_depth: standard
+  analysis_tools:
+    - blueprint_enricher
+    - video_analyzer
+    - frame_sampler
+    - scene_detect
+
+production_modes:
+  - name: cartoon-3d
+    description: >
+      Default 3D stylized diorama, painted, or courtroom shorts rendered via
+      cartoon3d-composer (React 19 + Three.js + R3F v9 + n8ao, --gl angle).
+    required_tools:
+      - voicestudio_tts
+      - cartoon3d_renderer
+      - short_audio_mixer
+    optional_tools:
+      - hook_scorer
+      - title_scorer
+      - muse2api_image
+      - thumbnail_compositor
+    best_for:
+      - Vietnamese explainers, fables, debates, and folk tales
+      - Deterministic 3D stages with zero muse2api generation latency
+
+  - name: hybrid-2d
+    description: >
+      Character Sheet + muse2api_image / muse2api_video 2D scenes composited via
+      StoryShort916 (Remotion 18) with word-level Vietnamese captions.
+    required_tools:
+      - voicestudio_tts
+      - muse2api_image
+      - story_short_renderer
+      - short_audio_mixer
+    optional_tools:
+      - muse2api_video
+      - hook_scorer
+      - title_scorer
+      - thumbnail_compositor
+    best_for:
+      - Illustrated narrative reels and character-driven visual stories
+      - Cinematic 2D/anime storytelling with custom English-only scene prompts
+
+orchestration:
+  mode: stage-by-stage
+  budget_default_usd: 0.0
+  max_revisions_per_stage: 3
+  max_send_backs: 2
+  max_wall_time_minutes: 30
+
+extensions:
+  custom_scripts: true
+  custom_playbooks: true
+  custom_skills: true
+  custom_tools: true
+
+required_skills:
+  - pipelines/storytelling-shorts/idea-director
+  - pipelines/storytelling-shorts/script-director
+  - pipelines/storytelling-shorts/scene-plan-director
+  - pipelines/storytelling-shorts/assets-director
+  - pipelines/storytelling-shorts/edit-director
+  - pipelines/storytelling-shorts/compose-director
+  - pipelines/storytelling-shorts/review-director
+  - pipelines/storytelling-shorts/publish-director
+  - cartoon-3d/SKILL
+  - core/youtube-packaging
+  - core/subtitle-sync
+  - meta/reviewer
+  - meta/checkpoint-protocol
+
+compatible_playbooks:
+  recommended:
+    - clean-professional
+    - flat-motion-graphics
+  also_works:
+    - minimalist-diagram
+    - anime-ghibli
+  custom_allowed: true
+
+stages:
+  - name: idea
+    skill: pipelines/storytelling-shorts/idea-director
+    optional_artifacts_in:
+      - video_analysis_brief
+      - source_media_review
+    produces:
+      - brief
+      - decision_log
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - visual_mode_selection logged (cartoon-3d default with --gl angle, or hybrid-2d)
+      - VoiceStudio clone voice locked (zero paid cloud TTS)
+      - render_runtime_selection logged with both remotion and hyperframes considered
+      - composition_mode logged (templated default)
+    success_criteria:
+      - Schema-valid brief artifact with visual_mode, voice, and bgm_mood
+      - Decision log records visual_mode_selection, render_runtime_selection, and composition_mode
+
+  - name: script
+    skill: pipelines/storytelling-shorts/script-director
+    required_artifacts_in:
+      - brief
+    produces:
+      - script
+    optional_tools:
+      - hook_scorer
+    tools_available:
+      - hook_scorer
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Vietnamese script targets 45-90s spoken duration with 10-16 narrative beats
+      - 3 hook candidates scored via hook_scorer and hook_selection logged
+      - Script follows approved visual_mode and voice persona
+    success_criteria:
+      - Schema-valid script artifact with approved hook and 45-90s beat structure
+      - hook_selection recorded in decision_log
+
+  - name: scene_plan
+    skill: pipelines/storytelling-shorts/scene-plan-director
+    required_artifacts_in:
+      - script
+    optional_artifacts_in:
+      - brief
+      - video_analysis_brief
+    produces:
+      - scene_plan
+    required_tools:
+      - voicestudio_tts
+    tools_available:
+      - voicestudio_tts
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Audio-first TTS generated via voicestudio_tts and VRAM freed via flush-memory
+      - Word-level timestamps extracted with faster-whisper and validated by vi_alignment
+      - 10-16 scenes derived from TTS beat timestamps (no arbitrary guesswork)
+      - All hybrid-2d image/video prompts written 100% in English
+    success_criteria:
+      - Schema-valid scene_plan artifact aligned to VoiceStudio TTS word timestamps
+      - 10-16 scenes with sfx_cues and English-only visual prompts (hybrid-2d) or style cards (cartoon-3d)
+
+  - name: assets
+    skill: pipelines/storytelling-shorts/assets-director
+    required_artifacts_in:
+      - scene_plan
+    optional_artifacts_in:
+      - script
+      - brief
+    produces:
+      - asset_manifest
+    optional_tools:
+      - muse2api_image
+      - muse2api_video
+    tools_available:
+      - muse2api_image
+      - muse2api_video
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - cartoon-3d mode produces validated C3DSceneSpec JSON per scene + character_bible
+      - hybrid-2d mode produces English-only Character Sheet + muse2api_image/muse2api_video assets (concurrency <= 2)
+      - All generated asset paths verified on disk
+    success_criteria:
+      - Schema-valid asset_manifest artifact with all scene specs or media assets ready
+
+  - name: edit
+    skill: pipelines/storytelling-shorts/edit-director
+    required_artifacts_in:
+      - scene_plan
+      - asset_manifest
+    optional_artifacts_in:
+      - script
+      - brief
+    produces:
+      - edit_decisions
+    optional_tools:
+      - cartoon3d_renderer
+    tools_available:
+      - cartoon3d_renderer
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - cartoon-3d scenes rendered sequentially via cartoon3d_renderer with --gl angle (swangle fallback only on GPU failure) and REMOTION_TMP isolation
+      - hybrid-2d clips trimmed and normalized to 1080x1920 @ 30fps yuv420p
+      - render_runtime_selection honored across scene renders
+    success_criteria:
+      - Schema-valid edit_decisions artifact
+      - All per-scene clips verified on disk at 1080x1920 @ 30fps
+
+  - name: compose
+    skill: pipelines/storytelling-shorts/compose-director
+    required_artifacts_in:
+      - edit_decisions
+      - asset_manifest
+    optional_artifacts_in:
+      - scene_plan
+      - brief
+    produces:
+      - render_report
+    required_tools:
+      - short_audio_mixer
+    optional_tools:
+      - story_short_renderer
+      - cartoon3d_renderer
+    tools_available:
+      - short_audio_mixer
+      - story_short_renderer
+      - cartoon3d_renderer
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Voice + BGM + SFX mixed at 48kHz stereo via short_audio_mixer
+      - cartoon-3d scenes concatenated via concat_scenes_safe and muxed cleanly
+      - hybrid-2d composited via StoryShort916 (story_short_renderer) when render_runtime=remotion
+      - output/<project>/final.mp4 exists and passes initial technical checks
+    success_criteria:
+      - Schema-valid render_report artifact
+      - output/<project>/final.mp4 rendered at 1080x1920 @ 30fps with 48kHz stereo audio
+
+  - name: review
+    skill: pipelines/storytelling-shorts/review-director
+    required_artifacts_in:
+      - render_report
+    optional_artifacts_in:
+      - brief
+      - script
+      - scene_plan
+    produces:
+      - final_review
+      - video_metadata
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - ffprobe confirms 1080x1920, 30fps, 48kHz stereo, and 45-90s duration
+      - Vietnamese caption legibility, lip/beat sync, and Shorts safe-zone verified
+      - output/<project>/metadata.json and video_metadata artifact generated matching schema v2.0
+    success_criteria:
+      - Schema-valid final_review (status=pass) and video_metadata artifacts
+      - output/<project>/final.mp4 passes all ffprobe and visual/audio QA checks
+      - output/<project>/metadata.json valid and ready for publish stage
+
+  - name: publish
+    skill: pipelines/storytelling-shorts/publish-director
+    required_artifacts_in:
+      - render_report
+      - final_review
+      - video_metadata
+    optional_artifacts_in:
+      - brief
+      - script
+      - decision_log
+    produces:
+      - publish_log
+    tools_available:
+      - title_scorer
+      - muse2api_image
+      - thumbnail_compositor
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Phase 1 text package approved by user (Top 3 title_scorer titles, <= 120 char lead description, <= 3 hashtags, <= 500 char tags, 9:16 thumbnail brief, <= 3 word thumbnail_text)
+      - Zero muse2api_image calls before Phase 1 approval
+      - Phase 2 English-only prompt -> thumbnail_bg.png -> thumbnail_compositor -> thumbnail.png
+      - output/<project>/publish_package.json and publish_package.md written (UTF-8)
+    success_criteria:
+      - Schema-valid publish_log artifact with human_approved=true
+      - output/<project>/thumbnail_bg.png, thumbnail.png, publish_package.json, and publish_package.md written
