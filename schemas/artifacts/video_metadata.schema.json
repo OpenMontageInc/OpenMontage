@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "openmontage/artifacts/video_metadata",
+  "title": "Video Metadata",
+  "description": "Normalized video metadata handed off from review to publish and mirrored to output/<project>/metadata.json. Preserves Phase 1 cooking-asmr fields alongside Phase 2 normalized fields.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "project_id",
+    "pipeline_type",
+    "language",
+    "duration_sec",
+    "aspect_ratio",
+    "title_candidates",
+    "scenes"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "2.0" },
+    "project_id": { "type": "string", "minLength": 1 },
+    "pipeline_type": { "type": "string", "minLength": 1 },
+    "visual_mode": { "type": "string" },
+    "language": { "type": "string", "minLength": 1 },
+    "duration_sec": { "type": "number", "minimum": 0 },
+    "aspect_ratio": {
+      "type": "string",
+      "enum": ["9:16", "16:9", "1:1"]
+    },
+    "hook": { "type": "string" },
+    "summary": { "type": "string" },
+    "transcript": { "type": "string" },
+    "title_candidates": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "scenes": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "dish_name": { "type": "string" },
+    "ingredients": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "text_overlay_mode": {
+      "type": "string",
+      "enum": ["vi", "en", "none"]
+    },
+    "final_video_path": { "type": "string" },
+    "metadata": { "type": "object" }
+  },
+  "additionalProperties": false
+}
