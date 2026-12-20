@@ -146,8 +146,8 @@ export function evaluateStickmanPose(
       const pullBias = Math.min(1, Math.max(0, leverProgress));
       torsoLeanX = -0.22 - pullBias * 0.18 + strain;
       headPitchX = 0.14 + strain;
-      leftArm = { shoulderX: -1.05 + pullBias * 0.25, shoulderZ: 0.12, elbowX: -0.35 };
-      rightArm = { shoulderX: -1.05 + pullBias * 0.25, shoulderZ: -0.12, elbowX: -0.35 };
+      leftArm = { shoulderX: -1.15 + pullBias * 0.22, shoulderZ: 0.12, elbowX: -0.32 };
+      rightArm = { shoulderX: -1.15 + pullBias * 0.22, shoulderZ: -0.12, elbowX: -0.32 };
       leftLeg = { hipX: -0.28, kneeX: 0.36 };
       rightLeg = { hipX: 0.32, kneeX: 0.22 };
       break;
@@ -163,31 +163,31 @@ export function evaluateStickmanPose(
       break;
     }
     case "sit_calm": {
-      leftLeg = { hipX: -1.45, kneeX: 1.45 };
-      rightLeg = { hipX: -1.45, kneeX: 1.45 };
+      leftLeg = { hipX: -1.42, kneeX: 1.42 };
+      rightLeg = { hipX: -1.42, kneeX: 1.42 };
       leftArm = { shoulderX: -0.25, shoulderZ: 0.14, elbowX: -0.85 };
       rightArm = { shoulderX: -0.25, shoulderZ: -0.14, elbowX: -0.85 };
-      groundedOffsetY = -0.34;
+      groundedOffsetY = -0.22;
       break;
     }
     case "sit_sleeping": {
-      leftLeg = { hipX: -1.45, kneeX: 1.45 };
-      rightLeg = { hipX: -1.45, kneeX: 1.45 };
+      leftLeg = { hipX: -1.42, kneeX: 1.42 };
+      rightLeg = { hipX: -1.42, kneeX: 1.42 };
       leftArm = { shoulderX: -0.18, shoulderZ: 0.1, elbowX: -1.05 };
       rightArm = { shoulderX: -0.18, shoulderZ: -0.1, elbowX: -1.05 };
       headPitchX = 0.26 + 0.09 * Math.sin(t * 1.4 + phase);
       headTiltZ = 0.12 * Math.sin(t * 0.8 + phase);
-      groundedOffsetY = -0.34;
+      groundedOffsetY = -0.22;
       break;
     }
     case "hold_baby": {
-      leftLeg = { hipX: -1.45, kneeX: 1.45 };
-      rightLeg = { hipX: -1.45, kneeX: 1.45 };
+      leftLeg = { hipX: -1.42, kneeX: 1.42 };
+      rightLeg = { hipX: -1.42, kneeX: 1.42 };
       const rock = 0.06 * Math.sin(t * 2.2 + phase);
       leftArm = { shoulderX: -0.78 + rock, shoulderZ: 0.24, elbowX: -1.05 };
       rightArm = { shoulderX: -0.78 - rock, shoulderZ: -0.24, elbowX: -1.05 };
       headPitchX = 0.16;
-      groundedOffsetY = -0.34;
+      groundedOffsetY = -0.22;
       break;
     }
     case "panicked": {
