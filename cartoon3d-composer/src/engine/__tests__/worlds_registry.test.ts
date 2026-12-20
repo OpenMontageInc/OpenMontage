@@ -71,3 +71,30 @@ test("v3 worlds have zero EdgesGeometry/InkBox/InkCylinder and StoryShort3D/Ligh
   assert.ok(storySrc.includes("EffectComposer"), "StoryShort3D must mount EffectComposer");
   assert.ok(storySrc.includes("ToneMapping"), "StoryShort3D must mount ToneMapping inside EffectComposer");
 });
+
+test("SkyDome caches ShaderMaterial without per-frame t dependency and disposes it, GlbAsset continues render after state commit, and roughnessMap uses roughness={1}", () => {
+  const skySrc = fs.readFileSync(path.resolve(import.meta.dirname, "../SkyDome.tsx"), "utf8");
+  assert.equal(/useMemo\([\s\S]*?\[[^\]]*\bt\b[^\]]*\]/.test(skySrc), false, "SkyDome useMemo must not depend on per-frame t");
+  assert.ok(skySrc.includes(".dispose()"), "SkyDome must dispose ShaderMaterial");
+
+  const glbSrc = fs.readFileSync(path.resolve(import.meta.dirname, "../library/GlbAsset.tsx"), "utf8");
+  assert.ok(/useEffect\([\s\S]*?continueRender[\s\S]*?\[scene,\s*failed\]/.test(glbSrc), "GlbAsset must call continueRender in useEffect([scene, failed])");
+
+  const pbrFiles = [
+    "../library/ArchitectureParts.tsx",
+    "../library/FoliageParts.tsx",
+    "../library/VehicleParts.tsx",
+    "../worlds/RailwayWorld.tsx",
+    "../worlds/StandardWorlds.tsx",
+    "../worlds/TrainCabinWorld.tsx",
+  ];
+  for (const rel of pbrFiles) {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname, rel), "utf8");
+    const matches = src.match(/<meshStandardMaterial[\s\S]*?\/>/g) ?? [];
+    for (const tag of matches) {
+      if (tag.includes("roughnessMap=")) {
+        assert.ok(tag.includes("roughness={1}"), `${rel} meshStandardMaterial with roughnessMap must set roughness={1}: ${tag}`);
+      }
+    }
+  }
+});

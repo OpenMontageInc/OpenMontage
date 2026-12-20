@@ -57,18 +57,10 @@ export const GlbAsset: React.FC<GlbAssetProps> = ({
           }
         });
         setScene(cloned);
-        if (handleRef.current !== null) {
-          continueRender(handleRef.current);
-          handleRef.current = null;
-        }
       })
       .catch((err) => {
         console.warn(`[GlbAsset] Failed to load "${safeFile}", using fallback:`, err);
         if (!cancelled) setFailed(true);
-        if (handleRef.current !== null) {
-          continueRender(handleRef.current);
-          handleRef.current = null;
-        }
       });
 
     return () => {
@@ -79,6 +71,13 @@ export const GlbAsset: React.FC<GlbAssetProps> = ({
       }
     };
   }, [safeFile]);
+
+  useEffect(() => {
+    if ((scene || failed) && handleRef.current !== null) {
+      continueRender(handleRef.current);
+      handleRef.current = null;
+    }
+  }, [scene, failed]);
 
   const norm = useMemo(() => {
     if (!scene) return { scale: 1, offset: [0, 0, 0] as [number, number, number] };

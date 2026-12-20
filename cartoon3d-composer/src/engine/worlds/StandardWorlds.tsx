@@ -23,7 +23,7 @@ export const DioramaStageWorld: React.FC<WorldRenderProps> = ({
           bumpMap={floorPbr.bumpMap}
           roughnessMap={floorPbr.roughnessMap}
           bumpScale={floorPbr.defaultBumpScale}
-          roughness={0.84}
+          roughness={1}
         />
       </mesh>
       <mesh position={[0, 3.1, -4.2]} castShadow receiveShadow>
@@ -76,7 +76,7 @@ export const CourtroomWorld: React.FC<WorldRenderProps> = ({
           bumpMap={marblePbr.bumpMap}
           roughnessMap={marblePbr.roughnessMap}
           bumpScale={0.04}
-          roughness={0.42}
+          roughness={1}
         />
       </mesh>
       <mesh position={[0, 3.25, -4.5]} castShadow receiveShadow>

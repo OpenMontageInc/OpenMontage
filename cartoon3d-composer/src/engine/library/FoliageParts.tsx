@@ -235,7 +235,7 @@ export const LandslideMoundV3: React.FC<LibraryBuilderProps> = ({
           bumpMap={mudPbr.bumpMap}
           roughnessMap={mudPbr.roughnessMap}
           bumpScale={0.12}
-          roughness={0.62}
+          roughness={1}
         />
       </mesh>
       <mesh geometry={moundGeom} position={[-1.4, 0.68, -0.45]} scale={[0.95, 1.15, 0.85]} castShadow receiveShadow>

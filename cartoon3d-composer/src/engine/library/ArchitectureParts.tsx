@@ -79,7 +79,7 @@ export const TrackBedV3: React.FC<LibraryBuilderProps & { switchSnap?: number }>
           bumpMap={gravelPbr.bumpMap}
           roughnessMap={gravelPbr.roughnessMap}
           bumpScale={gravelPbr.defaultBumpScale}
-          roughness={0.88}
+          roughness={1}
         />
       </mesh>
       <mesh position={[-2.35, -0.01, 0]} rotation={[0, 0, 0.38]} receiveShadow>
@@ -149,7 +149,7 @@ export const StationCanopyV3: React.FC<LibraryBuilderProps> = ({
           bumpMap={stonePbr.bumpMap}
           roughnessMap={stonePbr.roughnessMap}
           bumpScale={0.08}
-          roughness={0.82}
+          roughness={1}
         />
       </mesh>
       {/* Yellow safety edge strip */}
@@ -284,7 +284,7 @@ export const SwitchLeverV3: React.FC<LibraryBuilderProps & { leverAngleDeg?: num
           roughnessMap={ironPbr.roughnessMap}
           bumpScale={0.09}
           metalness={0.55}
-          roughness={0.68}
+          roughness={1}
         />
       </mesh>
       {/* Curved notched quadrant guide */}
@@ -340,7 +340,7 @@ export const CabinSeatBenchV3: React.FC<LibraryBuilderProps & { cushionColor?: s
           bumpMap={fabricPbr.bumpMap}
           roughnessMap={fabricPbr.roughnessMap}
           bumpScale={0.05}
-          roughness={0.92}
+          roughness={1}
         />
       </mesh>
       {/* Tall upholstered backrest */}
@@ -351,7 +351,7 @@ export const CabinSeatBenchV3: React.FC<LibraryBuilderProps & { cushionColor?: s
           bumpMap={fabricPbr.bumpMap}
           roughnessMap={fabricPbr.roughnessMap}
           bumpScale={0.05}
-          roughness={0.92}
+          roughness={1}
         />
       </mesh>
       {/* Polished wooden top grab-rail */}

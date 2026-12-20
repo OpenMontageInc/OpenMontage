@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import type { LightingPreset } from "../lib/schema.ts";
 import { getSkyPalette } from "./skyMath.ts";
@@ -32,7 +32,7 @@ export const SkyDome: React.FC<SkyDomeProps> = ({ preset, frame, fps }) => {
         uZenith: { value: new THREE.Color(pal.zenith) },
         uMid: { value: new THREE.Color(pal.mid) },
         uHorizon: { value: new THREE.Color(pal.horizon) },
-        uTime: { value: t },
+        uTime: { value: 0 },
       },
       vertexShader: `
         varying vec3 vWorldPos;
@@ -61,7 +61,15 @@ export const SkyDome: React.FC<SkyDomeProps> = ({ preset, frame, fps }) => {
       side: THREE.BackSide,
       depthWrite: false,
     });
-  }, [pal.zenith, pal.mid, pal.horizon, t]);
+  }, [pal.zenith, pal.mid, pal.horizon]);
+
+  skyMat.uniforms.uTime.value = t;
+
+  useEffect(() => {
+    return () => {
+      skyMat.dispose();
+    };
+  }, [skyMat]);
 
   return (
     <group>

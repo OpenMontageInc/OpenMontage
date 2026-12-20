@@ -703,3 +703,86 @@ class TestV3CatalogAndGlbGuardrails:
         issues_only = validate_story_spec_static(spec_only, composer_dir=composer)
         assert len(issues_only) == 1
         assert "hero_statue" in issues_only[0]
+
+    def test_glb_override_up_to_30000_tris_passes_and_warnings_surface_on_success(
+        self, tmp_path: Path
+    ) -> None:
+        from tools.video.cartoon3d_renderer import Cartoon3DRenderer, validate_story_spec_static
+
+        composer = tmp_path / "composer"
+        lib_dir = composer / "src" / "engine" / "library"
+        glb_dir = composer / "public" / "assets" / "glb"
+        lib_dir.mkdir(parents=True)
+        glb_dir.mkdir(parents=True)
+
+        # 5,000-tri GLB override on tree_pine (whose procedural maxTriangles is 1200)
+        ok_glb = _build_minimal_glb_bytes(
+            {
+                "asset": {"version": "2.0"},
+                "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+                "accessors": [{"count": 15000}],
+            }
+        )
+        (glb_dir / "pine_5k.glb").write_bytes(ok_glb)
+        big_glb = _build_minimal_glb_bytes(
+            {
+                "asset": {"version": "2.0"},
+                "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+                "accessors": [{"count": 9}],
+            },
+            bin_size=3_200_000,
+        )
+        (glb_dir / "big_pine.glb").write_bytes(big_glb)
+        (lib_dir / "catalog.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "id": "tree_pine",
+                        "category": "foliage",
+                        "tags": [],
+                        "defaultHeightM": 7.0,
+                        "source": "procedural",
+                        "builderId": "tree_pine",
+                        "glbFile": None,
+                        "animated": True,
+                        "maxTriangles": 1200,
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+
+        spec_ok = _make_valid_story_spec()
+        spec_ok["shots"][0]["props"] = [
+            {"assetId": "tree_pine", "position": [0, 0, 0], "glbOverride": "pine_5k.glb"}
+        ]
+        warnings_ok: list[str] = []
+        assert validate_story_spec_static(spec_ok, composer_dir=composer, warnings_out=warnings_ok) == []
+        assert warnings_ok == []
+
+        spec_warn = _make_valid_story_spec()
+        spec_warn["shots"][0]["props"] = [
+            {"assetId": "tree_pine", "position": [0, 0, 0], "glbOverride": "big_pine.glb"}
+        ]
+        sheet_out = tmp_path / "stills" / "contact_sheet.png"
+
+        def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            cmd_str = [str(c) for c in cmd]
+            out_file = Path(cmd_str[cmd_str.index("--out") + 1])
+            out_file.parent.mkdir(parents=True, exist_ok=True)
+            _write_textured_png(out_file)
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        with patch("tools.video.cartoon3d_renderer.subprocess.run", side_effect=fake_run):
+            res = Cartoon3DRenderer().execute(
+                {
+                    "mode": "story_still_sheet",
+                    "story_spec": spec_warn,
+                    "output_path": str(sheet_out),
+                    "work_dir": str(tmp_path / "work"),
+                    "composer_dir": str(composer),
+                    "gl": "angle",
+                }
+            )
+        assert res.success is True
+        assert len(res.data.get("tier1_warnings") or []) == 1

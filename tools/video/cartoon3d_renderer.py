@@ -272,8 +272,7 @@ def validate_story_spec_static(
                     if not str(candidate).startswith(str(glb_root)):
                         issues.append(f"{sid}.props[{p_idx}]: GLB path traversal rejected for {glb_name!r}")
                         continue
-                    max_tris = int(entry.get("maxTriangles") or GLB_MAX_TRIANGLES)
-                    budget = inspect_glb_budget(candidate, max_bytes=GLB_MAX_BYTES, max_triangles=min(GLB_MAX_TRIANGLES, max_tris))
+                    budget = inspect_glb_budget(candidate, max_bytes=GLB_MAX_BYTES, max_triangles=GLB_MAX_TRIANGLES)
                     if not budget["ok"]:
                         detail = "; ".join(budget["issues"])
                         if entry.get("builderId"):
@@ -1021,6 +1020,7 @@ class Cartoon3DRenderer(BaseTool):
                         "output_path": out_posix,
                         "mode": mode,
                         "shots": shot_results,
+                        "tier1_warnings": tier1_warnings,
                         "compute_duration_sec": elapsed,
                     },
                     error=None if all_passed else "One or more story shots failed Tier 2 pixel QA",
@@ -1054,6 +1054,7 @@ class Cartoon3DRenderer(BaseTool):
                         "mode": mode,
                         "gl_backend_used": gl,
                         "preflight_qa": preflight_qa,
+                        "tier1_warnings": tier1_warnings,
                         "compute_duration_sec": elapsed,
                     },
                     cost_usd=0.0,
@@ -1093,6 +1094,7 @@ class Cartoon3DRenderer(BaseTool):
                         "mode": mode,
                         "gl_backend_used": gl,
                         "qa_probes": qa_probes,
+                        "tier1_warnings": tier1_warnings,
                         "compute_duration_sec": elapsed,
                     },
                     cost_usd=0.0,
@@ -1116,6 +1118,7 @@ class Cartoon3DRenderer(BaseTool):
                     "gl_fallback_used": False,
                     "preflight_qa": preflight_qa,
                     "qa_probes": qa_probes,
+                    "tier1_warnings": tier1_warnings,
                     "compute_duration_sec": elapsed,
                 },
                 artifacts=[out_posix],

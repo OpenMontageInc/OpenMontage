@@ -131,7 +131,7 @@ export const ExpressLocomotiveV3: React.FC<LibraryBuilderProps & {
           roughnessMap={redMetal.roughnessMap}
           bumpScale={0.03}
           metalness={0.35}
-          roughness={0.42}
+          roughness={1}
         />
       </mesh>
 

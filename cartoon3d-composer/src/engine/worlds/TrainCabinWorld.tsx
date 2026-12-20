@@ -74,7 +74,7 @@ export const TrainCabinWorld: React.FC<WorldRenderProps> = ({
           bumpMap={floorWood.bumpMap}
           roughnessMap={floorWood.roughnessMap}
           bumpScale={0.07}
-          roughness={0.78}
+          roughness={1}
         />
       </mesh>
 

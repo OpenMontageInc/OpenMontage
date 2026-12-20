@@ -87,7 +87,7 @@ export const RailwayWorld: React.FC<WorldRenderProps> = ({
           bumpMap={soilPbr.bumpMap}
           roughnessMap={soilPbr.roughnessMap}
           bumpScale={soilPbr.defaultBumpScale}
-          roughness={0.92}
+          roughness={1}
         />
       </mesh>
 
