@@ -698,6 +698,7 @@ OpenMontage works with any AI coding assistant that can read files and execute P
 | **GitHub Copilot** | `COPILOT.md` + `.github/copilot-instructions.md` |
 | **Codex** | `CODEX.md` |
 | **Windsurf** | `.windsurfrules` |
+| **Meta Muse** | `MUSE.md` + [`docs/muse.md`](docs/muse.md) (headless profile) |
 
 All platform files point to the shared `AGENT_GUIDE.md` (operating guide and agent contract) and `PROJECT_CONTEXT.md` (architecture reference).
 

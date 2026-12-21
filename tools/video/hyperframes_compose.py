@@ -67,7 +67,9 @@ class HyperFramesCompose(BaseTool):
         "Note: the upstream monorepo develops the package as `@hyperframes/cli`, "
         "but it publishes to npm as `hyperframes`. `npx @hyperframes/cli` "
         "returns 404 -- do NOT use that form. Verify setup with "
-        "`npx hyperframes doctor` or run the `doctor` operation on this tool."
+        "`npx hyperframes doctor` or run the `doctor` operation on this tool. "
+        "To pin an exact CLI instead of floating on npx, install it once and "
+        "set OPENMONTAGE_HYPERFRAMES_BIN to the binary path (see docs/muse.md)."
     )
     agent_skills = [
         "hyperframes",
@@ -271,6 +273,27 @@ class HyperFramesCompose(BaseTool):
             return None
 
     @classmethod
+    def _pinned_cli_bin(cls) -> Optional[str]:
+        """Exact-version HyperFrames binary from OPENMONTAGE_HYPERFRAMES_BIN.
+
+        Headless/pinned deployments (docs/muse.md) install the CLI once
+        and point here, so renders never float to whatever `npx` fetches
+        and never need the npm registry.
+        """
+        return os.environ.get("OPENMONTAGE_HYPERFRAMES_BIN", "").strip() or None
+
+    @classmethod
+    def _cli_command(cls, args: list[str]) -> Optional[list[str]]:
+        """Argv prefix for the HyperFrames CLI, or None if unavailable."""
+        pinned = cls._pinned_cli_bin()
+        if pinned:
+            return [pinned, *args]
+        npx = shutil.which("npx")
+        if not npx:
+            return None
+        return [npx, "--yes", cls._NPM_PACKAGE, *args]
+
+    @classmethod
     def _resolve_npm_package(cls) -> dict[str, str]:
         """Verify the `hyperframes` npm package actually resolves.
 
@@ -295,6 +318,14 @@ class HyperFramesCompose(BaseTool):
         cached = cls._cached_cli_version()
         if cached:
             cls._npm_resolve_cache = {"version": cached}
+            return cls._npm_resolve_cache
+
+        if cls._pinned_cli_bin():
+            # Pinned binary did not answer --version; do not fall back to
+            # the registry, that would silently un-pin the deployment.
+            cls._npm_resolve_cache = {
+                "error": "OPENMONTAGE_HYPERFRAMES_BIN set but binary did not report a version"
+            }
             return cls._npm_resolve_cache
 
         npm = shutil.which("npm")
@@ -340,12 +371,16 @@ class HyperFramesCompose(BaseTool):
         `--offline` makes npm fail fast with ENOTCACHED instead of touching
         the network, so this costs well under a second on a cold cache.
         """
-        npx = shutil.which("npx")
-        if not npx:
-            return None
+        if cls._pinned_cli_bin():
+            cmd = cls._cli_command(["--version"])
+        else:
+            npx = shutil.which("npx")
+            if not npx:
+                return None
+            cmd = [npx, "--offline", cls._NPM_PACKAGE, "--version"]
         try:
             proc = subprocess.run(
-                [npx, "--offline", cls._NPM_PACKAGE, "--version"],
+                cmd,
                 capture_output=True,
                 text=True,
                 timeout=15,
@@ -369,14 +404,14 @@ class HyperFramesCompose(BaseTool):
         if cls._cli_probe_cache is not None:
             return cls._cli_probe_cache
 
-        npx = shutil.which("npx")
-        if not npx:
+        cmd = cls._cli_command(["doctor", "--json"])
+        if cmd is None:
             cls._cli_probe_cache = {"error": "npx not on PATH"}
             return cls._cli_probe_cache
 
         try:
             proc = subprocess.run(
-                [npx, "--yes", cls._NPM_PACKAGE, "doctor", "--json"],
+                cmd,
                 capture_output=True,
                 text=True,
                 timeout=20,
@@ -405,7 +440,8 @@ class HyperFramesCompose(BaseTool):
         """
         node_major = self._node_major_version()
         ffmpeg_ok = shutil.which("ffmpeg") is not None
-        npx_ok = shutil.which("npx") is not None
+        pinned_bin = self._pinned_cli_bin()
+        npx_ok = pinned_bin is not None or shutil.which("npx") is not None
 
         reasons: list[str] = []
         if node_major is None:
@@ -441,6 +477,7 @@ class HyperFramesCompose(BaseTool):
             "node_major": node_major,
             "ffmpeg_available": ffmpeg_ok,
             "npx_available": npx_ok,
+            "hyperframes_bin": pinned_bin,
             "npm_package": self._NPM_PACKAGE,
             "npm_package_version": npm_resolve.get("version"),
             "npm_resolve_error": npm_resolve.get("error"),
@@ -1387,19 +1424,25 @@ class HyperFramesCompose(BaseTool):
         timeout: int,
         check: bool,
     ) -> subprocess.CompletedProcess:
-        """Invoke `npx hyperframes <args>` with the right Windows quirks.
+        """Invoke the HyperFrames CLI with the right Windows quirks.
 
-        We intentionally bypass `self.run_command` here because we do NOT
-        want to raise CalledProcessError on non-zero exits — the caller
-        parses lint/validate/render exit codes itself.
+        Uses OPENMONTAGE_HYPERFRAMES_BIN when set (pinned deployment),
+        otherwise `npx --yes hyperframes`. We intentionally bypass
+        `self.run_command` here because we do NOT want to raise
+        CalledProcessError on non-zero exits — the caller parses
+        lint/validate/render exit codes itself.
         """
-        cmd = ["npx", "--yes", "hyperframes", *args]
+        cmd = self._cli_command(args) or ["npx", "--yes", "hyperframes", *args]
         # On Windows, resolve the .cmd wrapper so subprocess can find it
         # without shell=True.
         if os.name == "nt":
             resolved = shutil.which(cmd[0])
             if resolved:
                 cmd[0] = resolved
+        env = dict(os.environ)
+        # Telemetry off unless the user explicitly opted in.
+        env.setdefault("HYPERFRAMES_NO_TELEMETRY", "1")
+        env.setdefault("DO_NOT_TRACK", "1")
         try:
             return subprocess.run(
                 cmd,
@@ -1408,6 +1451,7 @@ class HyperFramesCompose(BaseTool):
                 timeout=timeout,
                 cwd=str(cwd) if cwd else None,
                 check=False,
+                env=env,
             )
         except subprocess.TimeoutExpired as e:
             # Surface timeouts as a failed CompletedProcess so callers get a

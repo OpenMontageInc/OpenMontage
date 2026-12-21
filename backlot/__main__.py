@@ -20,6 +20,17 @@ import webbrowser
 from backlot import DEFAULT_PORT
 
 
+def _backlot_disabled() -> bool:
+    """Headless agents (e.g. Meta Muse on a VM) set OPENMONTAGE_NO_BACKLOT
+    or BACKLOT_DISABLE: the board binds localhost and opens a browser the
+    user cannot see, so `open` becomes a non-fatal no-op and approval
+    material is returned in chat instead. See docs/muse.md."""
+    for key in ("OPENMONTAGE_NO_BACKLOT", "BACKLOT_DISABLE"):
+        if os.environ.get(key, "").strip().lower() in ("1", "true", "yes", "on"):
+            return True
+    return False
+
+
 def _port() -> int:
     try:
         return int(os.environ.get("BACKLOT_PORT", DEFAULT_PORT))
@@ -53,6 +64,9 @@ def _spawn_server(port: int) -> None:
 
 
 def cmd_open(project_id: str | None) -> int:
+    if _backlot_disabled():
+        print("backlot: disabled via OPENMONTAGE_NO_BACKLOT/BACKLOT_DISABLE — continuing without the board")
+        return 0
     port = _port()
     if not _server_alive(port):
         try:
