@@ -21,6 +21,13 @@ This workspace extends OpenMontage into a self-contained, zero-cloud-API-cost ve
 - **Vietnamese (or user's chosen language):** User conversation, `ideas.json` (10 concepts), hooks, `script`, `publish_package.md`, and `thumbnail_text` overlays.
 - **English ONLY (`muse2api_*`):** 100% of prompts sent to `muse2api_image` and `muse2api_video` (scene images, Character Sheet, video clips, `thumbnail_bg.png`) MUST be written in English.
 
+## Code Navigation via graphify
+
+Trước khi đọc nhiều file để tìm định nghĩa, caller/callee, hoặc luồng gọi xuyên file: kiểm tra `graphify-out/graph.json` có tồn tại chưa.
+- Nếu có: ưu tiên `graphify def/callers/callees/chain/outline/tests` (tra cứu chính xác, vài dòng `file:line`) thay vì đọc nguyên file; dùng `graphify query "<câu hỏi>"` cho câu hỏi rộng kiểu "feature này chạy qua những file nào".
+- Nếu chưa có hoặc đã cũ sau khi sửa nhiều code: chạy `/graphify . --update` (re-extract phần đổi, rẻ hơn build lại từ đầu).
+- Graph hiện tại scope ở `tools/`, `skills/`, `schemas/`, `remotion-composer/`, `cartoon3d-composer/`, `tests/`, `pipeline_defs/` (không gồm `.agents/`, `.claude/` — các thư viện skill đóng gói sẵn).
+
 ## Workspace Directory Tree
 
 ```text
