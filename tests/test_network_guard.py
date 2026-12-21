@@ -10,7 +10,9 @@ import socket
 import pytest
 
 from tools.graphics.atlas_image import AtlasImage
+from tools.graphics.beatapi_image import BeatAPIImage
 from tools.video.atlas_video import AtlasVideo
+from tools.video.beatapi_video import BeatAPIVideo
 
 
 class TestGuardBlocksOutbound:
@@ -64,6 +66,26 @@ class TestPaidToolsCannotSpend:
         })
         assert result.success is False
         assert result.cost_usd == 0.0
+
+    def test_beatapi_image_fails_instead_of_billing(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("BEATAPI_API_KEY", "sk-beatapi-looks-real-must-not-bill")
+        result = BeatAPIImage().execute({
+            "prompt": "this must never reach the API",
+            "output_path": str(tmp_path / "nope.png"),
+        })
+        assert result.success is False
+        assert result.cost_usd == 0.0
+        assert "sk-beatapi-looks-real-must-not-bill" not in (result.error or "")
+
+    def test_beatapi_video_fails_instead_of_billing(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("BEATAPI_API_KEY", "sk-beatapi-looks-real-must-not-bill")
+        result = BeatAPIVideo().execute({
+            "prompt": "this must never reach the API",
+            "output_path": str(tmp_path / "nope.mp4"),
+        })
+        assert result.success is False
+        assert result.cost_usd == 0.0
+        assert "sk-beatapi-looks-real-must-not-bill" not in (result.error or "")
 
 
 class TestLiveApiMarkerIsSkipped:

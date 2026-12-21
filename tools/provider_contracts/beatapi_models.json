@@ -1,0 +1,767 @@
+{
+  "_about": {
+    "provider": "beatapi",
+    "base_url": "https://api.beatapi.io",
+    "asia_base_url": "https://api-asia.beatapi.io",
+    "auth_header": "Authorization: Bearer <BEATAPI_API_KEY>",
+    "submit_video": "POST /v1/videos/tasks",
+    "submit_image": "POST /v1/images/tasks",
+    "poll": "GET /v1/tasks/{task_id}",
+    "upload": "POST /v1/files",
+    "job_statuses": [
+      "queued",
+      "processing",
+      "succeeded",
+      "failed"
+    ],
+    "source": "https://api.beatapi.io/v1/media/models",
+    "pricing_source": "https://api.beatapi.io/v1/pricing",
+    "docs": "https://beatapi.io/docs",
+    "api_keys_url": "https://beatapi.io/dashboard/apikeys",
+    "pricing_url": "https://beatapi.io/pricing",
+    "verified_on": "2026-12-21"
+  },
+  "video_models": {
+    "muse-video-2": {
+      "id": "muse-video-2",
+      "name": "Muse Video 2",
+      "media_type": "video",
+      "input_modes": [
+        "text",
+        "reference"
+      ],
+      "output_type": "video",
+      "price_key": "muse-video-2",
+      "requires_topup": true,
+      "verified_on": "2026-12-21",
+      "operations": [
+        "text_to_video",
+        "reference_to_video",
+        "video_edit",
+        "video_extend"
+      ],
+      "supports_frames": false,
+      "supports_references": true,
+      "supports_scenes": true,
+      "supports_keyframes": true,
+      "max_total_references": 20,
+      "default_duration": 10,
+      "default_resolution": "720p",
+      "default_aspect_ratio": "16:9",
+      "pricing": {
+        "unit": "second",
+        "billing_mode": "per_output_second",
+        "verified_on": "2026-12-21",
+        "usd_per_output_second": {
+          "720p": 0.01
+        },
+        "usd_per_reference_video_second": null
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect_ratio": {
+            "default": "16:9",
+            "enum": [
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "type": "string"
+          },
+          "audio_prompt": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "duration": {
+            "default": 10,
+            "maximum": 30,
+            "minimum": 4,
+            "type": "integer"
+          },
+          "generate_audio": {
+            "default": true,
+            "type": "boolean"
+          },
+          "keyframes": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "prompt": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "timestamp": {
+                  "maximum": 30,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "timestamp",
+                "prompt"
+              ],
+              "type": "object"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          },
+          "model": {
+            "enum": [
+              "muse-video-2"
+            ],
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "reference_audios": {
+            "items": {
+              "format": "uri",
+              "pattern": "^https://",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array"
+          },
+          "reference_images": {
+            "items": {
+              "format": "uri",
+              "pattern": "^https://",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          },
+          "reference_videos": {
+            "items": {
+              "format": "uri",
+              "pattern": "^https://",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array"
+          },
+          "resolution": {
+            "default": "720p",
+            "enum": [
+              "720p"
+            ],
+            "type": "string"
+          },
+          "scenes": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "duration": {
+                  "maximum": 30,
+                  "minimum": 4,
+                  "type": "integer"
+                },
+                "prompt": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "prompt",
+                "duration"
+              ],
+              "type": "object"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array"
+          },
+          "task_type": {
+            "enum": [
+              "auto",
+              "reference",
+              "edit",
+              "extend"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "prompt"
+        ],
+        "type": "object",
+        "x-beatapi-rules": [
+          "images cannot be combined with reference inputs",
+          "text or multimodal references: up to 20 reference_images, 5 reference_videos and 5 reference_audios, at most 20 references together; no first or last frames",
+          "the video is 720p at 21:9, 16:9, 4:3, 1:1, 3:4 or 9:16; single clips run 4-30 seconds, or up to 10 scenes totaling 300 seconds stitched automatically",
+          "generate_audio defaults to true and may be set to false for a silent video; audio_prompt guides sound/dialogue and cannot be combined with generate_audio false",
+          "task_type edit or extend operates on reference_videos; keyframes specify timestamped storyboards (not with scenes or extend); scenes work in generate mode only",
+          "billed per second of the duration asked for (or the sum of scene durations); where a line can read the delivered clip's length and it is shorter, only its seconds are charged"
+        ]
+      }
+    },
+    "seedance-2.6": {
+      "id": "seedance-2.6",
+      "name": "Seedance 2.6",
+      "media_type": "video",
+      "input_modes": [
+        "text",
+        "image",
+        "frames",
+        "reference"
+      ],
+      "output_type": "video",
+      "price_key": "seedance-2.6",
+      "requires_topup": true,
+      "verified_on": "2026-12-21",
+      "operations": [
+        "text_to_video",
+        "image_to_video",
+        "first_last_frame_to_video",
+        "reference_to_video",
+        "video_edit",
+        "video_extend"
+      ],
+      "supports_frames": true,
+      "supports_references": true,
+      "supports_scenes": false,
+      "supports_keyframes": false,
+      "max_total_references": null,
+      "default_duration": 5,
+      "default_resolution": "720p",
+      "default_aspect_ratio": "adaptive",
+      "pricing": {
+        "unit": "second",
+        "billing_mode": "per_second_with_v2v_tier",
+        "verified_on": "2026-12-21",
+        "usd_per_output_second": {
+          "720p": 0.196281,
+          "1080p": 0.484623,
+          "4K": 0.78165
+        },
+        "usd_per_v2v_output_second": {
+          "720p": 0.118116,
+          "1080p": 0.2892105,
+          "4K": 0.484623
+        },
+        "usd_per_reference_video_second": {
+          "720p": 0.117504,
+          "1080p": 0.287712,
+          "4K": 0.482112
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect_ratio": {
+            "default": "adaptive",
+            "enum": [
+              "adaptive",
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "type": "string"
+          },
+          "duration": {
+            "default": 5,
+            "maximum": 30,
+            "minimum": 4,
+            "type": "integer"
+          },
+          "generate_audio": {
+            "default": true,
+            "type": "boolean"
+          },
+          "images": {
+            "items": {
+              "format": "uri",
+              "pattern": "^https://",
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "type": "array"
+          },
+          "model": {
+            "enum": [
+              "seedance-2.6"
+            ],
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "reference_audios": {
+            "items": {
+              "format": "uri",
+              "pattern": "^https://",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array"
+          },
+          "reference_images": {
+            "items": {
+              "format": "uri",
+              "pattern": "^https://",
+              "type": "string"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "type": "array"
+          },
+          "reference_videos": {
+            "items": {
+              "format": "uri",
+              "pattern": "^https://",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array"
+          },
+          "resolution": {
+            "default": "720p",
+            "enum": [
+              "720p",
+              "1080p",
+              "4K"
+            ],
+            "type": "string"
+          },
+          "seed": {
+            "maximum": 4294967295,
+            "minimum": -1,
+            "type": "integer"
+          },
+          "task_type": {
+            "enum": [
+              "auto",
+              "reference",
+              "edit",
+              "extend"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "prompt"
+        ],
+        "type": "object",
+        "x-beatapi-rules": [
+          "images cannot be combined with reference inputs"
+        ]
+      }
+    },
+    "happywan": {
+      "id": "happywan",
+      "name": "HappyWan",
+      "media_type": "video",
+      "input_modes": [
+        "text",
+        "image",
+        "frames",
+        "reference"
+      ],
+      "output_type": "video",
+      "price_key": "happywan",
+      "requires_topup": true,
+      "verified_on": "2026-12-21",
+      "operations": [
+        "text_to_video",
+        "image_to_video",
+        "first_last_frame_to_video",
+        "reference_to_video",
+        "video_edit",
+        "video_extend"
+      ],
+      "supports_frames": true,
+      "supports_references": true,
+      "supports_scenes": false,
+      "supports_keyframes": false,
+      "max_total_references": null,
+      "default_duration": 5,
+      "default_resolution": "720p",
+      "default_aspect_ratio": null,
+      "pricing": {
+        "unit": "second",
+        "billing_mode": "per_output_plus_reference_video_second",
+        "verified_on": "2026-12-21",
+        "usd_per_output_second": {
+          "480p": 0.0353,
+          "720p": 0.0706,
+          "1080p": 0.1412
+        },
+        "usd_per_reference_video_second": {
+          "480p": 0.0353,
+          "720p": 0.0706,
+          "1080p": 0.1412
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1",
+              "4:3",
+              "3:4",
+              "21:9",
+              "adaptive"
+            ],
+            "type": "string"
+          },
+          "duration": {
+            "default": 5,
+            "maximum": 45,
+            "minimum": 4,
+            "type": "integer"
+          },
+          "generate_audio": {
+            "default": true,
+            "type": "boolean"
+          },
+          "images": {
+            "items": {
+              "format": "uri",
+              "pattern": "^https://",
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "type": "array"
+          },
+          "model": {
+            "enum": [
+              "happywan"
+            ],
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "reference_audios": {
+            "items": {
+              "format": "uri",
+              "pattern": "^https://",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array"
+          },
+          "reference_images": {
+            "items": {
+              "format": "uri",
+              "pattern": "^https://",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          },
+          "reference_videos": {
+            "items": {
+              "format": "uri",
+              "pattern": "^https://",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array"
+          },
+          "resolution": {
+            "default": "720p",
+            "enum": [
+              "480p",
+              "720p",
+              "1080p"
+            ],
+            "type": "string"
+          },
+          "seed": {
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "task_type": {
+            "enum": [
+              "auto",
+              "reference",
+              "edit",
+              "extend"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "prompt"
+        ],
+        "type": "object",
+        "x-beatapi-rules": [
+          "images cannot be combined with reference inputs",
+          "images are frames: one is the first frame, two the first and last frame in that order",
+          "reference videos are public MP4 or MOV links of 2-45 seconds each; reference_audios need at least one reference image or reference video",
+          "reference videos run 45 seconds at most together; reference audio clips are WAV or MP3 of 2-45 seconds each, up to 15 MB each and 45 seconds together",
+          "aspect_ratio adaptive follows the reference video and needs reference_videos; without aspect_ratio the video takes the reference video's frame, with images the standard ratio nearest the first frame, otherwise 16:9",
+          "task_type edit changes a reference video and keeps its length and frame: omit duration (or send -1) and aspect_ratio (or send adaptive)",
+          "task_type extend continues a reference video at its frame, duration being the length of the new part: omit aspect_ratio or send adaptive",
+          "the prompt names inputs by kind and order: Image 1, Video 1, Audio 1 (or 图1, 视频1, 音频1)",
+          "billed per second at the resolution's rate, the same with or without references: the output seconds plus the reference videos' total seconds, each rounded up"
+        ]
+      }
+    }
+  },
+  "image_models": {
+    "muse-image-2": {
+      "id": "muse-image-2",
+      "name": "Muse Image 2",
+      "media_type": "image",
+      "input_modes": [
+        "text",
+        "image"
+      ],
+      "output_type": "image",
+      "price_key": "muse-image-2",
+      "requires_topup": true,
+      "verified_on": "2026-12-21",
+      "operations": [
+        "generate",
+        "edit"
+      ],
+      "default_aspect_ratio": "auto",
+      "default_resolution": null,
+      "pricing": {
+        "unit": "image",
+        "billing_mode": "fixed_per_image",
+        "verified_on": "2026-12-21",
+        "usd_per_image": {
+          "default": 0.008
+        }
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect_ratio": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "1:1",
+              "16:9",
+              "9:16",
+              "4:3",
+              "3:4"
+            ],
+            "type": "string"
+          },
+          "images": {
+            "items": {
+              "format": "uri",
+              "pattern": "^https://",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array"
+          },
+          "model": {
+            "enum": [
+              "muse-image-2"
+            ],
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "prompt"
+        ],
+        "type": "object",
+        "x-beatapi-rules": [
+          "one image per request at the model's own size; there is no resolution tier and n is always 1",
+          "images are up to 10 reference pictures, each up to 40 MB, that the image is made from or edits",
+          "aspect_ratio auto lets the model choose the shape from the prompt and any images"
+        ]
+      }
+    },
+    "nano-banana-3": {
+      "id": "nano-banana-3",
+      "name": "Nano Banana 3",
+      "media_type": "image",
+      "input_modes": [
+        "text",
+        "image"
+      ],
+      "output_type": "image",
+      "price_key": "nano-banana-3",
+      "requires_topup": true,
+      "verified_on": "2026-12-21",
+      "operations": [
+        "generate",
+        "edit",
+        "upscale",
+        "decompose"
+      ],
+      "default_aspect_ratio": "1:1",
+      "default_resolution": "1K",
+      "pricing": {
+        "unit": "image",
+        "billing_mode": "token_billed_estimated_per_resolution",
+        "verified_on": "2026-12-21",
+        "usd_per_image": {
+          "1K": 0.022848,
+          "2K": 0.034272,
+          "4K": 0.077112,
+          "8K": 0.231336
+        },
+        "note": "Token-billed at Google list rates; estimates reflect published image output tokens per resolution and actual settlement is returned in task usage.credits_settled."
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect_ratio": {
+            "default": "1:1",
+            "enum": [
+              "1:1",
+              "1:4",
+              "1:8",
+              "2:3",
+              "3:2",
+              "3:4",
+              "4:1",
+              "4:3",
+              "4:5",
+              "5:4",
+              "8:1",
+              "9:16",
+              "16:9",
+              "21:9",
+              "auto"
+            ],
+            "type": "string"
+          },
+          "background": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "opaque",
+              "transparent"
+            ],
+            "type": "string"
+          },
+          "documents": {
+            "items": {
+              "format": "uri",
+              "pattern": "^https://",
+              "type": "string"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array"
+          },
+          "images": {
+            "items": {
+              "format": "uri",
+              "pattern": "^https://",
+              "type": "string"
+            },
+            "maxItems": 14,
+            "minItems": 1,
+            "type": "array"
+          },
+          "layers": {
+            "default": false,
+            "type": "boolean"
+          },
+          "model": {
+            "enum": [
+              "nano-banana-3"
+            ],
+            "type": "string"
+          },
+          "output_format": {
+            "default": "png",
+            "enum": [
+              "png",
+              "jpeg"
+            ],
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "resolution": {
+            "default": "1K",
+            "enum": [
+              "1K",
+              "2K",
+              "4K",
+              "8K"
+            ],
+            "type": "string"
+          },
+          "upscale": {
+            "default": false,
+            "type": "boolean"
+          },
+          "videos": {
+            "items": {
+              "format": "uri",
+              "pattern": "^https://",
+              "type": "string"
+            },
+            "maxItems": 1,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "type": "object",
+        "x-beatapi-rules": [
+          "billed per token at the listed rates for the tokens each render uses (input, text and thinking output, image output); the listed per-image prices are estimates at each resolution's listed image tokens",
+          "this is the official version, billed per token; nano-banana-3-beta is the same model at a fixed price per image",
+          "prompt is required except with \"upscale\": true, which takes none, and \"layers\": true, where it is optional",
+          "background transparent renders a PNG with an alpha channel and needs output_format png, at every resolution; opaque asks for a filled background; auto (the default) lets the model choose",
+          "at resolution 8K, an upscale to 8K included, output_format defaults to jpeg (png below 8K, and at 8K with a transparent background); png can still be asked for",
+          "\"upscale\": true enlarges the one image in images to resolution 2K, 4K or 8K without redrawing it: no prompt, resolution required, aspect_ratio left out (the image keeps its shape); documents, videos and layers are not taken with it",
+          "an upscale input is 16-16384 px on each side and between 1:8 and 8:1; 8K needs an input of at least 2048x2048 or a long edge of 4096 px, so upscale a smaller image to 2K first",
+          "\"layers\": true splits the one image in images into a background layer, with what the foreground hid filled in, and transparent PNG foreground layers, usually 3 to 6 in all; output.media lists them bottom-up; prompt is optional and can say how many layers and what to separate",
+          "with \"layers\": true: resolution 1K or 2K, output_format png; aspect_ratio, background, documents, videos and upscale are not taken with it",
+          "documents are 1-3 public HTTPS links to PDF files and videos one public HTTPS link to an MP4 file or a public YouTube video; the model reads them with the prompt and any images to draw one image",
+          "every mode is billed by the tokens it uses at Google's list rates: documents and videos as input tokens, a layer split as the image tokens of every layer it returns"
+        ]
+      }
+    }
+  }
+}

@@ -18,6 +18,14 @@ def filter_explicit_route(inputs, candidates):
         if host and getattr(tool, "hosting_provider", tool.provider) != host:
             continue
         if model:
+            # Gateways can expose a shared model without taking over its bare ID.
+            if model in getattr(tool, "explicit_provider_models", ()) and not (
+                tool_name
+                or host
+                or inputs.get("preferred_provider") == tool.provider
+                or tool.provider in (inputs.get("allowed_providers") or ())
+            ):
+                continue
             props = tool.input_schema.get("properties", {})
             models = set()
             for field in ("model", "model_id", "model_name"):

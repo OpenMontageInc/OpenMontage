@@ -117,6 +117,7 @@ AZURE_SPEECH_REGION=         # Speech resource region, e.g. eastus
 FAL_KEY=                     # FLUX, Recraft, Kling, Veo, MiniMax video
 MINIMAX_API_KEY=             # MiniMax first-party image + MiniMax H3 video generation
 ATLASCLOUD_API_KEY=          # Atlas Cloud image/video gateway
+BEATAPI_API_KEY=             # BeatAPI image/video gateway (Muse Video 2, Seedance 2.6, HappyWan, Muse Image 2, Nano Banana 3)
 
 # 3D ASSETS
 MESHY_API_KEY=               # Meshy text/image/multi-image-to-3D GLB assets (prepaid credits)
@@ -632,6 +633,53 @@ suffixes or parameter names as interchangeable.
 Inspect `get_info()["model_catalog"]` for exact IDs, operations, media shapes,
 durations, and resolutions. Prices are estimates sourced from each model's
 machine-readable Atlas page and should be reconfirmed before a paid batch.
+
+---
+
+### BeatAPI — Multi-Model Image and Video Gateway
+
+**Tools:** `beatapi_video`, `beatapi_image`
+**Env vars:** `BEATAPI_API_KEY`, optional `BEATAPI_BASE_URL` (default `https://api.beatapi.io`, Asia route `https://api-asia.beatapi.io`)
+**Skill:** `.agents/skills/beatapi/SKILL.md`
+
+BeatAPI provides one API key and one prepaid USD balance across asynchronous
+video and image models (`POST /v1/videos/tasks`, `POST /v1/images/tasks`,
+`GET /v1/tasks/{task_id}`, and native local uploads via `POST /v1/files`).
+
+The bare `happywan` model ID keeps its existing fal route. To use HappyWan
+through BeatAPI, set `hosting_provider: beatapi` in `video_selector` or call
+`beatapi_video` directly.
+
+#### Setup
+
+1. Create an API key at [beatapi.io/dashboard/apikeys](https://beatapi.io/dashboard/apikeys).
+2. Review live model rates and add prepaid USD balance at [beatapi.io/pricing](https://beatapi.io/pricing).
+3. Add to `.env`:
+   ```bash
+   BEATAPI_API_KEY=your-key-here
+   # Optional Asia-optimized endpoint:
+   # BEATAPI_BASE_URL=https://api-asia.beatapi.io
+   ```
+
+#### Cataloged Models and Pricing
+
+| Model | Tool | Operations / Modes | Key limits | Published rate (USD) |
+|---|---|---|---|---|
+| `muse-video-2` (default video) | `beatapi_video` | text, reference, edit, extend | 720p; 4–30s (or up to 10 `scenes` ≤300s); native audio; up to 20 refs; no first/last frames | $0.01/sec |
+| `seedance-2.6` | `beatapi_video` | text, image, first/last frame, reference, edit, extend | 720p / 1080p / 4K; 4–30s; native audio; up to 30 img / 10 vid / 10 audio refs | $0.196281/s (720p), $0.484623/s (1080p), $0.78165/s (4K); v2v adds reference video seconds |
+| `happywan` | `beatapi_video` | text, image, first/last frame, reference, edit, extend | 480p / 720p / 1080p; 4–45s; native audio; up to 50 img / 10 vid / 10 audio refs | $0.0353/s (480p), $0.0706/s (720p), $0.1412/s (1080p) (output + reference video seconds) |
+| `muse-image-2` (default image) | `beatapi_image` | generate, edit | Fixed native size (`auto`, `1:1`, `16:9`, `9:16`, `4:3`, `3:4`); up to 10 reference images | $0.008/image |
+| `nano-banana-3` | `beatapi_image` | generate, edit, upscale, decompose | 1K–8K; up to 14 images; transparent PNG; lossless upscale; RGBA layer split | Token-billed; est. $0.022848 (1K), $0.034272 (2K), $0.077112 (4K), $0.231336 (8K) |
+
+#### Notes
+
+- Request schemas and rates are pinned in `tools/provider_contracts/beatapi_models.json` from BeatAPI's live catalog (`https://api.beatapi.io/v1/media/models` and `https://api.beatapi.io/v1/pricing`). Inspect `get_info()["model_catalog"]` and reconfirm rates at [beatapi.io/pricing](https://beatapi.io/pricing) before large runs.
+- Invalid `duration`, `resolution`, or `aspect_ratio` values fail closed before billing and list the allowed choices; nothing is clamped silently.
+- Paid task submissions are never retried automatically (`RetryPolicy(max_retries=0)`). Accepted tasks persist `task_id` into `data.resume_job` (and optional `job_path`) so timed-out polls or interrupted downloads can recover via poll-only `resume_job` without double-charging.
+- Local image, video, and audio inputs are uploaded natively to BeatAPI `POST /v1/files`; `dry_run: true` and `estimate_cost()` never upload files or submit jobs.
+- Full API reference: [beatapi.io/docs](https://beatapi.io/docs).
+
+> **Free tier:** None for these media models; BeatAPI image and video tasks draw from a prepaid USD balance. Failed video tasks are refunded automatically (`data.usage.credits_refunded`).
 
 ---
 
@@ -1634,6 +1682,7 @@ These tools require only FFmpeg or Python packages — no GPU, no API key.
 | **fish.audio** | `FISH_AUDIO_API_KEY` | `fish_audio_tts` | Free tier (s2.1-pro-free) + paid |
 | **fal.ai** | `FAL_KEY` | `flux_image`, `recraft_image`, `kling_video`, `veo_video`, `seedance_video`, `gemini_omni_fal`, `minimax_fal_video` | Pay-as-you-go |
 | **Atlas Cloud** | `ATLASCLOUD_API_KEY` | `atlas_image`, `atlas_video` | Pay-as-you-go |
+| **BeatAPI** | `BEATAPI_API_KEY` | `beatapi_image`, `beatapi_video` | Prepaid USD (video from $0.01/s; image from $0.008) |
 | **Meshy** | `MESHY_API_KEY` | `meshy_3d` | Prepaid credits (5–30 per asset) |
 | **Kling Official** | `KLING_API_KEY` | `kling_official_video`, `kling_official_image`, `kling_tts`, `kling_avatar`, `kling_lip_sync` | Pay-as-you-go |
 | **Volcengine Ark** | `ARK_API_KEY` | `seedance_ark` | Pay-as-you-go |
@@ -1659,8 +1708,8 @@ How many providers cover each capability:
 
 | Capability | Cloud Providers | Local Providers | Free Options |
 |-----------|----------------|-----------------|--------------|
-| **Image Generation** | FLUX, Kling Official, Grok, Google Imagen, GPT Image 2, Recraft | Local Diffusion | Pexels, Pixabay (stock) |
-| **Video Generation** | Grok, Kling Official, fal.ai, Seedance via Volcengine Ark, Runway, Veo, Gemini Omni, Higgsfield, MiniMax, Pika H3 Flex, HeyGen, Tencent Hunyuan, ComfyUI Partner Nodes | WAN, Hunyuan, CogVideo, LTX, ComfyUI WAN, ComfyUI MiniMax H3 | Pexels, Pixabay (stock) |
+| **Image Generation** | FLUX, Kling Official, Grok, Google Imagen, GPT Image 2, Recraft, BeatAPI | Local Diffusion | Pexels, Pixabay (stock) |
+| **Video Generation** | Grok, Kling Official, fal.ai, Seedance via Volcengine Ark, Runway, Veo, Gemini Omni, Higgsfield, MiniMax, Pika H3 Flex, BeatAPI, HeyGen, Tencent Hunyuan, ComfyUI Partner Nodes | WAN, Hunyuan, CogVideo, LTX, ComfyUI WAN, ComfyUI MiniMax H3 | Pexels, Pixabay (stock) |
 | **Text-to-Speech** | Azure AI Speech, ElevenLabs, fish.audio, Google TTS, Kling Official, OpenAI | Piper | Piper, Google free tier, ElevenLabs free tier, Azure free tier, fish.audio s2.1-pro-free |
 | **Music Generation** | ElevenLabs, Suno, Google Lyria | — | ElevenLabs free tier |
 | **Post-Production** | — | FFmpeg (compose, stitch, trim, mix, enhance, grade) | All free |
