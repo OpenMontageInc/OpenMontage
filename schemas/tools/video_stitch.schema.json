@@ -37,7 +37,7 @@
     "auto_normalize": {
       "type": "boolean",
       "default": false,
-      "description": "Re-encode clips to a common format before concatenation if they have mismatched properties"
+      "description": "Re-encode clips before concatenation, including when their video time bases differ"
     },
     "target_resolution": {
       "type": "string",

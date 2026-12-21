@@ -89,7 +89,7 @@ class VideoStitch(BaseTool):
             "auto_normalize": {
                 "type": "boolean",
                 "default": False,
-                "description": "Re-encode clips to a common format before concat if they differ",
+                "description": "Re-encode clips before concat, including when their video time bases differ",
             },
             "target_resolution": {
                 "type": "string",
@@ -285,6 +285,7 @@ class VideoStitch(BaseTool):
                 info["height"] = stream.get("height")
                 info["video_codec"] = stream.get("codec_name")
                 info["pixel_format"] = stream.get("pix_fmt")
+                info["video_time_base"] = stream.get("time_base")
                 # Parse fps from r_frame_rate (e.g. "30/1")
                 rfr = stream.get("r_frame_rate", "0/1")
                 try:
@@ -322,7 +323,7 @@ class VideoStitch(BaseTool):
     # ------------------------------------------------------------------
 
     def _validate(self, inputs: dict[str, Any]) -> ToolResult:
-        """Check clip compatibility: resolution, fps, codec, audio format.
+        """Check clip compatibility: resolution, fps, video time base, codec, audio format.
 
         Returns a detailed report of mismatches.
         """
@@ -363,6 +364,7 @@ class VideoStitch(BaseTool):
             ("width", "resolution width"),
             ("height", "resolution height"),
             ("fps", "frame rate"),
+            ("video_time_base", "video time base"),
             ("video_codec", "video codec"),
             ("pixel_format", "pixel format"),
             ("audio_codec", "audio codec"),
@@ -478,8 +480,10 @@ class VideoStitch(BaseTool):
         if len(probes) < 2:
             return False
         ref = probes[0]
+        # The concat demuxer interprets later timestamps in the first stream's time base.
+        fields = ("width", "height", "fps", "video_codec", "audio_codec", "sample_rate", "video_time_base")
         for probe in probes[1:]:
-            for key in ("width", "height", "fps", "video_codec", "audio_codec", "sample_rate"):
+            for key in fields:
                 if ref.get(key) != probe.get(key) and ref.get(key) is not None:
                     return True
         return False
@@ -528,7 +532,8 @@ class VideoStitch(BaseTool):
             return ToolResult(
                 success=False,
                 error=(
-                    "Clips have mismatched properties (resolution/fps/codec). "
+                    "Clips have mismatched properties (resolution, frame rate, codec, "
+                    "sample rate, or video time base). "
                     "Set auto_normalize=true to re-encode to a common format, "
                     "or use a transition type other than 'cut'."
                 ),
