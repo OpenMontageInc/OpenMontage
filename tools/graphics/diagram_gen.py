@@ -28,7 +28,7 @@ from tools.base_tool import (
 )
 
 
-@functools.lru_cache(maxsize=None)
+@functools.lru_cache(maxsize=8)
 def _mmdc_major_version(mmdc_path: str) -> Optional[int]:
     """Return the installed mermaid-cli major version, or None if unknown."""
     try:

@@ -1,0 +1,6 @@
+{
+  "name": "candidate_hamming8",
+  "max_hamming": 8,
+  "safety_policy": "fail_closed_lexical_review",
+  "notes": "Example candidate threshold: wider dHash gate than baseline (max_hamming=6). Decision metrics stay identical on the synthetic set; threshold sweep shows the safe gap."
+}

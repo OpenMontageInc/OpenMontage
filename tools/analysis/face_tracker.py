@@ -203,42 +203,44 @@ class FaceTracker(BaseTool):
         frame_idx = 0
         sampled = 0
 
-        with mp_face.FaceDetection(
-            model_selection=1,  # 1 = full range (up to 5m), 0 = short range (up to 2m)
-            min_detection_confidence=confidence,
-        ) as detector:
-            while cap.isOpened():
-                ret, frame = cap.read()
-                if not ret:
-                    break
+        try:
+            with mp_face.FaceDetection(
+                model_selection=1,  # 1 = full range (up to 5m), 0 = short range (up to 2m)
+                min_detection_confidence=confidence,
+            ) as detector:
+                while cap.isOpened():
+                    ret, frame = cap.read()
+                    if not ret:
+                        break
 
-                if frame_idx % sample_interval == 0:
-                    sampled += 1
-                    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                    results = detector.process(rgb)
+                    if frame_idx % sample_interval == 0:
+                        sampled += 1
+                        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                        results = detector.process(rgb)
 
-                    if results.detections:
-                        # Use the highest-confidence detection
-                        det = max(
-                            results.detections,
-                            key=lambda d: d.score[0],
-                        )
-                        bbox = det.location_data.relative_bounding_box
-                        faces_data.append({
-                            "frame_index": frame_idx,
-                            "timestamp_seconds": round(frame_idx / video_fps, 3),
-                            "confidence": round(det.score[0], 3),
-                            "bbox": {
-                                "x": round(bbox.xmin, 4),
-                                "y": round(bbox.ymin, 4),
-                                "width": round(bbox.width, 4),
-                                "height": round(bbox.height, 4),
-                            },
-                        })
+                        if results.detections:
+                            # Use the highest-confidence detection
+                            det = max(
+                                results.detections,
+                                key=lambda d: d.score[0],
+                            )
+                            bbox = det.location_data.relative_bounding_box
+                            faces_data.append({
+                                "frame_index": frame_idx,
+                                "timestamp_seconds": round(frame_idx / video_fps, 3),
+                                "confidence": round(det.score[0], 3),
+                                "bbox": {
+                                    "x": round(bbox.xmin, 4),
+                                    "y": round(bbox.ymin, 4),
+                                    "width": round(bbox.width, 4),
+                                    "height": round(bbox.height, 4),
+                                },
+                            })
 
-                frame_idx += 1
+                    frame_idx += 1
 
-        cap.release()
+        finally:
+            cap.release()
 
         return {
             "video_width": video_w,
@@ -270,38 +272,40 @@ class FaceTracker(BaseTool):
         frame_idx = 0
         sampled = 0
 
-        while cap.isOpened():
-            ret, frame = cap.read()
-            if not ret:
-                break
+        try:
+            while cap.isOpened():
+                ret, frame = cap.read()
+                if not ret:
+                    break
 
-            if frame_idx % sample_interval == 0:
-                sampled += 1
-                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-                detected = cascade.detectMultiScale(
-                    gray, scaleFactor=1.1, minNeighbors=5, minSize=(60, 60)
-                )
+                if frame_idx % sample_interval == 0:
+                    sampled += 1
+                    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                    detected = cascade.detectMultiScale(
+                        gray, scaleFactor=1.1, minNeighbors=5, minSize=(60, 60)
+                    )
 
-                if len(detected) > 0:
-                    # Pick largest face
-                    areas = [w * h for (_, _, w, h) in detected]
-                    best_idx = areas.index(max(areas))
-                    x, y, w, h = detected[best_idx]
-                    faces_data.append({
-                        "frame_index": frame_idx,
-                        "timestamp_seconds": round(frame_idx / video_fps, 3),
-                        "confidence": 0.0,  # Haar doesn't provide confidence
-                        "bbox": {
-                            "x": round(x / video_w, 4),
-                            "y": round(y / video_h, 4),
-                            "width": round(w / video_w, 4),
-                            "height": round(h / video_h, 4),
-                        },
-                    })
+                    if len(detected) > 0:
+                        # Pick largest face
+                        areas = [w * h for (_, _, w, h) in detected]
+                        best_idx = areas.index(max(areas))
+                        x, y, w, h = detected[best_idx]
+                        faces_data.append({
+                            "frame_index": frame_idx,
+                            "timestamp_seconds": round(frame_idx / video_fps, 3),
+                            "confidence": 0.0,  # Haar doesn't provide confidence
+                            "bbox": {
+                                "x": round(x / video_w, 4),
+                                "y": round(y / video_h, 4),
+                                "width": round(w / video_w, 4),
+                                "height": round(h / video_h, 4),
+                            },
+                        })
 
-            frame_idx += 1
+                frame_idx += 1
 
-        cap.release()
+        finally:
+            cap.release()
 
         return {
             "video_width": video_w,

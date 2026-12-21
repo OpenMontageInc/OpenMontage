@@ -14,14 +14,20 @@ Design rules:
 from __future__ import annotations
 
 import json
+import os
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, Iterator
 
 from lib.paths import PROJECTS_DIR, REPO_ROOT  # single source of truth
 
 EVENTS_FILENAME = "events.jsonl"
+
+# Read the event tail in small blocks so a long-lived project with a huge
+# events.jsonl never materializes the whole file just to show the latest 250
+# entries on the board.
+_EVENT_TAIL_CHUNK_BYTES = 64 * 1024
 
 # Thread-level serialization only. Cross-PROCESS appends are unsynchronized
 # by design: single-line O_APPEND writes rarely tear, and read_events skips
@@ -95,12 +101,64 @@ def emit_event(project_dir: Path | str, payload: dict[str, Any]) -> None:
         pass
 
 
+def _iter_tail_lines_reversed(path: Path) -> Iterator[bytes]:
+    """Yield lines from the end of *path* without reading the whole file.
+
+    Lines are returned newest-first as raw bytes. A partial line spanning a
+    chunk boundary is carried into the next (earlier) chunk; trailing empty
+    lines are skipped by the caller.
+    """
+    with open(path, "rb") as handle:
+        handle.seek(0, os.SEEK_END)
+        position = handle.tell()
+        buffer = b""
+        while position > 0:
+            read_size = min(_EVENT_TAIL_CHUNK_BYTES, position)
+            position -= read_size
+            handle.seek(position)
+            buffer = handle.read(read_size) + buffer
+            lines = buffer.split(b"\n")
+            if position > 0:
+                buffer = lines[0]
+                complete = lines[1:]
+            else:
+                buffer = b""
+                complete = lines
+            for line in reversed(complete):
+                yield line
+
+
 def read_events(project_dir: Path | str, limit: Optional[int] = None) -> list[dict[str, Any]]:
-    """Read events for a project (oldest first). Tolerates malformed lines."""
+    """Read events for a project (oldest first). Tolerates malformed lines.
+
+    When ``limit`` is supplied, only the tail is scanned and retained, so the
+    memory cost is O(limit) regardless of how many events the project logged.
+    """
     path = Path(project_dir) / EVENTS_FILENAME
     if not path.exists():
         return []
-    events: list[dict[str, Any]] = []
+    if limit is not None and limit <= 0:
+        return []
+
+    if limit is not None:
+        events: list[dict[str, Any]] = []
+        try:
+            for raw_line in _iter_tail_lines_reversed(path):
+                raw_line = raw_line.strip()
+                if not raw_line:
+                    continue
+                try:
+                    events.append(json.loads(raw_line.decode("utf-8", errors="replace")))
+                except (json.JSONDecodeError, UnicodeError):
+                    continue
+                if len(events) >= limit:
+                    break
+        except OSError:
+            return []
+        events.reverse()
+        return events
+
+    events = []
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
             for line in f:
@@ -113,6 +171,4 @@ def read_events(project_dir: Path | str, limit: Optional[int] = None) -> list[di
                     continue
     except OSError:
         return []
-    if limit is not None:
-        return events[-limit:]
     return events

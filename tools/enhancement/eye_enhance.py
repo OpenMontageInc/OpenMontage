@@ -205,34 +205,36 @@ class EyeEnhance(BaseTool):
         frames_processed = 0
         frames_enhanced = 0
 
-        with mp_face_mesh.FaceMesh(
-            static_image_mode=False,
-            max_num_faces=1,
-            refine_landmarks=True,  # Enables iris landmarks (468-477)
-            min_detection_confidence=0.5,
-            min_tracking_confidence=0.5,
-        ) as face_mesh:
-            while cap.isOpened():
-                ret, frame = cap.read()
-                if not ret:
-                    break
+        try:
+            with mp_face_mesh.FaceMesh(
+                static_image_mode=False,
+                max_num_faces=1,
+                refine_landmarks=True,  # Enables iris landmarks (468-477)
+                min_detection_confidence=0.5,
+                min_tracking_confidence=0.5,
+            ) as face_mesh:
+                while cap.isOpened():
+                    ret, frame = cap.read()
+                    if not ret:
+                        break
 
-                frames_processed += 1
-                rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                results = face_mesh.process(rgb)
+                    frames_processed += 1
+                    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                    results = face_mesh.process(rgb)
 
-                if results.multi_face_landmarks:
-                    landmarks = results.multi_face_landmarks[0]
-                    frame = self._apply_eye_enhancements(
-                        frame, landmarks, width, height,
-                        operations, dark_intensity, brighten_intensity, sharpen_intensity,
-                    )
-                    frames_enhanced += 1
+                    if results.multi_face_landmarks:
+                        landmarks = results.multi_face_landmarks[0]
+                        frame = self._apply_eye_enhancements(
+                            frame, landmarks, width, height,
+                            operations, dark_intensity, brighten_intensity, sharpen_intensity,
+                        )
+                        frames_enhanced += 1
 
-                writer.write(frame)
+                    writer.write(frame)
 
-        cap.release()
-        writer.release()
+        finally:
+            cap.release()
+            writer.release()
 
         # Mux original audio back with FFmpeg
         cmd = [
@@ -452,55 +454,57 @@ class EyeEnhance(BaseTool):
         frames_processed = 0
         frames_enhanced = 0
 
-        while cap.isOpened():
-            ret, frame = cap.read()
-            if not ret:
-                break
+        try:
+            while cap.isOpened():
+                ret, frame = cap.read()
+                if not ret:
+                    break
 
-            frames_processed += 1
-            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-            faces = face_cascade.detectMultiScale(gray, 1.1, 5, minSize=(60, 60))
+                frames_processed += 1
+                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                faces = face_cascade.detectMultiScale(gray, 1.1, 5, minSize=(60, 60))
 
-            if len(faces) > 0:
-                # Use largest face
-                areas = [w * h for (_, _, w, h) in faces]
-                fi = areas.index(max(areas))
-                fx, fy, fw, fh = faces[fi]
+                if len(faces) > 0:
+                    # Use largest face
+                    areas = [w * h for (_, _, w, h) in faces]
+                    fi = areas.index(max(areas))
+                    fx, fy, fw, fh = faces[fi]
 
-                # Detect eyes within face region
-                face_roi_gray = gray[fy:fy + fh, fx:fx + fw]
-                eyes = eye_cascade.detectMultiScale(face_roi_gray, 1.1, 5, minSize=(20, 20))
+                    # Detect eyes within face region
+                    face_roi_gray = gray[fy:fy + fh, fx:fx + fw]
+                    eyes = eye_cascade.detectMultiScale(face_roi_gray, 1.1, 5, minSize=(20, 20))
 
-                for (ex, ey, ew, eh) in eyes:
-                    # Under-eye region: below the detected eye box
-                    under_y = fy + ey + eh
-                    under_h = max(5, int(eh * 0.4))
-                    under_x = fx + ex
-                    under_w = ew
+                    for (ex, ey, ew, eh) in eyes:
+                        # Under-eye region: below the detected eye box
+                        under_y = fy + ey + eh
+                        under_h = max(5, int(eh * 0.4))
+                        under_x = fx + ex
+                        under_w = ew
 
-                    if under_y + under_h <= height and under_x + under_w <= width:
-                        if "dark_circles" in operations:
-                            # Create soft mask for under-eye
-                            mask = np.zeros((height, width), dtype=np.float32)
-                            cv2.ellipse(
-                                mask,
-                                (under_x + under_w // 2, under_y + under_h // 2),
-                                (under_w // 2, under_h // 2),
-                                0, 0, 360, 1.0, -1,
-                            )
-                            mask = cv2.GaussianBlur(mask, (15, 15), 0)
+                        if under_y + under_h <= height and under_x + under_w <= width:
+                            if "dark_circles" in operations:
+                                # Create soft mask for under-eye
+                                mask = np.zeros((height, width), dtype=np.float32)
+                                cv2.ellipse(
+                                    mask,
+                                    (under_x + under_w // 2, under_y + under_h // 2),
+                                    (under_w // 2, under_h // 2),
+                                    0, 0, 360, 1.0, -1,
+                                )
+                                mask = cv2.GaussianBlur(mask, (15, 15), 0)
 
-                            lab = cv2.cvtColor(frame, cv2.COLOR_BGR2LAB).astype(np.float32)
-                            lab[:, :, 0] += mask * (25 * dark_intensity)
-                            lab[:, :, 0] = np.clip(lab[:, :, 0], 0, 255)
-                            frame = cv2.cvtColor(lab.astype(np.uint8), cv2.COLOR_LAB2BGR)
+                                lab = cv2.cvtColor(frame, cv2.COLOR_BGR2LAB).astype(np.float32)
+                                lab[:, :, 0] += mask * (25 * dark_intensity)
+                                lab[:, :, 0] = np.clip(lab[:, :, 0], 0, 255)
+                                frame = cv2.cvtColor(lab.astype(np.uint8), cv2.COLOR_LAB2BGR)
 
-                frames_enhanced += 1
+                    frames_enhanced += 1
 
-            writer.write(frame)
+                writer.write(frame)
 
-        cap.release()
-        writer.release()
+        finally:
+            cap.release()
+            writer.release()
 
         # Mux audio
         cmd = [

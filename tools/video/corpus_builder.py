@@ -699,42 +699,53 @@ def _extract_video_thumbs(
 
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
-        return [], {}
-
-    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
-    fps = float(cap.get(cv2.CAP_PROP_FPS) or 0)
-    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
-    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
-    duration = total / fps if fps > 0 else 0.0
-
-    if total < 2:
         cap.release()
         return [], {}
 
-    n = max(1, min(n_frames, total))
-    # Space positions at the midpoints of equal segments so we skip the
-    # first/last frame (often black or a splash).
-    positions = [int(round((i + 0.5) * total / n)) for i in range(n)]
+    try:
+        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        fps = float(cap.get(cv2.CAP_PROP_FPS) or 0)
+        width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+        height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
+        duration = total / fps if fps > 0 else 0.0
 
-    thumb_paths: list[Path] = []
-    captured: list = []
-    for idx, pos in enumerate(positions):
-        cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, min(pos, total - 1)))
-        ok, frame = cap.read()
-        if not ok or frame is None:
-            continue
-        dst = out_dir / f"frame_{idx:02d}.jpg"
-        cv2.imwrite(str(dst), frame, [int(cv2.IMWRITE_JPEG_QUALITY), 88])
-        thumb_paths.append(dst)
-        captured.append(frame)
-    cap.release()
+        if total < 2:
+            return [], {}
+
+        n = max(1, min(n_frames, total))
+        # Space positions at the midpoints of equal segments so we skip the
+        # first/last frame (often black or a splash).
+        positions = [int(round((i + 0.5) * total / n)) for i in range(n)]
+
+        thumb_paths: list[Path] = []
+        captured_count = 0
+        mid_slot = len(positions) // 2
+        first_gray = None
+        middle_gray = None
+        for idx, pos in enumerate(positions):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, min(pos, total - 1)))
+            ok, frame = cap.read()
+            if not ok or frame is None:
+                continue
+            dst = out_dir / f"frame_{idx:02d}.jpg"
+            cv2.imwrite(str(dst), frame, [int(cv2.IMWRITE_JPEG_QUALITY), 88])
+            thumb_paths.append(dst)
+            # Keep only the two grayscale frames needed for the motion
+            # estimate instead of retaining every full-resolution color frame.
+            if captured_count == 0 or captured_count == mid_slot:
+                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).astype(np.float32)
+                if captured_count == 0:
+                    first_gray = gray
+                if captured_count == mid_slot:
+                    middle_gray = gray
+            captured_count += 1
+    finally:
+        cap.release()
 
     motion = 0.0
-    if len(captured) >= 2:
+    if captured_count >= 2 and first_gray is not None and middle_gray is not None:
         import numpy as np
-        a = cv2.cvtColor(captured[0], cv2.COLOR_BGR2GRAY).astype(np.float32)
-        b = cv2.cvtColor(captured[len(captured) // 2], cv2.COLOR_BGR2GRAY).astype(np.float32)
-        motion = float(np.abs(a - b).mean())
+        motion = float(np.abs(first_gray - middle_gray).mean())
 
     return thumb_paths, {
         "width": width,

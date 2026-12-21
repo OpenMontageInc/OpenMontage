@@ -23,6 +23,7 @@ That intelligence lives in the corpus manager and retrieval skills.
 """
 from __future__ import annotations
 
+import gc
 from pathlib import Path
 from typing import Iterable, Sequence, Union
 
@@ -37,6 +38,11 @@ _PROCESSOR = None
 _DEVICE: str = "cpu"
 _MODEL_ID = "openai/clip-vit-base-patch32"
 
+# Bound batches so embedding a long frame list never decodes every full-size
+# image into RAM before the model runs.
+_IMAGE_BATCH_SIZE = 16
+_TEXT_BATCH_SIZE = 64
+
 
 def _load() -> None:
     """Load CLIP model and processor exactly once per process."""
@@ -50,6 +56,32 @@ def _load() -> None:
     _PROCESSOR = CLIPProcessor.from_pretrained(_MODEL_ID)
     _MODEL = CLIPModel.from_pretrained(_MODEL_ID).to(_DEVICE)
     _MODEL.eval()
+
+
+def unload_model() -> None:
+    """Drop the shared CLIP model/processor and release accelerator cache.
+
+    Long-lived processes (batch corpus builders, test workers) can call this
+    once indexing is finished instead of keeping several hundred MB of model
+    weights resident until exit. The next embed call lazily loads it again.
+    """
+    global _MODEL, _PROCESSOR, _DEVICE
+    _MODEL = None
+    _PROCESSOR = None
+    _DEVICE = "cpu"
+    gc.collect()
+    try:
+        import torch  # type: ignore
+
+        cuda = getattr(torch, "cuda", None)
+        if cuda is not None and cuda.is_available():
+            cuda.empty_cache()
+        mps = getattr(torch, "mps", None)
+        empty = getattr(mps, "empty_cache", None)
+        if callable(empty):
+            empty()
+    except Exception:
+        pass
 
 
 def model_info() -> dict:
@@ -75,12 +107,20 @@ def _as_feature_tensor(features):
     return features if pooled is None else pooled
 
 
-def embed_images(image_paths: Sequence[Union[str, Path]]) -> np.ndarray:
-    """Embed a list of image files into a (N, 512) float32 matrix.
+def _normalize_features(features) -> np.ndarray:
+    features = features / features.norm(dim=-1, keepdim=True).clamp_min(1e-8)
+    return features.detach().cpu().numpy().astype(np.float32, copy=False)
 
-    Each row is L2-normalised.
+
+def embed_images(image_paths: Sequence[Union[str, Path]]) -> np.ndarray:
+    """Embed image files into a (N, 512) float32 matrix.
+
+    Each row is L2-normalised. Images are decoded and encoded in bounded
+    batches and closed in a ``finally`` block so peak memory stays proportional
+    to ``_IMAGE_BATCH_SIZE`` rather than the whole input list.
     """
-    if not image_paths:
+    paths = list(image_paths)
+    if not paths:
         return np.zeros((0, 512), dtype=np.float32)
 
     import torch  # type: ignore
@@ -89,28 +129,38 @@ def embed_images(image_paths: Sequence[Union[str, Path]]) -> np.ndarray:
     _load()
     assert _MODEL is not None and _PROCESSOR is not None
 
-    images = []
-    for p in image_paths:
-        img = Image.open(str(p)).convert("RGB")
-        images.append(img)
-
-    inputs = _PROCESSOR(images=images, return_tensors="pt").to(_DEVICE)
-    with torch.no_grad():
-        features = _as_feature_tensor(_MODEL.get_image_features(**inputs))
-    features = features / features.norm(dim=-1, keepdim=True).clamp_min(1e-8)
-    arr = features.cpu().numpy().astype(np.float32, copy=False)
-    # Close PIL handles to avoid leaking file handles on Windows
-    for img in images:
-        img.close()
-    return arr
+    batches: list[np.ndarray] = []
+    for start in range(0, len(paths), _IMAGE_BATCH_SIZE):
+        images = []
+        try:
+            for path in paths[start:start + _IMAGE_BATCH_SIZE]:
+                source = Image.open(str(path))
+                try:
+                    images.append(source.convert("RGB"))
+                finally:
+                    close = getattr(source, "close", None)
+                    if callable(close):
+                        close()
+            inputs = _PROCESSOR(images=images, return_tensors="pt").to(_DEVICE)
+            with torch.no_grad():
+                features = _as_feature_tensor(_MODEL.get_image_features(**inputs))
+            batches.append(_normalize_features(features))
+        finally:
+            for img in images:
+                close = getattr(img, "close", None)
+                if callable(close):
+                    close()
+    return batches[0] if len(batches) == 1 else np.concatenate(batches, axis=0)
 
 
 def embed_texts(texts: Sequence[str]) -> np.ndarray:
-    """Embed a list of text strings into a (N, 512) float32 matrix.
+    """Embed text strings into a (N, 512) float32 matrix.
 
-    Each row is L2-normalised.
+    Each row is L2-normalised. Text runs in bounded batches to avoid giant
+    padded token tensors on large inputs.
     """
-    if not texts:
+    items = list(texts)
+    if not items:
         return np.zeros((0, 512), dtype=np.float32)
 
     import torch  # type: ignore
@@ -118,21 +168,25 @@ def embed_texts(texts: Sequence[str]) -> np.ndarray:
     _load()
     assert _MODEL is not None and _PROCESSOR is not None
 
-    # Empty strings break the processor — substitute a placeholder so
-    # the alignment with caller indices stays intact.
-    safe_texts = [t if t and t.strip() else "untitled" for t in texts]
-
-    inputs = _PROCESSOR(
-        text=safe_texts,
-        return_tensors="pt",
-        padding=True,
-        truncation=True,
-        max_length=77,
-    ).to(_DEVICE)
-    with torch.no_grad():
-        features = _as_feature_tensor(_MODEL.get_text_features(**inputs))
-    features = features / features.norm(dim=-1, keepdim=True).clamp_min(1e-8)
-    return features.cpu().numpy().astype(np.float32, copy=False)
+    batches: list[np.ndarray] = []
+    for start in range(0, len(items), _TEXT_BATCH_SIZE):
+        # Empty strings break the processor — substitute a placeholder so
+        # the alignment with caller indices stays intact.
+        safe_texts = [
+            t if t and t.strip() else "untitled"
+            for t in items[start:start + _TEXT_BATCH_SIZE]
+        ]
+        inputs = _PROCESSOR(
+            text=safe_texts,
+            return_tensors="pt",
+            padding=True,
+            truncation=True,
+            max_length=77,
+        ).to(_DEVICE)
+        with torch.no_grad():
+            features = _as_feature_tensor(_MODEL.get_text_features(**inputs))
+        batches.append(_normalize_features(features))
+    return batches[0] if len(batches) == 1 else np.concatenate(batches, axis=0)
 
 
 def pool_frames(frame_embeddings: np.ndarray) -> np.ndarray:

@@ -14,6 +14,7 @@ from .errors import KlingAPIError
 
 _CACHE: dict[tuple[tuple[str, str], ...], dict[str, Any]] = {}
 _LAST_QUERY_AT = 0.0
+_MAX_CACHE_ENTRIES = 32
 
 
 def reset_account_usage_cache() -> None:
@@ -85,6 +86,11 @@ def get_account_costs(
         "cached": False,
         "throttle_status": "fresh",
     }
+    if key not in _CACHE and len(_CACHE) >= _MAX_CACHE_ENTRIES:
+        oldest_key = min(
+            _CACHE, key=lambda cache_key: float(_CACHE[cache_key].get("fetched_at", 0.0))
+        )
+        _CACHE.pop(oldest_key, None)
     _CACHE[key] = {"fetched_at": timestamp, "payload": payload}
     _LAST_QUERY_AT = timestamp
     return payload

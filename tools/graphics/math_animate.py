@@ -306,114 +306,117 @@ class MathAnimate(BaseTool):
 
         # Write scene code to temp file
         work_dir = Path(tempfile.mkdtemp(prefix="manim_"))
-        scene_file = work_dir / "scene.py"
-        scene_file.write_text(scene_code, encoding="utf-8")
-
-        # Build Manim CLI command
-        cmd = ["manim"]
-
-        # Quality flag
-        preset = QUALITY_PRESETS.get(quality, QUALITY_PRESETS["medium"])
-        for flag_part in preset["flag"].split():
-            cmd.append(flag_part)
-
-        # Format
-        if output_format == "gif":
-            cmd.append("--format")
-            cmd.append("gif")
-        elif output_format == "webm":
-            cmd.append("--format")
-            cmd.append("webm")
-        elif output_format == "png":
-            cmd.append("-s")  # save last frame as PNG
-
-        # Transparent background
-        if transparent:
-            cmd.append("--transparent")
-
-        # Background color
-        if bg_color:
-            cmd.extend(["--background_color", bg_color])
-
-        # Disable window preview (headless rendering)
-        cmd.append("--disable_caching")
-
-        # Extra args
-        cmd.extend(extra_args)
-
-        # Scene file and class name
-        cmd.append(str(scene_file))
-        cmd.append(scene_name)
-
-        # Execute Manim
         try:
-            proc = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=300,  # 5 min timeout
-                cwd=str(work_dir),
-            )
-        except subprocess.TimeoutExpired:
+            scene_file = work_dir / "scene.py"
+            scene_file.write_text(scene_code, encoding="utf-8")
+
+            # Build Manim CLI command
+            cmd = ["manim"]
+
+            # Quality flag
+            preset = QUALITY_PRESETS.get(quality, QUALITY_PRESETS["medium"])
+            for flag_part in preset["flag"].split():
+                cmd.append(flag_part)
+
+            # Format
+            if output_format == "gif":
+                cmd.append("--format")
+                cmd.append("gif")
+            elif output_format == "webm":
+                cmd.append("--format")
+                cmd.append("webm")
+            elif output_format == "png":
+                cmd.append("-s")  # save last frame as PNG
+
+            # Transparent background
+            if transparent:
+                cmd.append("--transparent")
+
+            # Background color
+            if bg_color:
+                cmd.extend(["--background_color", bg_color])
+
+            # Disable window preview (headless rendering)
+            cmd.append("--disable_caching")
+
+            # Extra args
+            cmd.extend(extra_args)
+
+            # Scene file and class name
+            cmd.append(str(scene_file))
+            cmd.append(scene_name)
+
+            # Execute Manim
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    timeout=300,  # 5 min timeout
+                    cwd=str(work_dir),
+                )
+            except subprocess.TimeoutExpired:
+                self._cleanup(work_dir)
+                return ToolResult(
+                    success=False,
+                    error=f"Manim render timed out after 300s. Try 'low' or 'preview' quality.",
+                )
+
+            if proc.returncode != 0:
+                error_msg = proc.stderr or proc.stdout or "Unknown error"
+                # Extract the most useful part of the error
+                lines = error_msg.strip().split("\n")
+                # Look for the actual error (skip Manim header/progress)
+                error_lines = [l for l in lines if "Error" in l or "error" in l or "Traceback" in l]
+                if error_lines:
+                    error_msg = "\n".join(lines[lines.index(error_lines[0]):])
+                self._cleanup(work_dir)
+                return ToolResult(
+                    success=False,
+                    error=f"Manim render failed:\n{error_msg}",
+                    data={"full_stderr": proc.stderr, "full_stdout": proc.stdout},
+                )
+
+            # Find the output file
+            rendered_file = self._find_output(work_dir, scene_name, output_format)
+            if not rendered_file:
+                self._cleanup(work_dir)
+                return ToolResult(
+                    success=False,
+                    error=f"Render succeeded but output file not found. Manim output:\n{proc.stdout}",
+                )
+
+            # Move to desired output path
+            if output_path:
+                final_path = Path(output_path)
+            else:
+                ext = rendered_file.suffix
+                final_path = Path(f"manim_{scene_name}{ext}")
+
+            final_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(str(rendered_file), str(final_path))
+
+            # Get video info
+            video_info = self._probe_output(final_path)
+
+            # Cleanup temp directory
             self._cleanup(work_dir)
-            return ToolResult(
-                success=False,
-                error=f"Manim render timed out after 300s. Try 'low' or 'preview' quality.",
-            )
 
-        if proc.returncode != 0:
-            error_msg = proc.stderr or proc.stdout or "Unknown error"
-            # Extract the most useful part of the error
-            lines = error_msg.strip().split("\n")
-            # Look for the actual error (skip Manim header/progress)
-            error_lines = [l for l in lines if "Error" in l or "error" in l or "Traceback" in l]
-            if error_lines:
-                error_msg = "\n".join(lines[lines.index(error_lines[0]):])
+            return ToolResult(
+                success=True,
+                data={
+                    "scene_name": scene_name,
+                    "quality": quality,
+                    "format": output_format,
+                    "output": str(final_path),
+                    "resolution": preset["resolution"],
+                    "fps": preset["fps"],
+                    **video_info,
+                },
+                artifacts=[str(final_path)],
+            )
+        finally:
             self._cleanup(work_dir)
-            return ToolResult(
-                success=False,
-                error=f"Manim render failed:\n{error_msg}",
-                data={"full_stderr": proc.stderr, "full_stdout": proc.stdout},
-            )
-
-        # Find the output file
-        rendered_file = self._find_output(work_dir, scene_name, output_format)
-        if not rendered_file:
-            self._cleanup(work_dir)
-            return ToolResult(
-                success=False,
-                error=f"Render succeeded but output file not found. Manim output:\n{proc.stdout}",
-            )
-
-        # Move to desired output path
-        if output_path:
-            final_path = Path(output_path)
-        else:
-            ext = rendered_file.suffix
-            final_path = Path(f"manim_{scene_name}{ext}")
-
-        final_path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(str(rendered_file), str(final_path))
-
-        # Get video info
-        video_info = self._probe_output(final_path)
-
-        # Cleanup temp directory
-        self._cleanup(work_dir)
-
-        return ToolResult(
-            success=True,
-            data={
-                "scene_name": scene_name,
-                "quality": quality,
-                "format": output_format,
-                "output": str(final_path),
-                "resolution": preset["resolution"],
-                "fps": preset["fps"],
-                **video_info,
-            },
-            artifacts=[str(final_path)],
-        )
 
     def _detect_scene_name(self, code: str) -> Optional[str]:
         """Extract Scene subclass name from code."""

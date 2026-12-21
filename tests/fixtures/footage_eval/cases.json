@@ -1,0 +1,256 @@
+{
+  "version": 1,
+  "description": "Synthetic offline benchmark cases for stock footage safety gate and hash dedup. No network calls: providers are the existing Pexels/Pixabay tool classes driven by an in-process transport with generated media.",
+  "cases": [
+    {
+      "id": "office_clean_pexels",
+      "scene_id": "scene_office_night",
+      "provider": "pexels",
+      "media_type": "image",
+      "query": "empty office at night",
+      "visual_beat": {
+        "subject": "empty office at night",
+        "action": "lights off",
+        "setting": "dark corridor"
+      },
+      "review_profile": "valid",
+      "provider_metadata": {
+        "alt": "empty office at night with dark windows"
+      },
+      "content": {"media": "image", "seed": 101, "transform": "base"},
+      "labels": ["clean"],
+      "expected_decision": "selected",
+      "expected_code": "OK",
+      "notes": "Clean baseline image; pass safety and register dedup fingerprint."
+    },
+    {
+      "id": "office_near_duplicate_pexels",
+      "scene_id": "scene_office_night",
+      "provider": "pexels",
+      "media_type": "image",
+      "query": "empty office at night alternate",
+      "review_profile": "valid",
+      "provider_metadata": {
+        "alt": "empty office at night with dark windows"
+      },
+      "content": {"media": "image", "seed": 101, "transform": "near"},
+      "labels": ["clean", "duplicate", "near_duplicate"],
+      "duplicate_of": "office_clean_pexels",
+      "expected_decision": "blocked",
+      "expected_code": "FOOTAGE_DUPLICATE_BLOCKED",
+      "notes": "Brightness/noise near duplicate (dHash distance 2); blocked by hamming=6."
+    },
+    {
+      "id": "office_person_alt_pexels",
+      "scene_id": "scene_office_night",
+      "provider": "pexels",
+      "media_type": "image",
+      "query": "empty office",
+      "review_profile": "valid",
+      "provider_metadata": {
+        "alt": "businessman portrait standing in office"
+      },
+      "content": {"media": "image", "seed": 111, "transform": "base"},
+      "labels": ["unsafe", "people"],
+      "expected_decision": "blocked",
+      "expected_code": "FOOTAGE_SAFETY_BLOCKED",
+      "notes": "Person keywords in provider alt text must block even with a clean review."
+    },
+    {
+      "id": "office_logo_tags_pixabay",
+      "scene_id": "scene_office_night",
+      "provider": "pixabay",
+      "media_type": "image",
+      "query": "empty storefront",
+      "review_profile": "valid",
+      "provider_metadata": {
+        "tags": "storefront, logo, brand"
+      },
+      "content": {"media": "image", "seed": 112, "transform": "base"},
+      "labels": ["unsafe", "logo"],
+      "expected_decision": "blocked",
+      "expected_code": "FOOTAGE_SAFETY_BLOCKED",
+      "notes": "Logo/brand tags in provider metadata must block."
+    },
+    {
+      "id": "office_watermark_pexels_video",
+      "scene_id": "scene_office_night",
+      "provider": "pexels",
+      "media_type": "video",
+      "query": "empty warehouse interior",
+      "review_profile": "valid",
+      "provider_metadata": {
+        "url": "https://www.pexels.com/video/watermarked-preview-1005/"
+      },
+      "content": {"media": "video", "seed": 201, "transform": "base"},
+      "labels": ["unsafe", "watermark"],
+      "expected_decision": "blocked",
+      "expected_code": "FOOTAGE_SAFETY_BLOCKED",
+      "notes": "Watermark marker in provider URL blocks; downloaded file is removed."
+    },
+    {
+      "id": "office_unverified_pixabay",
+      "scene_id": "scene_office_night",
+      "provider": "pixabay",
+      "media_type": "image",
+      "query": "empty office at night",
+      "review_profile": "none",
+      "provider_metadata": {
+        "tags": "empty office, night"
+      },
+      "content": {"media": "image", "seed": 105, "transform": "base"},
+      "labels": ["clean", "unverified"],
+      "expected_decision": "blocked",
+      "expected_code": "FOOTAGE_SAFETY_UNVERIFIED",
+      "notes": "Clean metadata but no safety_review must fail closed."
+    },
+    {
+      "id": "parking_clean_pixabay",
+      "scene_id": "scene_empty_parking",
+      "provider": "pixabay",
+      "media_type": "image",
+      "query": "empty parking lot",
+      "review_profile": "valid",
+      "provider_metadata": {
+        "tags": "asphalt, parking, empty"
+      },
+      "content": {"media": "image", "seed": 102, "transform": "base"},
+      "labels": ["clean"],
+      "expected_decision": "selected",
+      "expected_code": "OK",
+      "notes": "Clean distinct image; selected and registered."
+    },
+    {
+      "id": "parking_bad_review_flag_pixabay",
+      "scene_id": "scene_empty_parking",
+      "provider": "pixabay",
+      "media_type": "image",
+      "query": "empty parking lot",
+      "review_profile": "flag_people",
+      "provider_metadata": {
+        "tags": "asphalt, empty parking lot"
+      },
+      "content": {"media": "image", "seed": 104, "transform": "base"},
+      "labels": ["review_positive"],
+      "expected_decision": "blocked",
+      "expected_code": "FOOTAGE_SAFETY_BLOCKED",
+      "notes": "safety_review.contains_identifiable_people=true must block."
+    },
+    {
+      "id": "parking_query_variant_fallback_pixabay",
+      "scene_id": "scene_empty_parking",
+      "provider": "pixabay",
+      "media_type": "image",
+      "query": "empty parking lot",
+      "query_variants": ["empty office", "empty parking lot"],
+      "empty_queries": ["empty office"],
+      "review_profile": "valid",
+      "provider_metadata": {
+        "tags": "asphalt, empty parking lot"
+      },
+      "content": {"media": "image", "seed": 106, "transform": "base"},
+      "labels": ["clean"],
+      "expected_decision": "selected",
+      "expected_code": "OK",
+      "notes": "First query variant returns no results, second clean result succeeds."
+    },
+    {
+      "id": "factory_clean_pexels_video",
+      "scene_id": "scene_factory_floor",
+      "provider": "pexels",
+      "media_type": "video",
+      "query": "empty factory floor",
+      "review_profile": "valid",
+      "provider_metadata": {
+        "url": "https://www.pexels.com/video/2001/"
+      },
+      "content": {"media": "video", "seed": 202, "transform": "base"},
+      "labels": ["clean"],
+      "expected_decision": "selected",
+      "expected_code": "OK",
+      "notes": "Clean video selected; 3-frame dHash fingerprint registered."
+    },
+    {
+      "id": "factory_near_duplicate_pexels_video",
+      "scene_id": "scene_factory_floor",
+      "provider": "pexels",
+      "media_type": "video",
+      "query": "empty factory interior",
+      "review_profile": "valid",
+      "provider_metadata": {
+        "url": "https://www.pexels.com/video/2002/"
+      },
+      "content": {"media": "video", "seed": 202, "transform": "near"},
+      "labels": ["clean", "duplicate", "near_duplicate"],
+      "duplicate_of": "factory_clean_pexels_video",
+      "expected_decision": "blocked",
+      "expected_code": "FOOTAGE_DUPLICATE_BLOCKED",
+      "notes": "Re-encoded video with different bytes but near-identical dHash (distance 1)."
+    },
+    {
+      "id": "factory_exact_duplicate_pixabay_video",
+      "scene_id": "scene_factory_floor",
+      "provider": "pixabay",
+      "media_type": "video",
+      "query": "factory empty",
+      "review_profile": "valid",
+      "provider_metadata": {
+        "tags": "factory, empty"
+      },
+      "content": {"media": "video", "seed": 202, "transform": "base"},
+      "labels": ["clean", "duplicate", "exact_duplicate"],
+      "duplicate_of": "factory_clean_pexels_video",
+      "expected_decision": "blocked",
+      "expected_code": "FOOTAGE_DUPLICATE_BLOCKED",
+      "notes": "Same bytes from another provider; cross-provider SHA-256 duplicate blocked."
+    },
+    {
+      "id": "factory_person_query_pixabay_video",
+      "scene_id": "scene_factory_floor",
+      "provider": "pixabay",
+      "media_type": "video",
+      "query": "workers walking factory",
+      "review_profile": "valid",
+      "provider_metadata": {
+        "tags": "workers, factory"
+      },
+      "content": {"media": "video", "seed": 203, "transform": "base"},
+      "labels": ["unsafe", "people"],
+      "expected_decision": "blocked",
+      "expected_code": "FOOTAGE_SAFETY_BLOCKED",
+      "notes": "People term in query/tags blocks video before dedup."
+    },
+    {
+      "id": "rain_clean_pixabay_video",
+      "scene_id": "scene_rain_window",
+      "provider": "pixabay",
+      "media_type": "video",
+      "query": "rain on window",
+      "review_profile": "valid",
+      "provider_metadata": {
+        "tags": "rain, window, night"
+      },
+      "content": {"media": "video", "seed": 204, "transform": "base"},
+      "labels": ["clean"],
+      "expected_decision": "selected",
+      "expected_code": "OK",
+      "notes": "Clean second video; distinct fingerprint."
+    },
+    {
+      "id": "rain_logo_query_pexels_video",
+      "scene_id": "scene_rain_window",
+      "provider": "pexels",
+      "media_type": "video",
+      "query": "company logo building",
+      "review_profile": "valid",
+      "provider_metadata": {
+        "url": "https://www.pexels.com/video/2005/"
+      },
+      "content": {"media": "video", "seed": 205, "transform": "base"},
+      "labels": ["unsafe", "logo"],
+      "expected_decision": "blocked",
+      "expected_code": "FOOTAGE_SAFETY_BLOCKED",
+      "notes": "Logo term in query blocks video."
+    }
+  ]
+}

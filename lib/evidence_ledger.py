@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +33,7 @@ class EvidenceLedgerError(Exception):
     """Ошибка работы с журналом claim-записей."""
 
 
+@lru_cache(maxsize=1)
 def _load_schema() -> dict[str, Any]:
     return json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
 

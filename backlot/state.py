@@ -128,7 +128,11 @@ def _collect_checkpoints(project_dir: Path) -> dict[str, dict]:
 
 
 def _collect_history(project_dir: Path) -> dict[str, list[dict]]:
-    """Archived checkpoint versions per stage (oldest first)."""
+    """Archived checkpoint status trail per stage (oldest first).
+
+    Only the status/timestamp pair is used by the stage rail, so retain those
+    two fields instead of every archived checkpoint's full artifact payload.
+    """
     history_dir = project_dir / "history"
     out: dict[str, list[dict]] = {}
     if not history_dir.is_dir():
@@ -138,7 +142,10 @@ def _collect_history(project_dir: Path) -> dict[str, list[dict]]:
         stage = m.group(1) if m else path.stem[len("checkpoint_"):]
         data = _read_json(path)
         if data is not None:
-            out.setdefault(stage, []).append(data)
+            out.setdefault(stage, []).append({
+                "status": data.get("status"),
+                "timestamp": data.get("timestamp"),
+            })
     return out
 
 
@@ -592,6 +599,171 @@ def _last_activity(project_dir: Path) -> float:
     return latest
 
 
+def _collect_checkpoint_headers(project_dir: Path) -> dict[str, dict]:
+    """Read only the tiny checkpoint header fields the library needs.
+
+    The full ``load_board_state`` keeps entire checkpoint payloads (including
+    inline artifacts) for the detail view. Library cards only need stage
+    status/order, so parse one checkpoint at a time and retain just the header
+    to keep memory bounded across projects with large checkpoints.
+    """
+    headers: dict[str, dict] = {}
+    for path in sorted(project_dir.glob("checkpoint_*.json")):
+        data = _read_json(path)
+        if data is None:
+            continue
+        stage = path.stem[len("checkpoint_"):]
+        headers[stage] = {
+            "status": data.get("status"),
+            "pipeline_type": data.get("pipeline_type"),
+            "timestamp": data.get("timestamp"),
+        }
+    return headers
+
+
+def _summary_stage_list(
+    pipeline_meta: dict[str, Any], checkpoints: dict[str, dict]
+) -> list[dict[str, Any]]:
+    """Stage names/statuses in rail order, without history or artifact payloads."""
+    rail: list[dict[str, Any]] = []
+    manifest_names = {s["name"] for s in pipeline_meta["stages"]}
+    for stage_def in pipeline_meta["stages"]:
+        name = stage_def["name"]
+        cp = checkpoints.get(name)
+        status = cp.get("status") if cp else "pending"
+        rail.append({
+            "name": name,
+            "status": status or "pending",
+            "undeclared": False,
+        })
+
+    canon = {name: i for i, name in enumerate(FALLBACK_STAGES)}
+    for name, cp in checkpoints.items():
+        if name in manifest_names:
+            continue
+        entry = {
+            "name": name,
+            "status": cp.get("status") or "unknown",
+            "undeclared": True,
+        }
+        pos = canon.get(name)
+        if pos is None:
+            rail.append(entry)
+            continue
+        insert_at = len(rail)
+        for i, existing in enumerate(rail):
+            existing_pos = canon.get(existing["name"])
+            if existing_pos is not None and existing_pos > pos:
+                insert_at = i
+                break
+        rail.insert(insert_at, entry)
+    return rail
+
+
+def _summary_render_entries(project_dir: Path) -> list[dict[str, Any]]:
+    """Video renders for a library card (same order as ``_scan_media``)."""
+    renders: list[dict[str, Any]] = []
+    renders_dir = project_dir / "renders"
+    try:
+        if renders_dir.is_dir():
+            for path in sorted(renders_dir.iterdir()):
+                if path.suffix.lower() in MEDIA_VIDEO_EXT and path.is_file():
+                    stat = path.stat()
+                    renders.append({
+                        "path": _rel(project_dir, path),
+                        "size": stat.st_size,
+                        "mtime": stat.st_mtime,
+                    })
+        for path in sorted(project_dir.glob("*.mp4")):
+            stat = path.stat()
+            renders.append({
+                "path": _rel(project_dir, path),
+                "size": stat.st_size,
+                "mtime": stat.st_mtime,
+                "at_root": True,
+            })
+    except OSError:
+        pass
+    renders.sort(key=lambda item: item.get("mtime", 0), reverse=True)
+    return renders
+
+
+def _summary_poster(
+    project_dir: Path,
+    scene_plan: Optional[dict],
+    renders: list[dict[str, Any]],
+) -> Optional[str]:
+    """Best poster for a library card without building the full storyboard.
+
+    Mirrors ``_find_poster``'s priority: an existing storyboard image visual,
+    then snapshots, then common image homes, then the newest video render.
+    """
+    if scene_plan and isinstance(scene_plan.get("scenes"), list):
+        manifest = _read_json(project_dir / "artifacts" / "asset_manifest.json") or {}
+        manifest_assets = manifest.get("assets") or []
+        assets_by_scene: dict[str, list[dict]] = {}
+        for asset in manifest_assets:
+            if not isinstance(asset, dict):
+                continue
+            entry = _asset_entry(project_dir, asset)
+            scene_id = entry.get("scene_id")
+            key = str(scene_id) if scene_id is not None else ""
+            assets_by_scene.setdefault(key, []).append(entry)
+
+        for scene in scene_plan["scenes"]:
+            if not isinstance(scene, dict):
+                continue
+            scene_id = scene.get("id")
+            key = str(scene_id) if scene_id is not None else ""
+            scene_assets = assets_by_scene.get(key, [])
+            visuals = [
+                a for a in scene_assets
+                if a.get("type") in ("image", "video", "diagram", "animation")
+            ]
+            renderable = [a for a in visuals if a.get("renderable")]
+            missing = [
+                a for a in visuals
+                if not a.get("exists") and a.get("type") in ("image", "video", "diagram")
+            ]
+            visual = (
+                renderable[-1] if renderable
+                else missing[-1] if missing
+                else _find_scene_snapshot(project_dir, key)
+            )
+            if (
+                visual
+                and visual.get("exists")
+                and visual.get("type") == "image"
+            ):
+                return visual.get("path")
+
+    for dirname in ("snapshots", "verify"):
+        directory = project_dir / dirname
+        if not directory.is_dir():
+            continue
+        try:
+            for path in sorted(directory.iterdir()):
+                if path.is_file() and path.suffix.lower() in MEDIA_IMAGE_EXT:
+                    return _rel(project_dir, path)
+        except OSError:
+            continue
+
+    for rel_dir in ("assets/images", "assets/frames", "exports", "assets", "."):
+        directory = (project_dir / rel_dir) if rel_dir != "." else project_dir
+        if not directory.is_dir():
+            continue
+        try:
+            for path in sorted(directory.iterdir()):
+                if path.is_file() and path.suffix.lower() in MEDIA_IMAGE_EXT:
+                    return _rel(project_dir, path)
+        except OSError:
+            continue
+
+    if renders:
+        return renders[0]["path"]
+    return None
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
@@ -684,28 +856,69 @@ def series_from_disk(project_dir: Path) -> Optional[str]:
 
 
 def summarize_project(project_dir: Path) -> dict[str, Any]:
-    """Cheap library-card summary (no full artifact parse of big files)."""
-    state = load_board_state(project_dir)
-    active = next((s for s in state["stages"] if s["status"] in ("in_progress", "awaiting_human")), None)
-    done = [s for s in state["stages"] if s["status"] == "completed"]
+    """Cheap library-card summary (no full artifact/event/history parse).
+
+    Library listings call this once per project. Parsing the full board state
+    (all canonical artifacts, archived history, up to 250 events, storyboard)
+    was both slow and memory-heavy for projects with large logs. Card data is
+    derived directly from the marker, checkpoint headers, scene plan, and
+    filesystem metadata instead.
+    """
+    project_dir = Path(project_dir)
+    project_id = project_dir.name
+
+    marker = _read_json(project_dir / "project.json") or {}
+    title = marker.get("title")
+    if not title:
+        meta_json = _read_json(project_dir / "meta.json") or {}
+        title = meta_json.get("name") or project_id.replace("-", " ").title()
+
+    checkpoints = _collect_checkpoint_headers(project_dir)
+    pipeline_type = marker.get("pipeline_type")
+    if not pipeline_type:
+        for cp in checkpoints.values():
+            pt = cp.get("pipeline_type")
+            if pt and pt != "unknown":
+                pipeline_type = pt
+                break
+    pipeline_meta = _load_pipeline_meta(pipeline_type)
+    stages = _summary_stage_list(pipeline_meta, checkpoints)
+    active = next(
+        (s for s in stages if s["status"] in ("in_progress", "awaiting_human")),
+        None,
+    )
+    done = [s for s in stages if s["status"] == "completed"]
+
+    scene_plan = _read_json(project_dir / "artifacts" / "scene_plan.json")
+    scenes = scene_plan.get("scenes") if isinstance(scene_plan, dict) else None
+    if isinstance(scenes, list):
+        scene_count = sum(1 for scene in scenes if isinstance(scene, dict))
+    else:
+        scene_count = 0
+
+    renders = _summary_render_entries(project_dir)
+    last_activity = _last_activity(project_dir)
+    import time
+    now = time.time()
+
     return {
-        "project_id": state["project_id"],
-        "title": state["title"],
-        "series": state["series"],
-        "pipeline_type": state["pipeline"]["pipeline_type"],
-        "has_pipeline_state": state["has_pipeline_state"],
-        "poster": state["poster"],
-        "live": state["live"],
-        "last_activity": state["last_activity"],
+        "project_id": project_id,
+        "title": title,
+        "series": _series_of(marker),
+        "pipeline_type": pipeline_meta["pipeline_type"],
+        "has_pipeline_state": bool(checkpoints),
+        "poster": _summary_poster(project_dir, scene_plan, renders),
+        "live": bool(last_activity and (now - last_activity) < LIVE_WINDOW_SECONDS),
+        "last_activity": last_activity,
         "active_stage": active["name"] if active else None,
         "awaiting_human": bool(active and active["status"] == "awaiting_human"),
         "stage_states": [
             {"name": s["name"], "status": s["status"]}
-            for s in state["stages"] if not s.get("undeclared")
+            for s in stages if not s.get("undeclared")
         ],
         "completed_count": len(done),
-        "render_count": len(state["media"]["renders"]),
-        "scene_count": len((state["storyboard"] or {}).get("scenes", [])),
+        "render_count": len(renders),
+        "scene_count": scene_count,
     }
 
 

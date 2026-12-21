@@ -17,6 +17,53 @@
 
 ---
 
+## 2026-12-18 (сеанс 6) — Kaggle CPU-fallback для видео и свежий статус GPU-очереди (ветка `track/kaggle-cpu-fallback`)
+
+### Сделано
+- Проверен CPU-обход видео: ядро `forts845/om-kaggle-cpu-video-animatediff` (`enable_gpu: false`), модель `ByteDance/AnimateDiff-Lightning` 4-step + `emilianJR/epiCRealism`, 16 кадров 256×256 8 fps, 4 шага → `COMPLETE` за 367.6 с (~6.1 мин, инференс ~255 с); MP4 36 354 байта (2.0 с, H.264) и GIF скачаны через `kaggle kernels output` в `projects/kaggle-live-smoke/assets/video/`. 1-секундный вариант (8 кадров) завершился за 248.9 с. Качество ниже GPU-пути (256×256, без звука), 5 с при 8 fps ≈ 12+ мин — за лимитом ~10 мин.
+- Свежая проверка GPU-очереди: `forts845/om-kaggle-queue-check` (T4) оставался `QUEUED` 1995 с (33.3 мин) на 18:17 UTC; затем удалён. `kaggle quota`: GPU 0.00h used / 30.00h remaining.
+- Сравнение CPU-fallback vs ожидание GPU, оценка сроков очереди по обсуждениям Kaggle и рекомендация: `docs/KAGGLE_CPU_VS_GPU_DECISION.md`.
+- `logs/kaggle_usage.jsonl` дополнен реальными записями: CPU video `complete` (gpu_hours 0.0) и GPU queue probe `failed` (gpu_hours 0.0), без mock.
+- `tools/graphics/kaggle_image.py` и `tools/graphics/kaggle_video.py` не изменялись; дефолтный провайдер не переключался. Обновлён `BLOCKERS.md`.
+- Коммиты в `track/kaggle-cpu-fallback` (запушены; `main` не трогался): `b240b3e`, `2f0e716`.
+
+### Далее
+- Решение пользователя: ждать GPU (или phone/face verification) либо явно разрешить временный CPU-fallback.
+
+### Заблокировано
+- GPU-очередь Kaggle (33+ мин QUEUED), см. `BLOCKERS.md`.
+
+## 2026-12-18 (сеанс 5) — Kaggle GPU QUEUED: рабочий CPU-ноутбук (ветка `track/kaggle-notebook-fix`, влито в main)
+
+### Сделано
+- Изучены причины `QUEUED` (Kaggle Product Feedback 766456/766023): глобальная перегрузка очереди GPU; для API-ядер `Queued` — ожидание VM. Проверены удаление/переотправка, разные GPU (`NvidiaTeslaT4`, `NvidiaL4`, `NvidiaL4X1`, `A100/H100/RtxPro6000`), notebook vs script, интерактивная сессия — всё остаётся `QUEUED` >5 мин (до 19+ мин).
+- Получен рабочий ноутбук на CPU: ядро `forts845/om-kaggle-cpu-gen` завершилось `COMPLETE` (ожидание ~24 с, выполнение ~2.5 мин), сгенерировало реальное изображение 512×512 через `stabilityai/sd-turbo` (1 шаг) и манифест. Артефакт скачан в `projects/kaggle-live-smoke/assets/images/cpu_generated.png` (388 933 байта, 512×512 RGB).
+- Подробности и ссылки: `docs/KAGGLE_NOTEBOOK_WORKAROUND.md`.
+- GPU `kaggle_image`/`kaggle_video` по-прежнему упираются в очередь Kaggle; для GPU-пути нужно дождаться слота или phone/face verification (действие человека).
+- Коммиты в `track/kaggle-notebook-fix` (запушены и влиты в `main` через `--no-ff`): `651446f`, `3832d9e`, merge `ae6f5e1`.
+
+### Далее
+- При освобождении GPU-очереди повторить `scripts/kaggle_live_smoke.py`; для немедленной генерации использовать CPU-путь (sd-turbo).
+
+### Заблокировано
+- GPU-очередь Kaggle (`QUEUED` >5 мин), см. `BLOCKERS.md`.
+
+## 2026-12-18 (сеанс 4) — GOAL_KAGGLE_LIVE: проверка статуса (ветка `track/kaggle-live-check`, влито в main)
+
+### Сделано
+- Проверено выполнение `scripts/kaggle_live_smoke.py`: запуск 2026-12-11 завершился `FAIL` (Kaggle CLI отклонил авторизацию), затем 2026-12-16 после исправления auth ядра были переотправлены и оставались `QUEUED`.
+- `scripts/kaggle_live_smoke.py` запущен повторно 2026-12-18: авторизация и `kaggle kernels push` прошли, mock не использовался, но оба ядра (`forts845/om-kaggle-flux-image`, `forts845/om-kaggle-ltx-video`) остались в статусе `KernelWorkerStatus.QUEUED` и не достигли терминального статуса за 180 с опроса на инструмент → `FAIL` по таймауту очереди. Квота Kaggle не расходовалась (GPU 0.00h used / 30.00h remaining).
+- `logs/kaggle_usage.jsonl`: 15 записей, все `failed` (13 старых от 2026-12-09 с пустым slug + 2 новых от 2026-12-18 со slug `forts845/om-kaggle-flux-image` и `forts845/om-kaggle-ltx-video`, причина — таймаут `QUEUED`). Записей `mock` и успешных (`complete`) нет; реальные ассеты через Kaggle не сгенерированы.
+- `docs/KAGGLE_LIVE_REPORT.md` обновлён; причина отказа без секретов зафиксирована в `BLOCKERS.md`.
+- Трек B (тестовая генерация) не выполнялся, так как smoke не прошёл; следующая тема из `queue/topics.yaml` не запускалась.
+- Коммиты в `track/kaggle-live-check` (запушены и влиты в `main` через `--no-ff`): `c30bd34` (smoke report), `6e80ef3` (PROGRESS/BLOCKERS), merge `de4984e`.
+
+### Далее
+- Дождаться, пока GPU-планировщик Kaggle запустит ядра (или проверить очередь/аккаунт на стороне Kaggle); затем `scripts/kaggle_wait.py` / `kaggle kernels status` и при `COMPLETE` повторить трек B.
+
+### Заблокировано
+- Живой Kaggle: ядра smoke остаются `QUEUED` (см. `BLOCKERS.md`, запись 2026-12-18).
+
 ## 2026-12-18 (сеанс 3) — внедрение выбранных предложений по подбору футажа и редакционным гейтам
 
 Ветка `track/footage-selection-impl` (коммиты `b99394a`, `cc6915a`, `3805c37`, запушены).

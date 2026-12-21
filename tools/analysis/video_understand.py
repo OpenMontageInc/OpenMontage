@@ -7,7 +7,9 @@ scene classification. Primary use case: visual QA for automated video review.
 
 from __future__ import annotations
 
+import gc
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -207,6 +209,24 @@ class VideoUnderstand(BaseTool):
                 frame_results = self._analyze_classify(frames, model_name)
             else:
                 return ToolResult(success=False, error=f"Unknown mode: {mode}")
+
+            elapsed = time.time() - start
+
+            # --- Build summary ---
+            summary = self._build_summary(frame_results, mode)
+
+            return ToolResult(
+                success=True,
+                data={
+                    "frames": frame_results,
+                    "summary": summary,
+                    "mode": mode,
+                    "model": model_name if mode != "quality" else "metrics",
+                    "frame_count": len(frame_results),
+                },
+                duration_seconds=round(elapsed, 2),
+                model=model_name if mode != "quality" else None,
+            )
         except ImportError as e:
             return ToolResult(
                 success=False,
@@ -214,24 +234,17 @@ class VideoUnderstand(BaseTool):
             )
         except Exception as e:
             return ToolResult(success=False, error=f"Analysis failed: {e}")
-
-        elapsed = time.time() - start
-
-        # --- Build summary ---
-        summary = self._build_summary(frame_results, mode)
-
-        return ToolResult(
-            success=True,
-            data={
-                "frames": frame_results,
-                "summary": summary,
-                "mode": mode,
-                "model": model_name if mode != "quality" else "metrics",
-                "frame_count": len(frame_results),
-            },
-            duration_seconds=round(elapsed, 2),
-            model=model_name if mode != "quality" else None,
-        )
+        finally:
+            # Release decoded RGB frames promptly and clear any GPU allocator
+            # cache left behind by a per-call VLM load.
+            for image in frames:
+                close = getattr(image, "close", None)
+                if callable(close):
+                    try:
+                        close()
+                    except Exception:
+                        pass
+            self._release_accelerator_cache()
 
     # ------------------------------------------------------------------
     # Frame extraction
@@ -248,9 +261,33 @@ class VideoUnderstand(BaseTool):
         from PIL import Image
 
         if not is_video:
-            return [Image.open(input_path).convert("RGB")]
+            source = Image.open(input_path)
+            try:
+                return [source.convert("RGB")]
+            finally:
+                close = getattr(source, "close", None)
+                if callable(close):
+                    close()
 
         return self._extract_video_frames(input_path, frame_indices, max_frames)
+
+    @staticmethod
+    def _release_accelerator_cache() -> None:
+        """Return cached CUDA/MPS blocks after a one-shot model was released."""
+        torch_module = sys.modules.get("torch")
+        if torch_module is None:
+            return
+        try:
+            cuda = getattr(torch_module, "cuda", None)
+            if cuda is not None and cuda.is_available():
+                cuda.empty_cache()
+            mps = getattr(torch_module, "mps", None)
+            mps_empty = getattr(mps, "empty_cache", None)
+            if callable(mps_empty):
+                mps_empty()
+        except Exception:
+            pass
+        gc.collect()
 
     @staticmethod
     def _video_duration_seconds(video_path: Path) -> float | None:
@@ -328,11 +365,17 @@ class VideoUnderstand(BaseTool):
                     capture_output=True, text=True, timeout=60,
                 )
 
-            # Load extracted frames
+            # Load extracted frames; close each PNG handle after decoding.
             frame_files = sorted(tmp.glob("frame_*.png"))
             images = []
             for f in frame_files[:max_frames]:
-                images.append(Image.open(f).convert("RGB"))
+                source = Image.open(f)
+                try:
+                    images.append(source.convert("RGB"))
+                finally:
+                    close = getattr(source, "close", None)
+                    if callable(close):
+                        close()
 
             return images
 
@@ -341,26 +384,36 @@ class VideoUnderstand(BaseTool):
     # ------------------------------------------------------------------
 
     def _analyze_quality(self, frames: list) -> list[dict[str, Any]]:
-        """Assess technical quality using simple image metrics."""
+        """Assess technical quality using memory-bounded image metrics.
+
+        Uses one float32 RGB plane (no float64 copy) and computes the same
+        mean-channel grayscale + Laplacian variance as the original pipeline,
+        without importing scipy or materializing a float64 convolution output.
+        """
         import numpy as np
 
         results = []
         for i, img in enumerate(frames):
-            arr = np.array(img, dtype=np.float64)
-            gray = np.mean(arr, axis=2)
+            rgb = np.asarray(img)
+            brightness = float(rgb.mean(dtype=np.float32))
+            contrast = float(rgb.std(dtype=np.float32))
+            gray = rgb.mean(axis=2, dtype=np.float32)
+            del rgb
 
-            # Blur detection: Laplacian variance (low = blurry)
-            # Manual Laplacian approximation using numpy
-            laplacian_kernel = np.array([[0, 1, 0], [1, -4, 1], [0, 1, 0]])
-            from scipy.signal import convolve2d
-            laplacian = convolve2d(gray, laplacian_kernel, mode="valid")
-            blur_score = float(np.var(laplacian))
-
-            # Brightness: mean pixel value (0-255 scale)
-            brightness = float(np.mean(arr))
-
-            # Contrast: standard deviation of pixel values
-            contrast = float(np.std(arr))
+            # Same 3x3 Laplacian as scipy.signal.convolve2d(mode="valid"),
+            # computed with four vectorized slice ops.
+            if gray.shape[0] < 3 or gray.shape[1] < 3:
+                laplacian = np.zeros((0, 0), dtype=np.float32)
+            else:
+                center = gray[1:-1, 1:-1]
+                laplacian = (
+                    gray[:-2, 1:-1]
+                    + gray[2:, 1:-1]
+                    + gray[1:-1, :-2]
+                    + gray[1:-1, 2:]
+                    - 4.0 * center
+                )
+            blur_score = float(np.var(laplacian, dtype=np.float32))
 
             # Classify quality
             quality_issues = []
