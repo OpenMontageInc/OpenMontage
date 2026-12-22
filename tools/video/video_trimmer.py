@@ -153,6 +153,24 @@ class VideoTrimmer(BaseTool):
 
         self.run_command(cmd)
 
+        # ffmpeg exits 0 and writes a file with no streams when the range
+        # holds no media: start past the end of the source, or end <= start.
+        probe = self.run_command([
+            "ffprobe", "-v", "error",
+            "-show_entries", "stream=index",
+            "-of", "csv=p=0",
+            str(output_path),
+        ])
+        if not probe.stdout.strip():
+            output_path.unlink(missing_ok=True)
+            return ToolResult(
+                success=False,
+                error=(
+                    f"Nothing to cut from {input_path}: "
+                    f"start_seconds={start_s}, end_seconds={end_s}"
+                ),
+            )
+
         return ToolResult(
             success=True,
             data={
