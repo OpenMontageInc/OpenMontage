@@ -187,10 +187,14 @@ edit_decisions = {
     "art_direction": "<short note or path to art-direction.md — REQUIRED>",
     "scale": 0.5,          // 0.5 for a fast draft; drop for the 1080p final
     "crf": 18,             // crisp final
-    "concurrency": 8
+    "concurrency": 8,
+    "gl": "angle"          // optional: WebGL/three.js scenes on a desktop GPU; omit for 2D work
   }
 }
 ```
+
+Set `gl` when the composition draws with WebGL. Without it Remotion uses its default backend, and a
+heavy three.js scene can hit the frame timeout. Use `swangle` (software) on machines without a GPU.
 
 No `asset_manifest` or `cuts` are required in atelier mode — the composition owns its own assets.
 The tool's `_run_atelier_checks` fails the render if any source file imports from the stock

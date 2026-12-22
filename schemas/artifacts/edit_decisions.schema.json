@@ -230,7 +230,12 @@
         "public_dir": { "type": "string", "description": "Per-project public dir (avoids copying the bloated shared remotion-composer/public/)" },
         "scale": { "type": "number", "minimum": 0.1, "maximum": 1.0 },
         "crf": { "type": "integer", "minimum": 0, "maximum": 51 },
-        "concurrency": { "type": "integer", "minimum": 1 }
+        "concurrency": { "type": "integer", "minimum": 1 },
+        "gl": {
+          "type": "string",
+          "enum": ["angle", "angle-egl", "egl", "swangle", "swiftshader", "vulkan"],
+          "description": "OpenGL backend passed to Remotion as --gl. Set for WebGL/three.js scenes; omit to use Remotion's default."
+        }
       }
     },
     "slideshow_risk_score": {

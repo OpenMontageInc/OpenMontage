@@ -7,6 +7,7 @@ Two creator-facing gaps:
      browser setup failed opaquely with no way to raise the limit.
 """
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -273,3 +274,52 @@ def test_atelier_render_appends_browser_executable(tool, tmp_path, monkeypatch):
 
     assert f"--browser-executable={browser.resolve()}" in seen["cmd"]
 
+
+def _atelier_commands(tool, tmp_path, monkeypatch, **bespoke):
+    """Run the atelier path with a stubbed renderer; return (result, commands)."""
+    commands = []
+    entry = tmp_path / "entry.tsx"
+    entry.write_text("// dummy")
+    orig_exists = Path.exists
+
+    monkeypatch.setattr(tool, "run_command", lambda cmd, *a, **k: commands.append(cmd))
+    monkeypatch.setattr(tool, "_stage_atelier_project", lambda entry_path, composer_dir: entry_path)
+    monkeypatch.setattr(
+        Path, "exists", lambda self: "remotion-composer" in str(self) or orig_exists(self)
+    )
+    result = tool._render_via_atelier(
+        inputs={"output_path": str(tmp_path / "out.mp4")},
+        edit_decisions={
+            "bespoke": {"entry": str(entry), "composition_id": "CompId", **bespoke}
+        },
+    )
+    return result, commands
+
+
+def test_atelier_render_passes_gl_backend(tool, tmp_path, monkeypatch):
+    _, commands = _atelier_commands(tool, tmp_path, monkeypatch, gl="angle")
+
+    assert "--gl=angle" in commands[0]
+
+
+def test_atelier_render_omits_gl_by_default(tool, tmp_path, monkeypatch):
+    _, commands = _atelier_commands(tool, tmp_path, monkeypatch)
+
+    assert not any(str(c).startswith("--gl") for c in commands[0])
+
+
+def test_atelier_render_rejects_unknown_gl_backend(tool, tmp_path, monkeypatch):
+    result, commands = _atelier_commands(tool, tmp_path, monkeypatch, gl="metal")
+
+    assert result.success is False
+    assert "bespoke.gl" in result.error
+    assert commands == []
+
+
+def test_gl_backends_match_edit_decisions_schema():
+    schema = json.loads(
+        (PROJECT_ROOT / "schemas/artifacts/edit_decisions.schema.json").read_text(encoding="utf-8")
+    )
+    enum = schema["properties"]["bespoke"]["properties"]["gl"]["enum"]
+
+    assert sorted(enum) == sorted(VideoCompose._REMOTION_GL_BACKENDS)
