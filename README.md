@@ -481,6 +481,39 @@ Each tool declares which Layer 3 skills it relies on. The agent reads Layer 1 to
 
 ---
 
+## JianYing Pro draft export
+
+Install the optional SDK in the same Python environment as OpenMontage:
+
+```bash
+python -m pip install pyjianyingdraft==0.3.1
+python -m tools.video.jianying_draft --manifest timeline.json --json
+```
+
+Set `JIANYING_DRAFTS_PATH` to your existing JianYing Pro drafts folder when it is
+not at the standard Windows location. The tool does not create missing configured
+or auto-discovered folders. The manifest is a JSON object, for example:
+
+```json
+{
+  "draft_name": "rough-cut",
+  "clips": [{"path": "media/scene.png", "duration": 2.5}],
+  "voiceover": "media/narration.wav",
+  "bgm": "media/music.wav",
+  "bgm_volume": 0.12,
+  "sfx_list": [{"path": "media/door.wav", "start_sec": 0.5}],
+  "srt_path": "media/captions.srt"
+}
+```
+
+Media paths are relative to the working directory and are written as absolute
+paths in the draft; this is not a portable media bundle. Explicit CLI flags
+override manifest values. Use `--backup-existing` to replace an existing draft
+while retaining its old contents at the returned backup path. Close the editor
+and avoid concurrent writes to the drafts folder while exporting. Check
+`registered_in_root_meta` separately from export success before looking for the
+draft in Recent Projects.
+
 ## Supported Providers
 
 > **Full setup guide with pricing and free tiers:** [`docs/PROVIDERS.md`](docs/PROVIDERS.md)

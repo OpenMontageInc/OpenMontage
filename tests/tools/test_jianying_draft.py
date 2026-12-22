@@ -28,6 +28,43 @@ def test_tool_metadata():
     assert "srt_path" in tool.input_schema["properties"]
 
 
+def test_missing_optional_sdk_is_unavailable(monkeypatch):
+    import builtins
+    from tools.base_tool import DependencyError, ToolStatus
+
+    original_import = builtins.__import__
+
+    def without_sdk(name, *args, **kwargs):
+        if name == "pyJianYingDraft":
+            raise ImportError("synthetic missing SDK")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", without_sdk)
+    tool = JianYingDraftExport()
+    assert tool.get_status() == ToolStatus.UNAVAILABLE
+    with pytest.raises(DependencyError, match="python -m pip install pyjianyingdraft"):
+        tool.check_dependencies()
+
+
+@pytest.mark.parametrize("flag", ["backup_existing", "launch_app"])
+def test_string_bool_does_not_act_on_existing_draft(tmp_path, monkeypatch, flag):
+    import tools.video.jianying_draft as jd
+
+    draft_root = tmp_path / "drafts"
+    draft_root.mkdir()
+    existing = draft_root / "existing"
+    existing.mkdir()
+    (existing / "marker").write_bytes(b"keep")
+    monkeypatch.setenv("JIANYING_DRAFTS_PATH", str(draft_root))
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"draft_name": "existing", flag: "false"}))
+    result = jd.JianYingDraftExport().execute({"manifest_path": str(manifest)})
+    assert not result.success
+    assert f"{flag} must be a JSON boolean" in result.error
+    assert (existing / "marker").read_bytes() == b"keep"
+    assert sorted(draft_root.iterdir()) == [existing]
+
+
 def test_get_default_jianying_drafts_path_from_env(tmp_path, monkeypatch):
     custom_dir = tmp_path / "custom_drafts"
     custom_dir.mkdir()
@@ -185,3 +222,232 @@ def test_backup_existing_preserves_old_project(tmp_path):
     result = build_jianying_draft("Existing", [], draft_root=tmp_path, backup_existing=True, auto_register=False)
     assert (Path(result["backup_path"]) / "manual.txt").read_text() == "keep me"
     assert draft.is_dir()
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_missing_drafts_directory_is_not_created(tmp_path, monkeypatch, explicit):
+    import tools.video.jianying_draft as jd
+
+    missing = tmp_path / "missing-root"
+    monkeypatch.delenv("JIANYING_DRAFT_PATH", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(missing))
+    if explicit:
+        monkeypatch.setenv("JIANYING_DRAFTS_PATH", str(missing))
+        with pytest.raises(FileNotFoundError, match="Configured JianYing"):
+            jd.build_jianying_draft("Missing", [])
+    else:
+        monkeypatch.delenv("JIANYING_DRAFTS_PATH", raising=False)
+        with pytest.raises(FileNotFoundError, match="JIANYING_DRAFTS_PATH"):
+            jd.build_jianying_draft("Missing", [])
+    assert not missing.exists()
+
+
+@pytest.mark.parametrize("failure", ["partial-write", "replace", "invalid-shape", "invalid-json", "symlink"])
+def test_index_failure_preserves_old_bytes(tmp_path, monkeypatch, failure):
+    import tools.video.jianying_draft as jd
+
+    index = tmp_path / "root_meta_info.json"
+    prior = b'{"unknown": 4, "all_draft_store":[{"draft_id":"old"}]}\n'
+    if failure == "invalid-shape":
+        prior = b'{"all_draft_store":[null]}\n'
+    if failure == "invalid-json":
+        prior = b'{'
+    (tmp_path / "project").mkdir()
+    prior_file = tmp_path / "external.json" if failure == "symlink" else index
+    prior_file.write_bytes(prior)
+    if failure == "symlink":
+        index.symlink_to(prior_file)
+    original_entries = sorted(tmp_path.iterdir())
+
+    def fail(*args, **kwargs):
+        if failure == "partial-write":
+            args[1].write("{partial")
+        raise OSError("injected index failure")
+
+    if failure == "partial-write":
+        monkeypatch.setattr(jd.json, "dump", fail)
+    if failure == "replace":
+        monkeypatch.setattr(jd.os, "replace", fail)
+    assert not jd.register_draft_in_root_meta(tmp_path / "project", "new", "project")
+    assert prior_file.read_bytes() == prior
+    assert sorted(tmp_path.iterdir()) == original_entries
+    if failure == "symlink":
+        assert index.is_symlink()
+
+
+@pytest.mark.parametrize("failure", ["sdk", "install", "concurrent"])
+def test_failed_replacement_preserves_prior_project(tmp_path, monkeypatch, failure):
+    import tools.video.jianying_draft as jd
+
+    sdk = pytest.importorskip("pyJianYingDraft")
+    original = tmp_path / "Original"
+    original.mkdir()
+    (original / "marker").write_bytes(b"old project")
+    index = tmp_path / "root_meta_info.json"
+    index.write_bytes(b'{"all_draft_store":[]}')
+
+    def fail_build(*args, **kwargs):
+        raise RuntimeError("injected SDK failure")
+
+    original_rename = Path.rename
+
+    def fail_install(self, target):
+        if self.parent.name.startswith(".openmontage-draft-"):
+            if failure == "concurrent":
+                target.mkdir()
+                (target / "new-marker").write_bytes(b"other writer")
+            raise OSError("injected install failure")
+        return original_rename(self, target)
+
+    if failure == "sdk":
+        monkeypatch.setattr(sdk.DraftFolder, "create_draft", fail_build)
+    else:
+        monkeypatch.setattr(Path, "rename", fail_install)
+    with pytest.raises((RuntimeError, OSError), match="injected") as raised:
+        jd.build_jianying_draft("Original", [], draft_root=tmp_path, backup_existing=True)
+
+    backups = list(tmp_path.glob("Original.backup-*"))
+    if failure == "concurrent":
+        assert len(backups) == 1
+        assert str(backups[0]) in str(raised.value)
+        assert (backups[0] / "marker").read_bytes() == b"old project"
+        assert (original / "new-marker").read_bytes() == b"other writer"
+    else:
+        assert not backups
+        assert (original / "marker").read_bytes() == b"old project"
+    assert index.read_bytes() == b'{"all_draft_store":[]}'
+    assert not list(tmp_path.glob(".openmontage-draft-*"))
+
+
+@pytest.mark.parametrize("broken", [True, False])
+def test_existing_symlink_is_not_replaced(tmp_path, broken):
+    outside = tmp_path / "outside"
+    root = tmp_path / "drafts"
+    root.mkdir()
+    if not broken:
+        outside.mkdir()
+    alias = root / "Alias"
+    alias.symlink_to(outside, target_is_directory=True)
+    with pytest.raises(FileExistsError, match="regular directory"):
+        build_jianying_draft("Alias", [], draft_root=root, backup_existing=True)
+    assert alias.is_symlink()
+    assert outside.exists() is not broken
+    assert sorted(root.iterdir()) == [alias]
+
+
+@pytest.mark.parametrize("manifest", [None, "{", "[]"])
+def test_invalid_named_manifest_fails_json_cli(tmp_path, monkeypatch, manifest):
+    import subprocess
+    import sys
+
+    filename = tmp_path / "manifest.json"
+    if manifest is not None:
+        filename.write_text(manifest, encoding="utf-8")
+    root = tmp_path / "drafts"
+    root.mkdir()
+    monkeypatch.setenv("JIANYING_DRAFTS_PATH", str(root))
+    result = subprocess.run(
+        [sys.executable, "-m", "tools.video.jianying_draft", "--manifest", str(filename), "--json"],
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 1
+    assert json.loads(result.stdout)["success"] is False
+    assert not list(root.iterdir())
+
+
+def test_manifest_flags_forward_only_explicit_overrides(tmp_path, monkeypatch):
+    import sys
+    import tools.video.jianying_draft as jd
+
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "draft_name": "manifest-name", "clips": ["manifest-clip.png"], "bgm_volume": 0.12,
+        "sfx_list": [{"path": "click.wav", "start_sec": 0.5}],
+        "backup_existing": True, "launch_app": True,
+    }))
+    calls = []
+    launches = []
+
+    def no_editor():
+        launches.append("requested")
+        return None
+
+    monkeypatch.setattr(jd, "get_default_jianying_exe", no_editor)
+
+    def record(**args):
+        calls.append(args)
+        return {}
+
+    monkeypatch.setattr(jd, "build_jianying_draft", record)
+    monkeypatch.setattr(sys, "argv", ["draft", "--manifest", str(manifest), "--json"])
+    jd.main()
+    assert calls[-1]["draft_name"] == "manifest-name"
+    assert calls[-1]["clips"] == ["manifest-clip.png"]
+    assert calls[-1]["bgm_volume"] == 0.12
+    assert calls[-1]["sfx_list"] == [{"path": "click.wav", "start_sec": 0.5}]
+    assert calls[-1]["backup_existing"] is True
+    monkeypatch.setattr(sys, "argv", [
+        "draft", "--manifest", str(manifest), "--json", "--bgm-volume", "0", "--clips", "--name", "explicit",
+        "--no-backup-existing", "--no-launch",
+    ])
+    jd.main()
+    assert calls[-1]["draft_name"] == "explicit"
+    assert calls[-1]["clips"] == []
+    assert calls[-1]["bgm_volume"] == 0.0
+    assert calls[-1]["backup_existing"] is False
+    assert launches == ["requested"]
+    assert jd.JianYingDraftExport().execute({
+        "manifest_path": str(manifest), "backup_existing": False,
+    }).success
+    assert calls[-1]["backup_existing"] is False
+
+
+def test_cli_exports_five_distinct_sdk_tracks(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+    import wave
+
+    pytest.importorskip("pyJianYingDraft")
+    image = pytest.importorskip("PIL.Image")
+    drafts = tmp_path / "drafts"
+    drafts.mkdir()
+    monkeypatch.setenv("JIANYING_DRAFTS_PATH", str(drafts))
+    clip = tmp_path / "picture.png"
+    image.new("RGB", (32, 32), "blue").save(clip)
+    audio = [tmp_path / f"{label}.wav" for label in ("narration", "music", "effect")]
+    for path in audio:
+        with wave.open(str(path), "wb") as wav:
+            wav.setparams((1, 2, 8000, 8000, "NONE", "not compressed"))
+            wav.writeframes(b"\0\0" * 8000)
+    srt = tmp_path / "subtitle.srt"
+    srt.write_text("1\n00:00:00,000 --> 00:00:01,000\nCaption\n\n", encoding="utf-8")
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "draft_name": "smoke", "clips": [{"path": str(clip), "duration": 2.5}],
+        "voiceover": str(audio[0]), "bgm": str(audio[1]), "bgm_volume": 0.12,
+        "sfx_list": [{"path": str(audio[2]), "start_sec": 0.5}], "srt_path": str(srt),
+    }), encoding="utf-8")
+    output = subprocess.run(
+        [sys.executable, "-m", "tools.video.jianying_draft", "--manifest", str(manifest), "--json"],
+        capture_output=True, text=True, check=True,
+    )
+    result = json.loads(output.stdout)["data"]
+    assert result["draft_name"] == "smoke"
+    assert result["total_duration_sec"] == 2.5
+    assert result["registered_in_root_meta"] is True
+    contents = (drafts / "smoke" / "draft_content.json").read_text(encoding="utf-8")
+    for entry in (drafts / "smoke").rglob("*.json"):
+        assert ".openmontage-draft-" not in entry.read_text(encoding="utf-8")
+    project = json.loads(contents)
+    tracks = {track["name"]: track for track in project["tracks"]}
+    assert {name: track["type"] for name, track in tracks.items()} == {
+        "主视频轨": "video", "主配音轨": "audio", "BGM音乐轨": "audio", "音效轨": "audio", "字幕轨": "text",
+    }
+    assert all(len(track["segments"]) == 1 for track in tracks.values())
+    for name, material_type, path in zip(("主视频轨", "主配音轨", "BGM音乐轨", "音效轨"),
+                                          ("videos", "audios", "audios", "audios"), [clip, *audio]):
+        segment = tracks[name]["segments"][0]
+        material = next(item for item in project["materials"][material_type] if item["id"] == segment["material_id"])
+        assert Path(material["path"]) == path.resolve()
+    assert tracks["BGM音乐轨"]["segments"][0]["volume"] == 0.12
+    assert tracks["音效轨"]["segments"][0]["target_timerange"]["start"] == 500_000

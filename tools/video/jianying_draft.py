@@ -15,6 +15,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -40,14 +41,23 @@ def get_default_jianying_drafts_path() -> Path:
     env_path = os.environ.get("JIANYING_DRAFTS_PATH") or os.environ.get("JIANYING_DRAFT_PATH")
     if env_path:
         p = Path(env_path).resolve()
-        if p.is_dir():
-            return p
+        if not p.is_dir():
+            raise FileNotFoundError(f"Configured JianYing drafts directory does not exist: {p}")
+        return p
+
+    if os.name != "nt":
+        raise FileNotFoundError("Set JIANYING_DRAFTS_PATH to an existing JianYing drafts directory.")
 
     app_data = os.environ.get("LOCALAPPDATA")
     if not app_data:
         app_data = str(Path.home() / "AppData" / "Local")
 
     default_path = Path(app_data) / "JianyingPro" / "User Data" / "Projects" / "com.lveditor.draft"
+    if not default_path.is_dir():
+        raise FileNotFoundError(
+            f"JianYing drafts directory not found: {default_path}. "
+            "Open JianYing to initialize it, or set JIANYING_DRAFTS_PATH."
+        )
     return default_path
 
 
@@ -84,6 +94,8 @@ def register_draft_in_root_meta(
     if root_meta_file is None:
         root_meta_file = root_dir / "root_meta_info.json"
 
+    if root_meta_file.is_symlink():
+        return False
     if not root_meta_file.exists():
         meta = {
             "all_draft_store": [],
@@ -97,9 +109,14 @@ def register_draft_in_root_meta(
         except Exception:
             return False
 
+    if not isinstance(meta, dict):
+        return False
+
     now_us = int(time.time() * 1000000)
     fold_str = str(draft_dir).replace("\\", "/")
     store = meta.get("all_draft_store", [])
+    if not isinstance(store, list) or any(not isinstance(item, dict) for item in store):
+        return False
 
     store = [
         item
@@ -152,12 +169,25 @@ def register_draft_in_root_meta(
     meta["all_draft_store"] = store
     meta["draft_ids"] = len(store)
 
+    temp_path = None
     try:
-        with open(root_meta_file, "w", encoding="utf-8") as f:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=root_meta_file.parent, delete=False
+        ) as f:
+            temp_path = Path(f.name)
             json.dump(meta, f, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temp_path, root_meta_file)
         return True
-    except Exception:
+    except (OSError, TypeError, ValueError):
         return False
+    finally:
+        if temp_path is not None:
+            try:
+                temp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
 def build_jianying_draft(
@@ -201,6 +231,8 @@ def build_jianying_draft(
     else:
         target_root = Path(draft_root).resolve()
     draft_folder = target_root / draft_name
+    if draft_folder.is_symlink() or (draft_folder.exists() and not draft_folder.is_dir()):
+        raise FileExistsError(f"Draft path is not a regular directory: {draft_folder}")
     if draft_folder.exists() and not backup_existing:
         raise FileExistsError(f"Draft already exists: {draft_folder}")
 
@@ -213,14 +245,66 @@ def build_jianying_draft(
 
     target_root.mkdir(parents=True, exist_ok=True)
     backup_path = None
-    if draft_folder.exists():
-        if not backup_existing:  # Recheck in case another process created the draft.
-            raise FileExistsError(f"Draft already exists: {draft_folder}")
-        backup_path = target_root / f"{draft_name}.backup-{uuid.uuid4().hex}"
-        draft_folder.rename(backup_path)
-    df = pj.DraftFolder(str(target_root))
-    sf = df.create_draft(draft_name, width, height, fps=fps, allow_replace=False)
+    with tempfile.TemporaryDirectory(prefix=".openmontage-draft-", dir=target_root) as staging:
+        df = pj.DraftFolder(staging)
+        sf = df.create_draft(draft_name, width, height, fps=fps, allow_replace=False)
+        total_project_duration_us, clips_count = _populate_draft(
+            pj, sf, clips, voiceover, bgm, bgm_volume, srt_path, sfx_list, default_image_duration_sec
+        )
 
+        if draft_folder.is_symlink() or (draft_folder.exists() and not draft_folder.is_dir()):
+            raise FileExistsError(f"Draft path is not a regular directory: {draft_folder}")
+        if draft_folder.exists():
+            if not backup_existing:
+                raise FileExistsError(f"Draft already exists: {draft_folder}")
+            backup_path = target_root / f"{draft_name}.backup-{uuid.uuid4().hex}"
+            draft_folder.rename(backup_path)
+
+        try:
+            if draft_folder.exists() or draft_folder.is_symlink():
+                raise FileExistsError(f"Draft appeared during export: {draft_folder}")
+            (Path(staging) / draft_name).rename(draft_folder)
+        except OSError as exc:
+            if backup_path is not None:
+                if not draft_folder.exists() and not draft_folder.is_symlink():
+                    try:
+                        backup_path.rename(draft_folder)
+                    except OSError:
+                        pass
+                if backup_path.exists():
+                    raise RuntimeError(
+                        f"Could not install replacement; original draft preserved at {backup_path}: {exc}"
+                    ) from exc
+            raise
+
+    draft_id = str(uuid.uuid4()).upper()
+    registered = False
+    if auto_register:
+        registered = register_draft_in_root_meta(
+            draft_folder,
+            draft_id=draft_id,
+            draft_name=draft_name,
+            duration_us=total_project_duration_us,
+        )
+
+    return {
+        "success": True,
+        "draft_name": draft_name,
+        "draft_path": str(draft_folder),
+        "backup_path": str(backup_path) if backup_path else None,
+        "total_duration_sec": total_project_duration_us / 1000000,
+        "clips_count": clips_count,
+        "has_voiceover": bool(voiceover),
+        "has_bgm": bool(bgm),
+        "has_subtitles": bool(srt_path and os.path.isfile(srt_path)),
+        "registered_in_root_meta": registered,
+        "jianying_draft_root": str(target_root),
+    }
+
+
+def _populate_draft(
+    pj, sf, clips, voiceover, bgm, bgm_volume, srt_path, sfx_list, default_image_duration_sec
+) -> tuple[int, int]:
     video_track = sf.append_track(pj.TrackSpec(pj.TrackType.video, name="主视频轨"))
 
     audio_vo_track = None
@@ -236,7 +320,7 @@ def build_jianying_draft(
         audio_sfx_track = sf.append_track(pj.TrackSpec(pj.TrackType.audio, name="音效轨"))
 
     current_video_time_us = 0
-    added_clips = []
+    clips_count = 0
 
     trans_map = {
         "dissolve": getattr(pj.TransitionType, "叠化", None),
@@ -248,7 +332,7 @@ def build_jianying_draft(
         "闪白": getattr(pj.TransitionType, "闪白", None),
     }
 
-    for idx, item in enumerate(clips):
+    for item in clips:
         if isinstance(item, (str, Path)):
             clip_path = str(Path(item).resolve())
             duration_sec = None
@@ -292,7 +376,7 @@ def build_jianying_draft(
 
         sf.add_segment(v_seg, track=video_track)
         current_video_time_us += clip_dur_us
-        added_clips.append({"path": clip_path, "duration_sec": clip_dur_us / 1000000})
+        clips_count += 1
 
     vo_duration_us = 0
     if voiceover and os.path.isfile(voiceover) and audio_vo_track:
@@ -346,32 +430,7 @@ def build_jianying_draft(
 
     sf.save()
 
-    total_project_duration_us = max(current_video_time_us, vo_duration_us)
-    draft_folder = target_root / draft_name
-
-    draft_id = str(uuid.uuid4()).upper()
-    registered = False
-    if auto_register:
-        registered = register_draft_in_root_meta(
-            draft_folder,
-            draft_id=draft_id,
-            draft_name=draft_name,
-            duration_us=total_project_duration_us,
-        )
-
-    return {
-        "success": True,
-        "draft_name": draft_name,
-        "draft_path": str(draft_folder),
-        "backup_path": str(backup_path) if backup_path else None,
-        "total_duration_sec": total_project_duration_us / 1000000,
-        "clips_count": len(added_clips),
-        "has_voiceover": bool(voiceover),
-        "has_bgm": bool(bgm),
-        "has_subtitles": bool(srt_path and os.path.isfile(srt_path)),
-        "registered_in_root_meta": registered,
-        "jianying_draft_root": str(target_root),
-    }
+    return max(current_video_time_us, vo_duration_us), clips_count
 
 
 class JianYingDraftExport(BaseTool):
@@ -386,7 +445,8 @@ class JianYingDraftExport(BaseTool):
     execution_mode = ExecutionMode.SYNC
     determinism = Determinism.DETERMINISTIC
 
-    dependencies = ["py:pyJianYingDraft"]
+    dependencies = ["python:pyJianYingDraft"]
+    install_instructions = "Install with: python -m pip install pyjianyingdraft==0.3.1"
     agent_skills = []
 
     capabilities = [
@@ -439,6 +499,19 @@ class JianYingDraftExport(BaseTool):
                 "default": 0.25,
                 "description": "BGM volume between 0.0 and 1.0",
             },
+            "sfx_list": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string"},
+                        "start_sec": {"type": "number", "minimum": 0},
+                        "volume": {"type": "number", "minimum": 0, "maximum": 1},
+                    },
+                    "required": ["path"],
+                },
+                "description": "Sound-effect media and its start time on the timeline",
+            },
             "srt_path": {
                 "type": "string",
                 "description": "Path to subtitle SRT file",
@@ -462,36 +535,31 @@ class JianYingDraftExport(BaseTool):
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
         params = dict(inputs or {})
 
-        manifest_path = params.get("manifest_path")
-        if manifest_path and os.path.isfile(manifest_path):
-            with open(manifest_path, "r", encoding="utf-8") as f:
-                manifest_data = json.load(f)
-            for k, v in manifest_data.items():
-                if k not in params or params[k] is None:
-                    params[k] = v
-
-        draft_name = params.get("draft_name") or f"OM_Project_{int(time.time())}"
-        clips = params.get("clips") or []
-        voiceover = params.get("voiceover")
-        bgm = params.get("bgm")
-        bgm_volume = params.get("bgm_volume", 0.25)
-        srt_path = params.get("srt_path")
-        width = params.get("width", 1920)
-        height = params.get("height", 1080)
-        fps = params.get("fps", 30)
-        launch_app = params.get("launch_app", False)
-
         try:
+            manifest_path = params.get("manifest_path")
+            params = {k: v for k, v in params.items() if v is not None}
+            if manifest_path is not None:
+                with open(manifest_path, "r", encoding="utf-8") as f:
+                    manifest_data = json.load(f)
+                if not isinstance(manifest_data, dict):
+                    raise ValueError("JianYing manifest must be a JSON object")
+                params = {**manifest_data, **params}
+
+            for flag in ("backup_existing", "launch_app"):
+                if flag in params and not isinstance(params[flag], bool):
+                    raise ValueError(f"{flag} must be a JSON boolean")
+
             result = build_jianying_draft(
-                draft_name=draft_name,
-                clips=clips,
-                voiceover=voiceover,
-                bgm=bgm,
-                bgm_volume=bgm_volume,
-                srt_path=srt_path,
-                width=width,
-                height=height,
-                fps=fps,
+                draft_name=params.get("draft_name") or f"OM_Project_{int(time.time())}",
+                clips=params.get("clips") or [],
+                voiceover=params.get("voiceover"),
+                bgm=params.get("bgm"),
+                bgm_volume=params.get("bgm_volume", 0.25),
+                srt_path=params.get("srt_path"),
+                sfx_list=params.get("sfx_list"),
+                width=params.get("width", 1920),
+                height=params.get("height", 1080),
+                fps=params.get("fps", 30),
                 backup_existing=params.get("backup_existing", False),
             )
         except Exception as e:
@@ -500,7 +568,7 @@ class JianYingDraftExport(BaseTool):
                 error=f"Failed to build JianYing draft: {str(e)}",
             )
 
-        if launch_app:
+        if params.get("launch_app", False):
             exe_path = get_default_jianying_exe()
             if exe_path and exe_path.is_file():
                 try:
@@ -527,20 +595,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="OpenMontage JianYing Draft CLI")
     parser.add_argument("--name", type=str, default=None, help="Draft name")
     parser.add_argument("--manifest", type=str, default=None, help="JSON manifest file")
-    parser.add_argument("--clips", nargs="*", default=[], help="Video or image clip paths")
+    parser.add_argument("--clips", nargs="*", default=None, help="Video or image clip paths")
     parser.add_argument("--voiceover", type=str, default=None, help="Narration audio path")
     parser.add_argument("--bgm", type=str, default=None, help="BGM audio path")
-    parser.add_argument("--bgm-volume", type=float, default=0.25, help="BGM volume (0.0 - 1.0)")
+    parser.add_argument("--bgm-volume", type=float, default=None, help="BGM volume (0.0 - 1.0)")
     parser.add_argument("--srt", type=str, default=None, help="Subtitle SRT file path")
-    parser.add_argument("--backup-existing", action="store_true", help="Back up an existing draft before creating its replacement")
-    parser.add_argument("--launch", action="store_true", help="Launch JianYing Pro app after creation")
+    parser.add_argument("--backup-existing", action=argparse.BooleanOptionalAction, default=None, help="Back up an existing draft before creating its replacement")
+    parser.add_argument("--launch", action=argparse.BooleanOptionalAction, default=None, help="Launch JianYing Pro app after creation")
     parser.add_argument("--json", action="store_true", help="Output JSON result")
 
     args = parser.parse_args()
 
     tool = JianYingDraftExport()
     kwargs: Dict[str, Any] = {
-        "draft_name": args.name or f"OM_Cut_{int(time.time())}",
+        "draft_name": args.name,
         "manifest_path": args.manifest,
         "clips": args.clips,
         "voiceover": args.voiceover,
@@ -565,7 +633,8 @@ def main() -> None:
             print("\n👉 打开【剪映专业版】，在主页最近项目即可直接进入工程进行后期精剪与终审！")
         else:
             print(f"❌ 生成失败: {res.error}", file=sys.stderr)
-            sys.exit(1)
+    if not res.success:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
