@@ -1,8 +1,10 @@
 # OpenMontage - Global Configuration
 
 llm:
-  provider: anthropic            # anthropic | openai | gemini | openrouter | ollama | mistral | minimax
-  model: null                    # null = use provider default
+  provider: anthropic            # anthropic | openai | gemini | openrouter | ollama | lmstudio | mistral | minimax
+  model: null                    # null = use provider default / choose after local model discovery
+  base_url: null                 # Ollama/LM Studio only; defaults to localhost server URL
+  timeout_seconds: 120
   temperature: 0.7
   max_tokens: 4096
 

@@ -14,6 +14,21 @@ This stage turns the approved clips into independent mini-edits. Each clip must 
 
 ## Process
 
+### 1. Apply The Ponytail Cutting Profile
+
+For low-cost batches, read `skills/creative/ponytail-editing.md` and prefer:
+
+- `silence_cutter` for pauses and jump cuts;
+- `video_trimmer` for exact transcript-boundary cuts;
+- `subtitle_gen` for clip-relative captions;
+- `video_compose` for platform framing and hook overlays.
+
+Keep at least one complete second on both sides of a cut when padding is needed,
+and verify that no word or visual beat is clipped.
+For an approved batch of exact transcript-timed moments, pass stable clip IDs and
+timestamps to `ponytail_cut` during compose; it renders one independent MP4 per
+candidate and does not choose the moments.
+
 ### 1. Build A Shared Edit Template
 
 Lock the batch defaults first:
