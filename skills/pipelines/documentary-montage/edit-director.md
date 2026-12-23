@@ -302,7 +302,7 @@ Canonical shape for this pipeline:
     "shape": "list",
     "total_duration_seconds": 90.0,
     "hold_table_used": { "base": 4.0, "min": 2.5, "max": 7.0 },
-    "grade_profile": "warm_film_100",
+    "grade_profile": "vintage_film",
     "reorder_notes": [],
     "diversity_swaps": [
       { "at": "cut_07-cut_08", "reason": "two wide rooftops-in-rain adjacent, swapped 08 for #2 pick" }
