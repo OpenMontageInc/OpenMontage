@@ -131,6 +131,7 @@ ARK_API_KEY=                 # API key body only; do not include the "Bearer " p
 # VIDEO
 PIKA_API_KEY=                # Pika H3 Flex via the Pika API (native audio, references, 4k)
 HEYGEN_API_KEY=              # HeyGen avatar video gateway
+LOOPLING_API_KEY=            # loopling video gateway (text, first/last frame)
 RUNWAY_API_KEY=              # Runway native + Seedance 2.5, Gemini Omni, MiniMax H3
 SUNO_API_KEY=                # Suno music generation
 
@@ -1230,6 +1231,55 @@ Gen-3 Alpha Turbo and Gen-4 Aleph were removed from the Runway API on
 
 ---
 
+### loopling — Multi-Model Video Gateway
+
+**Tool:** `loopling_video`
+**Env var:** `LOOPLING_API_KEY`
+
+One key for several hosted video models. The tool covers text-to-video and
+image-to-video with a first and an optional last frame. Reference-to-video,
+editing and extending are not implemented in this tool.
+
+#### Setup
+
+1. Sign in at [loopling.ai/developers](https://loopling.ai/developers) and add funds on [Billing](https://loopling.ai/developers/billing)
+2. Create keys on [API keys](https://loopling.ai/developers/keys). You need one completed top-up.
+3. Add to `.env`:
+   ```
+   LOOPLING_API_KEY=your-key
+   ```
+
+#### API notes
+
+- Models are named `loopling/<id>`, for example `loopling/seedance-2.5` (the
+  default) or `loopling/happywan`. A bare model name keeps routing to the other
+  providers. `get_info()["model_catalog"]` lists each model's resolutions,
+  durations, aspect ratios and frame support.
+- In `video_selector`, pass `preferred_tool=loopling_video` or a `loopling/<id>`
+  model to use it.
+- Local frames (JPEG, PNG or WebP, up to 20 MiB) are uploaded to loopling and
+  kept 7 days from their last use.
+- The tool waits until the generation ends or reaches the deadline the API gives
+  it, usually within an hour. `poll_timeout` shortens the wait, not the
+  generation: it still finishes and is charged. Pass the returned `resume_job`
+  to collect it.
+- If the answer to a submission is lost, the result carries a `resume_job` with
+  no id. Resuming sends the same request under the same idempotency key, which
+  returns the first generation instead of starting another.
+- Requests carry `metadata.client = "openmontage"`, so loopling can tell which
+  integration a request came from; nothing about the user or their project is in it.
+- An account runs up to 20 generations at once.
+
+#### Pricing
+
+Billed per output second, by model and resolution, rounded up to the cent:
+[rates](https://loopling.ai/developers/pricing). Estimates use the
+rates pinned in `tools/provider_contracts/loopling_video.json`; the result reports
+the actual charge, or no cost when it is not known yet. A failed generation is not
+charged.
+
+---
+
 ### Suno — AI Music Generation
 
 > **Full songs with vocals and lyrics.** Any genre, up to 8 minutes. Instrumentals or vocal tracks.
@@ -1644,6 +1694,7 @@ These tools require only FFmpeg or Python packages — no GPU, no API key.
 | **Runway** | `RUNWAY_API_KEY` | `runway_video` | Free trial + paid |
 | **Higgsfield** | `HIGGSFIELD_API_KEY` + `HIGGSFIELD_API_SECRET` | `higgsfield_video` | Subscription ($15-84/mo) |
 | **HeyGen** | `HEYGEN_API_KEY` | `heygen_video` | Pay-as-you-go |
+| **loopling** | `LOOPLING_API_KEY` | `loopling_video` | Prepaid, per output second |
 | **Suno** | `SUNO_API_KEY` | `suno_music` | Pay-as-you-go |
 | **Tencent Hunyuan** | `TENCENT_TOKENHUB_API_KEY` | `hunyuan_cloud_video` | Pay-as-you-go (~$0.25–0.83/gen) |
 | **Local GPU** | `VIDEO_GEN_LOCAL_ENABLED` | `wan_video`, `hunyuan_video`, `cogvideo_video`, `ltx_video_local` | Free (GPU required) |
@@ -1660,7 +1711,7 @@ How many providers cover each capability:
 | Capability | Cloud Providers | Local Providers | Free Options |
 |-----------|----------------|-----------------|--------------|
 | **Image Generation** | FLUX, Kling Official, Grok, Google Imagen, GPT Image 2, Recraft | Local Diffusion | Pexels, Pixabay (stock) |
-| **Video Generation** | Grok, Kling Official, fal.ai, Seedance via Volcengine Ark, Runway, Veo, Gemini Omni, Higgsfield, MiniMax, Pika H3 Flex, HeyGen, Tencent Hunyuan, ComfyUI Partner Nodes | WAN, Hunyuan, CogVideo, LTX, ComfyUI WAN, ComfyUI MiniMax H3 | Pexels, Pixabay (stock) |
+| **Video Generation** | Grok, Kling Official, fal.ai, Seedance via Volcengine Ark, Runway, Veo, Gemini Omni, Higgsfield, MiniMax, Pika H3 Flex, HeyGen, loopling, Tencent Hunyuan, ComfyUI Partner Nodes | WAN, Hunyuan, CogVideo, LTX, ComfyUI WAN, ComfyUI MiniMax H3 | Pexels, Pixabay (stock) |
 | **Text-to-Speech** | Azure AI Speech, ElevenLabs, fish.audio, Google TTS, Kling Official, OpenAI | Piper | Piper, Google free tier, ElevenLabs free tier, Azure free tier, fish.audio s2.1-pro-free |
 | **Music Generation** | ElevenLabs, Suno, Google Lyria | — | ElevenLabs free tier |
 | **Post-Production** | — | FFmpeg (compose, stitch, trim, mix, enhance, grade) | All free |
