@@ -11,6 +11,7 @@ This stage converts the long-form source into a ranked candidate list and then i
 | Schema | `schemas/artifacts/script.schema.json` | Artifact validation |
 | Prior artifact | `state.artifacts["idea"]["brief"]` | Batch goals and platform targets |
 | Tools | `transcriber`, `scene_detect` | Transcript-first selection and visual checks |
+| Optional tool | `llm_selector` | Local-model-assisted classification or candidate scoring when `llm.provider` is `ollama` or `lmstudio` |
 
 ## Process
 
@@ -31,6 +32,12 @@ Use the brief's ranking criteria and evaluate each moment on:
 - `platform_fit`
 
 This mirrors the way modern clipping products talk about virality and clip quality, while keeping the judgment transparent.
+
+If `llm_selector` is available and the configured provider is local, it may help
+classify and compare candidate moments. First call `operation="health"`, then
+`operation="models"` if no model is configured. Treat model output as advisory:
+the agent remains responsible for transcript-grounded selection and the standalone
+test. Do not send private source footage or transcripts to a model unless approved.
 
 ### 3. Apply The Standalone Test
 

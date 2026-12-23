@@ -40,7 +40,7 @@ class OpenAITTS(BaseTool):
     )
     fallback = "piper_tts"
     fallback_tools = ["piper_tts"]
-    agent_skills = ["openai-docs"]
+    agent_skills = ["openai-tts"]
 
     capabilities = [
         "text_to_speech",

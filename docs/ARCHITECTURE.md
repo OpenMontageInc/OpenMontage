@@ -336,7 +336,7 @@ Layer 1: tools/ + pipeline_defs/  Executable capabilities + orchestration defini
 
 Each tool's `agent_skills[]` field links Layer 1 to Layers 2 and 3. For example:
 - `video_compose.agent_skills = ["remotion-best-practices", "remotion", "ffmpeg"]`
-- `tts_selector.agent_skills = ["text-to-speech", "elevenlabs", "openai-docs"]`
+- `tts_selector.agent_skills = ["text-to-speech", "elevenlabs", "openai-tts"]`
 
 ---
 

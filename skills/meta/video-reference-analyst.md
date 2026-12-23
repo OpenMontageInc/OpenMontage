@@ -185,18 +185,39 @@ and rely solely on the reference analysis + your own knowledge.
 
 Research scope (keep it focused — this is not the full research-director stage):
 
-1. **Content landscape:** Search for 3-5 existing videos similar to what the user
-   wants. What works? What's been overdone? What angles are fresh? This grounds
-   your proposals in what's actually out there, not just what you imagine.
+1. **Niche and platform discovery:** Search YouTube, Shorts, Instagram Reels, and
+   TikTok as relevant. Build a shortlist of 5-10 videos in the user's niche, including
+   direct competitors and adjacent formats.
+   `agent_reach` currently searches public YouTube only. Use other platforms only
+   through available, authorized search methods; if they are unavailable, state the
+   coverage gap rather than implying those platforms were searched.
 
-2. **Style/technique research:** Search for best practices relevant to the
+2. **Top-content ranking:** Rank candidates with normalized, platform-appropriate
+   signals instead of raw view count. Use recent view/engagement velocity, views
+   relative to audience size, saves/shares where available, and repeatability of the
+   format. Do not present a vanity-metric leaderboard as proof of quality.
+
+3. **Winner deconstruction:** For each strong candidate, separate the reusable
+   pattern from the one-off subject:
+   - opening hook and first 3 seconds
+   - script/beat structure and transcript
+   - on-screen text, captions, and editing rhythm
+   - camera/animation treatment and tools that are visible or verifiable
+   - why it likely performed: novelty, specificity, tension, payoff, format, or
+     audience fit
+
+4. **Content landscape:** Compare 3-5 existing videos similar to what the user
+   wants. What works? What's been overdone? What angles are fresh? This grounds
+   proposals in actual audience behavior, not only the agent's own knowledge.
+
+5. **Style/technique research:** Search for best practices relevant to the
    production approach:
    - If AI video gen: which models handle this subject best? Known prompting
      patterns? Character consistency techniques?
    - If animation: what animation styles suit this content?
    - If the reference has a distinctive technique: how is it achieved?
 
-3. **Subject-matter research:** If the user's topic has factual content (science,
+6. **Subject-matter research:** If the user's topic has factual content (science,
    history, how-things-work), gather 3-5 specific data points or facts that could
    make the video more interesting. Even for entertainment/comedy videos, research
    what makes similar content engaging (tropes, hooks, payoff patterns).
@@ -207,6 +228,19 @@ Research scope (keep it focused — this is not the full research-director stage
 - "Kling handles anthropomorphic characters well when you use [specific technique]"
 - "The top-performing 60-second comedy shorts all use a 3-beat structure: setup,
   escalation, unexpected payoff"
+- "The strongest candidate is not the highest-viewed post; it overperformed peers
+  by [signal], with a repeatable hook built around [pattern]"
+
+**Output contract:** Keep the research pass concise and reproducible:
+```text
+Candidate | Platform | Age | Views | Relative engagement | Hook | Reusable pattern
+Finding | Evidence | Confidence
+Why the winner worked | The specific creative reason | Caveat
+```
+Use `video_downloader` for metadata/downloads and `video_analyzer` or
+`transcript_fetcher` for content and transcript deconstruction. Respect platform
+terms, login walls, DRM, private content, and copyright; analyze only content the
+agent is authorized to access.
 
 **Time budget:** 2-3 minutes of web search. This is a lightweight pass, not a
 deep investigation. The full research-director stage runs later inside the
@@ -271,7 +305,8 @@ costs, recommend one with a brief reason, and let them decide.
   These MUST be read before writing any generation prompts. E.g.:
   - Video gen: `ai-video-gen` skill for provider-specific prompt patterns
   - Image gen: `flux-best-practices` for FLUX prompt engineering
-  - TTS: `elevenlabs` or `openai-docs` for voice tuning
+  - TTS: `.agents/skills/elevenlabs/SKILL.md` or
+    `.agents/skills/openai-tts/SKILL.md` for voice tuning
   Skipping Layer 3 skills is a governance violation.]
 ```
 

@@ -35,7 +35,7 @@ class ScreenCaptureSelector(BaseTool):
     determinism = Determinism.DETERMINISTIC
     runtime = ToolRuntime.HYBRID
 
-    agent_skills = ["screen-demo"]
+    agent_skills = []
 
     capabilities = [
         "screen_recording",

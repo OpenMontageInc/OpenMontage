@@ -71,9 +71,11 @@ stages:
       - transcriber
     optional_tools:
       - scene_detect
+      - llm_selector
     tools_available:
       - transcriber
       - scene_detect
+      - llm_selector
     checkpoint_required: true
     human_approval_default: true
     review_focus:
@@ -141,7 +143,14 @@ stages:
       - script
     produces:
       - edit_decisions
-    tools_available: []
+    optional_tools:
+      - silence_cutter
+      - video_trimmer
+      - subtitle_gen
+    tools_available:
+      - silence_cutter
+      - video_trimmer
+      - subtitle_gen
     checkpoint_required: true
     human_approval_default: false
     review_focus:
@@ -169,9 +178,11 @@ stages:
     optional_tools:
       - audio_enhance
       - color_grade
+      - ponytail_cut
     tools_available:
       - video_compose
       - video_trimmer
+      - ponytail_cut
       - audio_mixer
       - audio_enhance
       - color_grade

@@ -472,6 +472,8 @@ Key capability families to look for in the output:
 - **video_post** — Composition, stitching, trimming (FFmpeg-based, always local).
 - **audio_processing** — Mixing, enhancement (FFmpeg-based, always local).
 - **analysis** — Transcription, scene detection, frame sampling.
+- **llm** — Local Ollama/LM Studio model inference, discovery, and health. Route optional LLM tasks through `llm_selector`; it follows `llm.provider` / `llm.model` from `config.yaml` or `OPENMONTAGE_LLM_PROVIDER` / `OPENMONTAGE_LLM_MODEL`. Check `operation="health"` before inference, use `operation="models"` to discover choices, and never imply it changes the coding assistant's own model. Local server URLs must be loopback addresses. In research stages, use local inference only to organize or summarize already-sourced material, never as a factual source or substitute for web citations. Do not send private user data or transcripts without approval.
+- **animation** — Open runtimes are exposed through `open_animation`: inspect capabilities, render a composition only when the proposal and edit runtime locks agree, build a Three.js world, or render a Manim scene through its existing safety checks. Route clip-factory batch cuts through `ponytail_cut`; use `agent_reach` for public YouTube search and candidate ranking. Live Agent Reach search currently supports YouTube only.
 - **avatar** — Talking head and lip sync generation.
 - **character_animation** — Local character specs, SVG rigs, pose libraries, action timelines, previews, and QA.
 - **3d_world_generation** — Local semantic terrain, procedural biome scattering, explicit landmarks, diagnostic passes, and deterministic HyperFrames/Three.js camera fly-throughs. Route through `threejs_world` and read `skills/creative/3d-world-generation.md` plus `.agents/skills/threejs-world-generation/SKILL.md`.
@@ -688,6 +690,7 @@ The `.agents/skills/` directory is large. When you're not coming in through a to
 | **Capture** | `playwright-recording` (browser flows), `ffmpeg` (post) |
 | **Visualization** | `beautiful-mermaid`, `d3-viz`, `manim-composer`, `manimce-best-practices`, `manimgl-best-practices` |
 | **Media editing** | `video-edit`, `video-download`, `video-understand`, `video-toolkit`, `visual-style` |
+| **Local research and LLM** | `local_llm` (Ollama / LM Studio), `agent_reach` (candidate ranking), `skill_scanner` (skill and reference auditing) |
 
 **When in doubt, read the category's meta routing file first:**
 - Picking an animation runtime? → `skills/meta/animation-runtime-selector.md` routes between Remotion primitives, GSAP plugins, framer-motion, Lottie, Manim, D3.

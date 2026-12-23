@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from enum import Enum
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 import yaml
 from pydantic import BaseModel, Field
@@ -26,10 +26,21 @@ class CheckpointPolicy(str, Enum):
 
 
 class LLMConfig(BaseModel):
-    provider: str = "anthropic"
+    provider: Literal[
+        "anthropic",
+        "openai",
+        "gemini",
+        "openrouter",
+        "ollama",
+        "lmstudio",
+        "mistral",
+        "minimax",
+    ] = "anthropic"
     model: Optional[str] = None
     temperature: float = 0.7
     max_tokens: int = 4096
+    base_url: Optional[str] = None
+    timeout_seconds: int = Field(default=120, ge=1, le=600)
 
 
 class BudgetConfig(BaseModel):

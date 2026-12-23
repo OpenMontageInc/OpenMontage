@@ -683,7 +683,23 @@ OpenMontage works with any AI coding assistant that can read files and execute P
 
 All platform files point to the shared `AGENT_GUIDE.md` (operating guide and agent contract) and `PROJECT_CONTEXT.md` (architecture reference).
 
-> **Coming soon:** Local LLM support via **Ollama** and **LM Studio** — run the full production pipeline without any cloud LLM.
+### Agent and Research Extensions
+
+- **Agent Reach:** use `agent_reach` to search public YouTube results and rank them by
+  normalized engagement and views-per-day. Install `yt-dlp` for search; other social
+  platforms are not searched automatically.
+- **Open animation bridge:** use `skills/creative/open-animation.md` to connect Ink
+  Theater, Manim, Remotion, HyperFrames, and Three.js with existing pipelines.
+- **Ponytail editing:** use `ponytail_cut` to batch-render approved transcript-boundary
+  cuts; `skills/creative/ponytail-editing.md` covers silence removal, captions, and
+  low-cost platform variants in clip-factory.
+- **Free local LLM support:** route optional pipeline helper tasks through
+  `llm_selector` to Ollama or LM Studio. `config.yaml` and environment overrides
+  select the provider/model; health and model discovery run before inference. This
+  does not replace the assistant's own model and requires no paid API key. Research
+  stages can use local models for organizing sourced material, not as evidence.
+- **Skill scanner:** use `skill_scanner` to audit `.agents/skills/`, `.claude/skills/`,
+  platform instruction references, tool `agent_skills` entries, and symlink integrity.
 
 ---
 

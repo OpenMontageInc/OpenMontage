@@ -193,9 +193,9 @@ def test_turbo_create_and_poll_parse_result_paths(monkeypatch):
 def test_schema_snapshot_contains_phase1_contract_fields():
     fixture = PROJECT_ROOT / "tests/fixtures/kling_official/schema_snapshot.json"
     data = json.loads(fixture.read_text())
-    assert data["build_id"] == "97939672"
-    assert "index-0m3slU3p.js" in data["chunk_names"]
-    assert "document-navigation-Dk7H_V3n.js" in data["chunk_names"]
+    assert data["build_id"] == "113267125"
+    assert "index-C_ecPyBg.js" in data["chunk_names"]
+    assert "api-module-loader-Bwnxyft1.js" in data["chunk_names"]
     assert data["api_base"]["auth_env"] == "KLING_API_KEY"
     assert data["task_statuses"]["classic"] == ["submitted", "processing", "succeed", "failed"]
     assert data["task_statuses"]["turbo"] == ["submitted", "processing", "succeeded", "failed"]
