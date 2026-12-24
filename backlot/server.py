@@ -3764,8 +3764,7 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=403, detail="Wan2GP GPU queue hiện chỉ dành cho quản trị viên")
         # Admins (incl. the internal agent identity) see every owner's direct
         # jobs so pipeline-submitted scene generations show in the same tab.
-        return [item for item in await asyncio.to_thread(job_store.list_for, None, 250)
-                if item.get("settings", {}).get("job_type") == "wan2gp_direct"]
+        return await asyncio.to_thread(job_store.list_wan2gp_admin, 250)
 
     @app.get("/api/wan2gp/jobs/{job_id}")
     async def get_wan2gp_job(job_id: str, request: Request) -> dict:

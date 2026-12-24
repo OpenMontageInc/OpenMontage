@@ -94,6 +94,47 @@ def list_for(owner: str | None = None, limit: int = 100) -> list[dict]:
     return [_public(row) for row in rows]
 
 
+
+def _admin_queue_value(value, key: str = ""):
+    """Preserve submitted queue settings for admins while masking credentials and file bytes."""
+    normalized = str(key).lower().replace("-", "_")
+    if (normalized in {"api_key", "keys", "token", "secret", "password", "authorization", "cookie", "auth", "credential", "credentials"}
+            or normalized.endswith(("_api_key", "_token", "_secret", "_password", "_credential", "_credentials"))):
+        return "[credential hidden]"
+    if isinstance(value, dict):
+        return {str(child_key): _admin_queue_value(child, str(child_key))
+                for child_key, child in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_admin_queue_value(child) for child in value]
+    if isinstance(value, str):
+        if value.lower().startswith("bearer "):
+            return "[credential hidden]"
+        if normalized in {"base64", "bytes", "file_bytes", "raw_payload"}:
+            return {"binary_data": True, "encoded_characters": len(value)}
+        if value.startswith("data:") and ";base64," in value[:160]:
+            header, encoded = value.split(",", 1)
+            return {"binary_data": True, "mime_type": header[5:].split(";", 1)[0],
+                    "encoded_characters": len(encoded)}
+    return value
+
+
+def list_wan2gp_admin(limit: int = 100) -> list[dict]:
+    """Return active direct Wan2GP jobs with complete prompts and settings for admins."""
+    with connect() as db:
+        rows = db.execute(
+            "SELECT id,status,stage,progress,message,payload,created,updated FROM jobs "
+            "WHERE json_extract(payload,'$.job_type')='wan2gp_direct' "
+            "AND status IN ('queued','running','processing','starting') "
+            "ORDER BY created LIMIT ?",
+            (max(1, min(int(limit), 250)),),
+        ).fetchall()
+    items = []
+    for row in rows:
+        item = {key: row[key] for key in ("id", "status", "stage", "progress", "message", "created", "updated")}
+        item["settings"] = _admin_queue_value(json.loads(row["payload"]))
+        items.append(item)
+    return items
+
 def next_queued(*, allow_gpu: bool = True):
     # Direct Wan2GP jobs are claimed by their dedicated runner
     # (next_queued_wan2gp), never here: pipeline jobs occupy this loop for
