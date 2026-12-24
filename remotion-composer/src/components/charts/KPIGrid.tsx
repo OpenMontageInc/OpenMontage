@@ -6,7 +6,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { kpiGridLayout } from "./kpiLayout";
-import { formatKpiValue } from "./format";
+import { formatKpiChange, formatKpiValue } from "./format";
 
 interface Metric {
   label: string;
@@ -342,7 +342,7 @@ const KPICardContent: React.FC<KPICardContentProps> = ({
           <span style={{ fontSize: 18 }}>
             {metric.change > 0 ? "\u25B2" : "\u25BC"}
           </span>
-          {Math.abs(metric.change).toFixed(1)}%
+          {formatKpiChange(metric.change)}%
         </div>
       )}
     </>
