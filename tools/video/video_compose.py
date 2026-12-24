@@ -539,7 +539,12 @@ class VideoCompose(BaseTool):
         inputs["subtitle_style"] = resolved_sub_style
 
         ed_subs = edit_decisions.get("subtitles", {})
-        if ed_subs.get("source") and not subtitle_path:
+        # Honour an explicit subtitles.enabled=false: a subtitle file can be listed
+        # (e.g. as a sidecar for platform closed captions) without being burned in.
+        # Unlike the render paths, which burn only when `enabled` is truthy, compose
+        # keeps its old default and still burns when `enabled` is missing. An
+        # explicit subtitle_path input always burns.
+        if ed_subs.get("source") and not subtitle_path and ed_subs.get("enabled", True) is not False:
             subtitle_path = ed_subs["source"]
 
         temp_dir = output_path.parent / ".compose_tmp"
@@ -3005,10 +3010,28 @@ class VideoCompose(BaseTool):
                 bg = colors["background"]
                 resolved["back_color"] = bg
 
-        # Layer 2: edit_decisions subtitle style
+        # Layer 2: edit_decisions subtitle style.
+        # The edit_decisions schema defines `subtitles.style` as a display-style
+        # string ("sentence", "word-by-word", "karaoke") and puts the ASS-relevant
+        # values in flat sibling fields (font, font_size, color, outline_color,
+        # background, position). Older callers pass `style` as a dict of ASS
+        # keys; accept both instead of crashing on the schema-valid form.
         if edit_decisions:
-            ed_style = edit_decisions.get("subtitles", {}).get("style", {})
-            for k, v in ed_style.items():
+            subs = edit_decisions.get("subtitles") or {}
+            ed_style = subs.get("style")
+            if isinstance(ed_style, dict):
+                for k, v in ed_style.items():
+                    if v is not None:
+                        resolved[k] = v
+            flat = {
+                "font": subs.get("font"),
+                "font_size": subs.get("font_size"),
+                "primary_color": subs.get("color"),
+                "outline_color": subs.get("outline_color"),
+                "back_color": subs.get("background"),
+                "alignment": {"bottom-center": 2, "center": 5, "top-center": 8}.get(subs.get("position")),
+            }
+            for k, v in flat.items():
                 if v is not None:
                     resolved[k] = v
 
@@ -3029,16 +3052,28 @@ class VideoCompose(BaseTool):
             # characters that let a value close the quoted literal or start a new filter.
             return "".join(c for c in str(val) if c not in "'\\:,;[]=")
 
+        def _color(val: Any) -> str:
+            # ASS wants &HAABBGGRR (alpha 00 = opaque). edit_decisions documents
+            # colors as "hex or ASS", so translate #RRGGBB / #RRGGBBAA (CSS alpha,
+            # FF = opaque); libass reads an untranslated "#FFFFFF" as 0, i.e. black.
+            v = str(val).strip()
+            h = v[1:] if v.startswith("#") else ""
+            if len(h) in (6, 8) and all(c in "0123456789abcdefABCDEF" for c in h):
+                rr, gg, bb = h[0:2], h[2:4], h[4:6]
+                aa = f"{255 - int(h[6:8], 16):02X}" if len(h) == 8 else "00"
+                return f"&H{aa}{bb}{gg}{rr}".upper()
+            return _safe(v)
+
         parts = []
         parts.append(f"FontName={_safe(style.get('font', 'Inter'))}")
         parts.append(f"FontSize={_safe(style.get('font_size', 28))}")
         parts.append(f"Bold={1 if style.get('bold', True) else 0}")
         if style.get("primary_color"):
-            parts.append(f"PrimaryColour={_safe(style['primary_color'])}")
+            parts.append(f"PrimaryColour={_color(style['primary_color'])}")
         if style.get("outline_color"):
-            parts.append(f"OutlineColour={_safe(style['outline_color'])}")
+            parts.append(f"OutlineColour={_color(style['outline_color'])}")
         if style.get("back_color"):
-            parts.append(f"BackColour={_safe(style['back_color'])}")
+            parts.append(f"BackColour={_color(style['back_color'])}")
         border_style = style.get("border_style", 1)
         parts.append(f"BorderStyle={_safe(border_style)}")
         parts.append(f"Outline={_safe(style.get('outline_width', 2))}")
