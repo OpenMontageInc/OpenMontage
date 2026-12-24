@@ -202,6 +202,7 @@ class SilenceCutter(BaseTool):
 
         silence_dur = sum(s["duration"] for s in silences)
         speech_dur = sum(s["end"] - s["start"] for s in speech_segments)
+        output_dur = speech_dur - result.data.get("dropped_seconds", 0.0)
 
         return ToolResult(
             success=True,
@@ -210,11 +211,12 @@ class SilenceCutter(BaseTool):
                 "input": str(input_path),
                 "output": str(output_path),
                 "input_duration": round(total_duration, 2),
-                "output_duration": round(speech_dur, 2) if mode == "remove" else None,
+                "output_duration": round(output_dur, 2) if mode == "remove" else None,
                 "silence_removed_seconds": round(silence_dur, 2),
                 "silence_segments": len(silences),
                 "speech_segments": len(speech_segments),
                 "time_saved_percent": round(silence_dur / total_duration * 100, 1) if total_duration > 0 else 0,
+                "dropped_segments_without_video": result.data["dropped_segments_without_video"],
             },
             artifacts=[str(output_path)],
             duration_seconds=round(elapsed, 2),
@@ -237,19 +239,55 @@ class SilenceCutter(BaseTool):
         # Parse silencedetect output
         # Format: [silencedetect @ ...] silence_start: 1.234
         #         [silencedetect @ ...] silence_end: 2.567 | silence_duration: 1.333
-        starts = re.findall(r"silence_start:\s*([\d.]+)", output)
-        ends = re.findall(r"silence_end:\s*([\d.]+)", output)
-        durations = re.findall(r"silence_duration:\s*([\d.]+)", output)
+        # Values may be slightly negative (stream starts before 0) or use exponent
+        # notation; a missed or truncated start would shift every later pair.
+        number = r"(-?[\d.]+(?:e[-+]?\d+)?)"
+        starts = re.findall(rf"silence_start:\s*{number}", output)
+        ends = re.findall(rf"silence_end:\s*{number}", output)
+        durations = re.findall(rf"silence_duration:\s*{number}", output)
 
         silences = []
         for i in range(min(len(starts), len(ends))):
             silences.append({
-                "start": float(starts[i]),
+                "start": max(0.0, float(starts[i])),
                 "end": float(ends[i]),
                 "duration": float(durations[i]) if i < len(durations) else float(ends[i]) - float(starts[i]),
             })
 
         return silences
+
+    def _drop_segments_without_video(
+        self, input_path: Path, seg_files: list[Path]
+    ) -> tuple[list[Path], list[Path]]:
+        """Split rendered segments into those to concatenate and those to drop.
+
+        When the audio outlasts the video, segments past the last frame are
+        audio-only and corrupt the timeline of the concatenated file. Sources
+        without video (audio files, cover art) keep every segment.
+        """
+        if not self._has_video_stream(input_path):
+            return seg_files, []
+        kept = [path for path in seg_files if self._has_video_packets(path)]
+        return kept, [path for path in seg_files if path not in kept]
+
+    def _has_video_stream(self, path: Path) -> bool:
+        """Return whether a file has a video stream other than cover art."""
+        result = self.run_command([
+            "ffprobe", "-v", "error", "-select_streams", "v",
+            "-show_entries", "stream_disposition=attached_pic",
+            "-of", "json", str(path),
+        ])
+        streams = json.loads(result.stdout).get("streams", [])
+        return any(not s.get("disposition", {}).get("attached_pic") for s in streams)
+
+    def _has_video_packets(self, path: Path) -> bool:
+        """Return whether a rendered segment contains any video packet."""
+        result = self.run_command([
+            "ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets",
+            "-show_entries", "stream=nb_read_packets", "-of", "json", str(path),
+        ])
+        streams = json.loads(result.stdout).get("streams", [])
+        return any(int(s.get("nb_read_packets", 0)) > 0 for s in streams)
 
     def _get_duration(self, input_path: Path) -> float:
         """Get video duration via ffprobe."""
@@ -310,6 +348,7 @@ class SilenceCutter(BaseTool):
         try:
             # Cut each speech segment
             seg_files = []
+            durations: dict[Path, float] = {}
             for i, seg in enumerate(speech_segments):
                 seg_path = temp_dir / f"seg_{i:04d}.mp4"
                 cmd = [
@@ -326,7 +365,9 @@ class SilenceCutter(BaseTool):
                 self.run_command(cmd, timeout=120)
                 if seg_path.exists() and seg_path.stat().st_size > 0:
                     seg_files.append(seg_path)
+                    durations[seg_path] = seg["end"] - seg["start"]
 
+            seg_files, dropped = self._drop_segments_without_video(input_path, seg_files)
             if not seg_files:
                 return ToolResult(success=False, error="No segments were successfully cut")
 
@@ -346,7 +387,10 @@ class SilenceCutter(BaseTool):
             ]
             self.run_command(cmd, timeout=120)
 
-            return ToolResult(success=True)
+            return ToolResult(success=True, data={
+                "dropped_segments_without_video": len(dropped),
+                "dropped_seconds": sum(durations[path] for path in dropped),
+            })
         except Exception as e:
             return ToolResult(success=False, error=f"Jump cut render failed: {e}")
         finally:
@@ -437,6 +481,7 @@ class SilenceCutter(BaseTool):
                 if seg_path.exists() and seg_path.stat().st_size > 0:
                     seg_files.append(seg_path)
 
+            seg_files, dropped = self._drop_segments_without_video(input_path, seg_files)
             if not seg_files:
                 return ToolResult(success=False, error="No segments rendered")
 
@@ -456,7 +501,9 @@ class SilenceCutter(BaseTool):
             ]
             self.run_command(cmd, timeout=120)
 
-            return ToolResult(success=True)
+            return ToolResult(success=True, data={
+                "dropped_segments_without_video": len(dropped),
+            })
         except Exception as e:
             return ToolResult(success=False, error=f"Speed-up render failed: {e}")
         finally:
