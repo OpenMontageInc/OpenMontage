@@ -1435,3 +1435,23 @@ def test_composition_validator_hyperframes_asset_root(tmp_path: Path):
     assert result.success, result.error
     info_lines = " ".join(result.data.get("info", []))
     assert "hyperframes" in info_lines.lower() or "assets" in info_lines.lower()
+
+
+def test_run_hf_decodes_cli_output_as_utf8(monkeypatch):
+    """Without an explicit encoding, text=True decodes with the locale codepage
+    (cp1252 on most Windows machines). HyperFrames prints UTF-8 (box-drawing
+    characters, emoji, non-Latin text in lint messages), which then raised
+    UnicodeDecodeError in the reader thread and lost the CLI output."""
+    import tools.video.hyperframes_compose as hf_mod
+
+    seen: dict[str, Any] = {}
+
+    def fake_run(cmd, **kwargs):
+        seen.update(kwargs)
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(hf_mod.subprocess, "run", fake_run)
+    HyperFramesCompose()._run_hf(["--version"], cwd=None, timeout=5, check=False)
+
+    assert seen["encoding"] == "utf-8"
+    assert seen["errors"] == "replace"
