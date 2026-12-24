@@ -28,7 +28,7 @@ class CartesiaTTS(BaseTool):
     capabilities = ["text_to_speech"]
     best_for = ["Sonic 3.6 multilingual narration"]
     resource_profile = ResourceProfile(network_required=True)
-    idempotency_key_fields = ["text", "voice_id", "model_id", "language", "speed"]
+    idempotency_key_fields = ["text", "voice_id", "model_id", "language", "speed", "emotion"]
     input_schema = {
         "type": "object",
         "required": ["text", "voice_id"],
@@ -43,6 +43,8 @@ class CartesiaTTS(BaseTool):
             "language": {"type": "string"},
             "locale": {"type": "string"},
             "speed": {"type": "number", "minimum": 0.6, "maximum": 1.5},
+            # English only; Cartesia's documented list (docs.cartesia.ai, volume-speed-emotion).
+            "emotion": {"type": "string", "enum": ['neutral', 'happy', 'excited', 'enthusiastic', 'elated', 'euphoric', 'triumphant', 'amazed', 'surprised', 'flirtatious', 'curious', 'content', 'peaceful', 'serene', 'calm', 'grateful', 'affectionate', 'trust', 'sympathetic', 'anticipation', 'mysterious', 'angry', 'mad', 'outraged', 'frustrated', 'agitated', 'threatened', 'disgusted', 'contempt', 'envious', 'sarcastic', 'ironic', 'sad', 'dejected', 'melancholic', 'disappointed', 'hurt', 'guilty', 'bored', 'tired', 'rejected', 'nostalgic', 'wistful', 'apologetic', 'hesitant', 'insecure', 'confused', 'resigned', 'anxious', 'panicked', 'alarmed', 'scared', 'proud', 'confident', 'distant', 'skeptical', 'contemplative', 'determined']},
             "output_path": {"type": "string"},
             "api_version": {
                 "type": "string",
@@ -81,8 +83,9 @@ class CartesiaTTS(BaseTool):
             for k in ("language", "locale"):
                 if inputs.get(k):
                     payload[k] = inputs[k]
-            if "speed" in inputs:
-                payload["generation_config"] = {"speed": inputs["speed"]}
+            gen = {k: inputs[k] for k in ("speed", "emotion") if k in inputs}
+            if gen:
+                payload["generation_config"] = gen
             response = requests.post(
                 "https://api.cartesia.ai/tts/bytes",
                 headers={
