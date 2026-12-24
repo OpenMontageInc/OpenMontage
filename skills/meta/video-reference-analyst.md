@@ -228,7 +228,7 @@ Use this structure for each variant:
 **Visual plan:**
 - Playbook: [closest match + customizations]
 - Visual treatment: [how visuals will be created — which tools, which providers]
-- Composition: [Remotion (default when available) / FFmpeg (fallback only)]
+- Composition: [each available runtime (Remotion, HyperFrames) with its tradeoff for this brief, plus a recommendation; the user chooses. If only one is available, say so]
 - Motion: [video gen clips / Remotion spring animations on stills / etc.]
 - Clip duration strategy: [maximize clip duration to minimize API calls and cost.
   Most providers support 5s and 10s clips. Prefer 10s clips and consolidate
@@ -238,12 +238,8 @@ Use this structure for each variant:
 **Audio plan:**
 - Audio architecture: [single narrator / character dialogue / narrator + characters]
 - Voice casting: [voice name + ID for each role — narrator, character A, etc.]
-- TTS provider: [selected from available providers via tts_selector preflight —
-  Google Chirp3-HD (best value: near-free, expressive, 24kHz),
-  ElevenLabs (voice cloning only), OpenAI gpt-4o-mini-tts (good with
-  instructions param), Piper (offline/free). Do NOT hardcode a provider —
-  run preflight to check what's configured and recommend the best available.
-  **Default recommendation: Google Chirp3-HD** unless voice cloning is needed.]
+- TTS provider: [selected from providers that preflight reports as configured,
+  with cost and a reason tied to this brief. Do NOT hardcode a provider.]
 - Music: [library track / generated / none]
 - Sound design: [any special audio needs]
 

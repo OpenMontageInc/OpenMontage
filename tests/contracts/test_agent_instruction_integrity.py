@@ -31,6 +31,35 @@ def test_explainer_directors_do_not_reference_fictitious_submit_functions() -> N
         assert "handle_explainer_" not in text
 
 
+def test_video_reference_analyst_step4_does_not_default_runtime_or_tts() -> None:
+    """Issue #1077: Step 4 must not default composition to Remotion or TTS to Chirp3-HD."""
+    text = _read("skills/meta/video-reference-analyst.md")
+    start = text.index("### Step 4: Creative Proposals")
+    end = text.index("### Step 4b:")
+    step4 = text[start:end]
+
+    assert "default when available" not in text
+    assert "Default recommendation" not in text
+
+    composition_line = next(
+        line for line in step4.splitlines() if line.startswith("- Composition:")
+    )
+    assert "Remotion" in composition_line
+    assert "HyperFrames" in composition_line
+    assert "FFmpeg" not in composition_line
+    assert "tradeoff" in composition_line
+    assert "recommendation" in composition_line
+    assert "user chooses" in composition_line
+    assert "only one is available" in composition_line
+
+    tts_block = step4.split("- TTS provider:", 1)[1].split("- Music:", 1)[0]
+    assert "preflight" in tts_block.lower()
+    assert "configured" in tts_block.lower()
+    assert "hardcode a provider" in tts_block.lower()
+    assert "Chirp3-HD" not in tts_block
+    assert "Google Chirp3" not in tts_block
+
+
 def test_bfl_api_skill_no_secret_echoing_or_chat_credentials() -> None:
     bfl_skill_files = [
         ".agents/skills/bfl-api/SKILL.md",
