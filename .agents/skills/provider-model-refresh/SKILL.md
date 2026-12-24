@@ -35,6 +35,7 @@ model must fail rather than silently substitute a different model.
 | Sonic 3.6 | cartesia_tts | — |
 | Inworld TTS-2 / Flash | inworld_tts | — |
 | Qwen Image 2.1 | qwen_image_21 (local) | — |
+| Meta Muse Image 2 | — (Meta Model API not wired) | muse_fal_image |
 | HeyGen Avatar V | heygen_avatar | — |
 
 ## Image requests
@@ -64,6 +65,15 @@ Qwen Image 2.1 requires the actual local model directory and compatible
 Diffusers. It never downloads weights implicitly. Check the Qwen Research
 License for the intended use. Transparent generation validates the returned
 alpha channel rather than adding an opaque alpha channel.
+
+Meta Muse Image 2 is selected with `muse_fal_image` and model `muse-image-2`.
+`generate` takes `prompt`, `num_images` 1–10, `output_format` (jpeg/png/webp,
+default webp), and either `aspect_ratio` as any "W:H" between 1:4 and 4:1
+(about 2.4 MP) or `image_size` (preset or `{width, height}`, up to about
+4.6 MP; it wins over `aspect_ratio`). `edit` takes 1–10 references through
+`image_urls`/`image_paths`; set `image_size` to keep the input's size, since an
+edit may otherwise come back larger. There is no mask input. fal bills $0.01
+per generated image; quote before production.
 
 ## Video and jobs
 
