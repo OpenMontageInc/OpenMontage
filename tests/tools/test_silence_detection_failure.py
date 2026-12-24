@@ -1,12 +1,41 @@
 """Silence detection must distinguish failed decoding from a clean recording."""
 from __future__ import annotations
 
+import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 
 from tools.video.silence_cutter import SilenceCutter
+
+
+@pytest.mark.skipif(
+    not (shutil.which("ffmpeg") and shutil.which("ffprobe")),
+    reason="native FFmpeg and FFprobe required",
+)
+def test_mark_clean_recording_writes_empty_silence_report(tmp_path: Path) -> None:
+    source = tmp_path / "tone.wav"
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", str(source),
+    ], check=True)
+    original = source.read_bytes()
+    cutter = SilenceCutter()
+    inputs = {"input_path": str(source), "mode": "mark"}
+    output = tmp_path / "reports" / "marks.json"
+    result = cutter.execute({**inputs, "output_path": str(output)})
+
+    assert result.success, result.error
+    assert result.artifacts == [str(output)]
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["silences"] == []
+    assert report["speech_segments"] == [{"start": 0, "end": 1}]
+    assert report["total_duration"] == report["speech_duration"] == 1
+    assert report["silence_duration"] == 0
+
+    assert not cutter.execute({**inputs, "output_path": str(source)}).success
+    assert source.read_bytes() == original
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="native FFmpeg required")

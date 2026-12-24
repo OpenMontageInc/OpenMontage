@@ -7,7 +7,7 @@ external dependencies beyond FFmpeg.
 Modes:
   - remove: Cut out silent segments entirely (jump cut)
   - speed_up: Speed up silent segments instead of cutting (less jarring)
-  - mark: Don't cut — just output silence timestamps for manual review
+  - mark: Write a JSON report for manual review, including when no silence is found
 """
 
 from __future__ import annotations
@@ -126,7 +126,7 @@ class SilenceCutter(BaseTool):
         except Exception as exc:
             return ToolResult(success=False, error=f"Silence detection failed: {exc}")
 
-        if not silences:
+        if not silences and mode != "mark":
             elapsed = time.time() - start
             return ToolResult(
                 success=True,
@@ -154,6 +154,8 @@ class SilenceCutter(BaseTool):
             output_json = Path(
                 inputs.get("output_path", str(input_path.with_suffix(".silence.json")))
             )
+            if output_json.exists() and output_json.samefile(input_path):
+                return ToolResult(success=False, error="The mark report cannot overwrite the input media")
             result_data = {
                 "silences": silences,
                 "speech_segments": speech_segments,
