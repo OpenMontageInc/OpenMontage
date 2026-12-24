@@ -158,6 +158,7 @@ speculative model strings.
 |-------|-----------------|--------|--------|-----------------------|---------------|
 | **Gemini Omni Flash** | Google `gemini_omni_video` (`gemini-omni-1.1-flash`) | `gemini_omni_fal` (T2V, I2V, references, editing) | `runway_video` model `gemini_omni_flash` | Legacy `GeminiVideoOmni` mapping is not a stable 1.1 fallback; migrate separately to `GeminiVideoOmniV2` | Not available as local weights |
 | **Seedance 2.5** | Volcengine `seedance_ark` model variant `2.5` | `seedance_video` model version `2.5` | `runway_video` model `seedance2_5` | `ByteDance2TextToVideoNode` (hosted, paid credits) | Not available as local weights |
+| **FLUX 3.1 Video** | BFL API; no direct adapter yet | `flux3_video` model `flux-3.1` (T2V, I2V, up to 8 image/video/audio references; 5–20 s, native audio, 720p upscaled to 4K) | Not offered | Not offered | Not available as local weights |
 | **MiniMax H3** | `minimax_video` model `MiniMax-H3` | `minimax_fal_video` (`hailuo-03`) | `runway_video` model `hailuo3` | `MinimaxHailuo03TextToVideoNode` (hosted, paid credits) | Supported with official open weights and an exported API workflow |
 | **HappyWan** | Alibaba Model Studio (`happywan`, `happywan-prime`); no direct adapter yet | `happywan_fal_video` (T2V, I2V with optional last frame, references incl. video/audio; 2–45 s, native audio) | Not offered | Not offered | Not available as local weights |
 | **Pika H3 Flex** | Pika API `pika_video` model `pika-h3-flex` | Not offered | Not offered | Not offered | Open-weight LoRA adapters on Hugging Face for a MiniMax H3 ComfyUI graph via `comfyui_video` custom workflows (community path, unverified) |
@@ -380,7 +381,7 @@ reference-image inputs are normalized to the provider's `images` array.
 
 > **Broad single-key coverage.** One API key unlocks image and video providers across multiple models.
 
-**Tools unlocked:** `flux_image`, `recraft_image`, `seedream_image`,
+**Tools unlocked:** `flux_image`, `flux3_video`, `recraft_image`, `seedream_image`,
 `kling_video`, `veo_video`, `seedance_video`, `gemini_omni_fal`,
 `minimax_fal_video`, `happywan_fal_video`, `fal_elevenlabs_tts`, `fal_elevenlabs_music`
 **Env var:** `FAL_KEY`
@@ -415,6 +416,7 @@ No subscription — pure pay-as-you-go, no minimum spend.
 | Seedance 2.5 | endpoint-dependent | 4–30 seconds |
 | Gemini Omni Flash | endpoint-dependent | 3–10 seconds |
 | MiniMax H3 (`hailuo-03`) | endpoint-dependent | 4–15 seconds |
+| FLUX 3.1 Video (`flux3_video`, `flux-3.1`) | $0.12 / $0.22 / $0.28 / $0.41 per sec at 720p / 1080p / 1440p / 4K; `reference_to_video` $0.13 / $0.23 / $0.30 / $0.44 | 2.4–8.3 seconds |
 | HappyWan (`happywan_fal_video`) | $0.05 / $0.10 / $0.20 per sec at 480p / 720p / 1080p, plus reference video seconds in `reference_to_video` at the same rate | 5–20 seconds |
 | HappyWan Prime | $0.068 / $0.14 / $0.28 per sec at 480p / 720p / 1080p, plus reference video at $0.0408 / $0.084 / $0.168 per sec | 3.5–15 seconds |
 | Veo 3 | $0.40/sec | 2.5 seconds |
