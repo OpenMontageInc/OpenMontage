@@ -23,6 +23,7 @@ model must fail rather than silently substitute a different model.
 | GPT Image 2.6 Flare / Sunburst | — (not yet direct) | openai_fal_image |
 | Gemini 3 Pro Image / Nano Banana Pro | google_imagen | gemini_fal_image, gemini_replicate_image, atlas_refresh_image |
 | Ideogram 4.5 / Precise Edit | ideogram_image | ideogram_fal_image |
+| FLUX 3.1 Video | — | flux3_video (fal, model `flux-3.1`) |
 | Wan 3.0 | — | wan_fal_video, wan_atlas_video, wan_replicate_video |
 | HappyWan / HappyWan Prime | — | happywan_fal_video |
 | H3 Max | — | h3_max_video (fal) |
@@ -78,6 +79,18 @@ LTX-2.5 supports text/image/audio generation, not retake or extend. Frame rates
 are 24, 25, 48, 50; long durations require Fast at 720p/1080p and 24/25 FPS.
 `duration=null` lets the model choose length, but cannot combine with a last
 frame. H3 Max is separate from the older H3 endpoint.
+
+FLUX 3.1 Video is selected with `flux3_video` and model `flux-3.1`
+(`flux-3-max` stays the tool's default). `text_to_video` and `image_to_video`
+(`image_url`/`image_path`, prompt required) take `duration` `auto` or 5–20,
+`resolution` 720p/1080p/1440p/2160p (above 720p is upscaled) and
+`aspect_ratio`. `reference_to_video` takes 1–8 references in total across
+`reference_image_urls`, `reference_video_urls` and `reference_audio_urls`
+(sent as fal's `image_urls`/`video_urls`/`audio_urls`); call them "image 1",
+"video 1", "audio 1" in the prompt. Output always has audio, so
+`generate_audio=false` fails. fal bills per output second by resolution;
+reference inputs are not billed; launch discounts are temporary, so quote
+before production.
 
 HappyWan is Alibaba's 2026 video model, distinct from Wan 3.0: select
 `happywan_fal_video` with model `happywan` or `happywan-prime` (faster, same
