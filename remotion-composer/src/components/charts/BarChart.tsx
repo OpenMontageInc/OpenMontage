@@ -1,3 +1,4 @@
+import { createMeasure, layoutBarLabels } from "./chartLabels";
 import {
   AbsoluteFill,
   interpolate,
@@ -10,6 +11,8 @@ interface BarDatum {
   label: string;
   value: number;
 }
+
+const LABEL_LINE_HEIGHT = 24;
 
 type BarAnimationStyle = "grow-up" | "slide-in" | "pop";
 
@@ -49,16 +52,23 @@ export const BarChart: React.FC<BarChartProps> = ({
   const chartLeft = 140;
   const chartRight = 1780;
   const chartTop = title ? 160 : 80;
-  const chartBottom = 920;
   const chartWidth = chartRight - chartLeft;
-  const chartHeight = chartBottom - chartTop;
 
   const barCount = data.length;
   const totalGap = barGap * (barCount + 1);
-  const barWidth = Math.min(
-    (chartWidth - totalGap) / barCount,
-    120
+  const { barWidth, labels } = layoutBarLabels(
+    data.map((d) => String(d.label ?? "")),
+    Math.min((chartWidth - totalGap) / barCount, 120),
+    barGap,
+    chartWidth,
+    createMeasure(fontFamily, 500)
   );
+
+  // Extra label lines take their space from the plot: the last one stays where
+  // a one-line label sits, so the text never reaches further down.
+  const maxLabelLines = Math.max(1, ...labels.map((l) => l.lines.length));
+  const chartBottom = 920 - (maxLabelLines - 1) * LABEL_LINE_HEIGHT;
+  const chartHeight = chartBottom - chartTop;
   const actualTotalWidth = barCount * barWidth + (barCount + 1) * barGap;
   const offsetX = chartLeft + (chartWidth - actualTotalWidth) / 2;
 
@@ -256,18 +266,21 @@ export const BarChart: React.FC<BarChartProps> = ({
               )}
 
               {/* Label */}
-              <text
-                x={barX + barWidth / 2}
-                y={chartBottom + 40}
-                textAnchor="middle"
-                fill={textColor}
-                fontFamily={fontFamily}
-                fontWeight={500}
-                fontSize={20}
-                opacity={barOpacity}
-              >
-                {datum.label}
-              </text>
+              {labels[i].lines.map((line, lineIdx) => (
+                <text
+                  key={`label-${lineIdx}`}
+                  x={barX + barWidth / 2}
+                  y={chartBottom + 40 + lineIdx * LABEL_LINE_HEIGHT}
+                  textAnchor="middle"
+                  fill={textColor}
+                  fontFamily={fontFamily}
+                  fontWeight={500}
+                  fontSize={labels[i].fontSize}
+                  opacity={barOpacity}
+                >
+                  {line}
+                </text>
+              ))}
             </g>
           );
         })}

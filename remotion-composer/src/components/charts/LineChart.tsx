@@ -1,3 +1,4 @@
+import { createMeasure, layoutLegend } from "./chartLabels";
 import {
   AbsoluteFill,
   interpolate,
@@ -17,6 +18,8 @@ interface Series {
   data: DataPoint[];
   color?: string;
 }
+
+const LEGEND_ROW_HEIGHT = 32;
 
 type LineAnimationStyle = "draw" | "fade-in";
 
@@ -60,7 +63,14 @@ export const LineChart: React.FC<LineChartProps> = ({
   const chartLeft = 160;
   const chartRight = 1760;
   const chartTop = title ? 160 : 100;
-  const chartBottom = showLegend ? 880 : 940;
+  const legend =
+    showLegend && series.length > 1
+      ? layoutLegend(series.map((s) => String(s.label ?? "")), createMeasure(fontFamily, 500))
+      : null;
+  // The last legend row keeps its place. Earlier rows, and the gap that separates
+  // the legend from xLabel, take their space from the plot.
+  const legendLift = legend ? (legend.rows - 1) * LEGEND_ROW_HEIGHT + (xLabel ? 24 : 0) : 0;
+  const chartBottom = (showLegend ? 880 : 940) - legendLift;
   const chartWidth = chartRight - chartLeft;
   const chartHeight = chartBottom - chartTop;
 
@@ -338,7 +348,7 @@ export const LineChart: React.FC<LineChartProps> = ({
         })}
 
         {/* Legend */}
-        {showLegend && series.length > 1 && (
+        {legend && (
           <g
             opacity={interpolate(frame, [15, 25], [0, 1], {
               extrapolateLeft: "clamp",
@@ -347,12 +357,13 @@ export const LineChart: React.FC<LineChartProps> = ({
           >
             {series.map((s, i) => {
               const color = s.color || colors[i % colors.length];
-              const legendX = 960 - (series.length * 160) / 2 + i * 160;
+              const { x: legendX, row, text } = legend.entries[i];
+              const legendY = 960 - (legend.rows - 1 - row) * LEGEND_ROW_HEIGHT;
               return (
                 <g key={`legend-${i}`}>
                   <rect
                     x={legendX}
-                    y={960}
+                    y={legendY}
                     width={24}
                     height={4}
                     rx={2}
@@ -360,13 +371,13 @@ export const LineChart: React.FC<LineChartProps> = ({
                   />
                   <text
                     x={legendX + 32}
-                    y={966}
+                    y={legendY + 6}
                     fill={textColor}
                     fontFamily={fontFamily}
                     fontSize={20}
                     fontWeight={500}
                   >
-                    {s.label}
+                    {text}
                   </text>
                 </g>
               );
