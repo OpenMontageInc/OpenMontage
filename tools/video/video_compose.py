@@ -992,6 +992,11 @@ class VideoCompose(BaseTool):
         cmd.append(f"--browser-executable={browser}")
         return str(browser)
 
+    # OpenGL backends accepted by Remotion's `--gl` flag.
+    _REMOTION_GL_BACKENDS = (
+        "angle", "angle-egl", "egl", "swangle", "swiftshader", "vulkan",
+    )
+
     def _render_via_atelier(
         self,
         inputs: dict[str, Any],
@@ -1019,6 +1024,9 @@ class VideoCompose(BaseTool):
             "scale":          <optional float, e.g. 0.5 for a fast draft>,
             "crf":            <optional int, e.g. 18 for a crisp final>,
             "concurrency":    <optional int>,
+            "gl":             <optional Remotion --gl backend, e.g. "angle" for
+                               WebGL/three.js scenes on a desktop GPU;
+                               one of _REMOTION_GL_BACKENDS>,
         }
         """
         bespoke = edit_decisions.get("bespoke") or {}
@@ -1108,6 +1116,17 @@ class VideoCompose(BaseTool):
             cmd.append(f"--crf={bespoke['crf']}")
         if bespoke.get("concurrency"):
             cmd.append(f"--concurrency={bespoke['concurrency']}")
+        gl = bespoke.get("gl")
+        if gl is not None:
+            if gl not in self._REMOTION_GL_BACKENDS:
+                return ToolResult(
+                    success=False,
+                    error=(
+                        f"atelier bespoke.gl must be one of "
+                        f"{', '.join(self._REMOTION_GL_BACKENDS)}; got {gl!r}"
+                    ),
+                )
+            cmd.append(f"--gl={gl}")
 
         try:
             # Run from inside the composer dir so npx resolves the local
