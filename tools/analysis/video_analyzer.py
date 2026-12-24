@@ -324,14 +324,20 @@ class VideoAnalyzer(BaseTool):
             except Exception as e:
                 steps_failed.append(f"download_for_whisper: {e}")
 
-        # Fallback: Whisper transcription on audio
-        if transcript_data is None and audio_path:
+        # Fallback: Whisper transcription. Local files, and downloads whose audio
+        # extraction failed, only have video_path; Whisper reads its audio track.
+        whisper_input = None
+        if transcript_data is None:
+            whisper_input = audio_path
+            if not whisper_input and video_path and self._has_audio_stream(video_path):
+                whisper_input = video_path
+        if whisper_input:
             try:
                 from tools.analysis.transcriber import Transcriber
                 transcriber = Transcriber()
                 # Let Whisper auto-detect language instead of assuming English
                 tr_inputs = {
-                    "input_path": audio_path,
+                    "input_path": whisper_input,
                     "model_size": "base",
                     "output_dir": str(output_dir),
                 }
@@ -360,6 +366,8 @@ class VideoAnalyzer(BaseTool):
                     }
                     transcript_data = brief["narration_transcript"]
                     steps_completed.append("transcript_whisper")
+                else:
+                    steps_failed.append(f"transcript_whisper: {tr_result.error}")
             except Exception as e:
                 steps_failed.append(f"transcript_whisper: {e}")
 
@@ -568,7 +576,8 @@ class VideoAnalyzer(BaseTool):
             "steps_failed": steps_failed,
             "keyframe_count": len(keyframes),
             "scene_count": len(scenes),
-            "has_transcript": transcript_data is not None,
+            # A silent audio track transcribes successfully to empty text.
+            "has_transcript": bool(transcript_data and transcript_data.get("full_text")),
             "duration_seconds": round(time.time() - start, 2),
         }
 
@@ -599,6 +608,20 @@ class VideoAnalyzer(BaseTool):
         result = self.run_command(cmd)
         data = json.loads(result.stdout)
         return float(data.get("format", {}).get("duration", 0))
+
+    def _has_audio_stream(self, media_path: str) -> bool:
+        """Check for an audio track, so video-only files skip transcription."""
+        cmd = [
+            "ffprobe", "-v", "error",
+            "-select_streams", "a",
+            "-show_entries", "stream=index",
+            "-of", "csv=p=0",
+            media_path,
+        ]
+        try:
+            return bool(self.run_command(cmd, timeout=10).stdout.strip())
+        except Exception:
+            return True  # Unknown: let the transcriber report the real error
 
     def _compute_keyframe_timestamps(
         self, scenes: list[dict], max_frames: int, depth: str
