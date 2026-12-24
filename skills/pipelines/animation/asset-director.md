@@ -61,6 +61,18 @@ Before batch-generating assets, produce one sample of each expensive type and sh
 
 If rejected, adjust parameters and retry (max 3 iterations). Do not batch until approved.
 
+**Choosing between models:** run a bake-off. Put all candidates on the same input (same keyframe, same audio) in one batch, present the metrics as hints, and let the user pick by eye. Trying models one after another cost more time and money in the field than one parallel comparison would have.
+
+### 1b-2. Recurring Characters (keyframe → i2v / avatar)
+
+When generated characters act or speak, follow `skills/creative/character-shot-production.md`. In short:
+
+- Every keyframe gets the approved character sheets **and an approved keyframe from the same set** as numbered references.
+- Shots where a character speaks on screen with a visible mouth go to an avatar/lip-sync model, not to i2v. Prop actions go to an i2v tail (`composite`).
+- Takes are immutable (`<shot>_takeN` + sidecar JSON with endpoint, prompt, inputs, request id, estimated and billed cost). The selected take and its in/out points are recorded in the asset manifest.
+- Before paying for a retake, try the repair ladder: in/out offset, crop, composite, retime.
+- Update `asset_manifest` (and `scene_plan`, if scenes were added) in the same turn as the generation. Artifacts that lag behind the disk mislead the next agent and the board.
+
 ### 1c. Multi-Image Generation for Image-Based Animation (Approach A)
 
 When `animation_mode == "image_animation"`, each scene needs **2-3 images** for crossfade animation. This is what makes stills look like movement.
@@ -150,6 +162,8 @@ the AI model's training data — it may be wrong or outdated.
 - Treating TTS as raw text-to-audio. Narration-led animation needs pauses,
   emphasis, and pace cues carried from the script into the generated audio.
 - Treating "consistency" as "same prompt every time." Good animation keeps a recognizable world while still letting each beat feel fresh.
+- Building the narration preview mix ad hoc. Write the mix recipe (lines, tempo, per-line gain, music bed, SFX, loudness target) as a project script from the first preview. The final mix must reproduce it, and replacing it later without a stem check can silently drop an approved music bed.
+- Checking TTS only with speech-to-text. STT ignores sounds after the last word (clipped extra syllables, breaths); check for audio after the last aligned word as well.
 
 
 ## When You Do Not Know How

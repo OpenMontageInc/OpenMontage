@@ -199,6 +199,22 @@ If a checkpoint exists with status `"awaiting_human"`:
 2. Present the checkpoint data for review
 3. Wait for approval before proceeding
 
+### Step 7b: Resuming After Context Loss (`/clear`, compaction, new agent)
+
+A context reset in the middle of production is a resume, even when checkpoints exist. Production state that lived only in the conversation is gone, and artifacts written by the previous context may lag behind the files on disk. In a field production, a reset during a background batch left the scene plan without the last two episodes, the asset manifest without three episodes' generated assets and with a stale cost total, the decision log without any of the later decisions, and the agent's memory with a superseded rule. The next context also replaced a mix step and dropped an approved music bed, because the old mix recipe lived only in the chat log.
+
+Before any new generation or render after a reset:
+
+1. **Reconcile artifacts with disk.**
+   - Every media file under `assets/` and `renders/` that is used by a composition appears in the asset manifest (with its source, take and cost).
+   - Every scene the composition renders exists in the scene plan.
+   - The cost total equals the sum of the job sidecars.
+   - Background jobs that were running have finished, or are polled by request id. Never resubmit them.
+2. **Re-read the decision log** and check that the current files still honour it (voices, music, formats, runtime, approved takes). A decision that the files no longer reflect is a defect to fix or to re-decide with the user, not to forget.
+3. **Find the recipes.** Mix, encode and generation steps must be project scripts. If a step exists only in the previous chat (inline shell), reconstruct it into a script *from the log* before changing it.
+4. **Check memory for superseded rules** and update it.
+5. Tell the user what was reconciled and what is still missing.
+
 ### Sample Checkpoint (Reference-Driven Productions)
 
 When a production is reference-driven (VideoAnalysisBrief exists), there is an

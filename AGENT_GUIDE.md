@@ -459,6 +459,8 @@ For finalist tools inspect:
 
 Do not rely on memory or old docs when the registry can answer it.
 
+**The registry only knows wrapped tools.** A capability reported as "0 of N" may still be reachable through a hosting provider whose key is already configured (for example a model on fal.ai with no wrapper yet), and a wrapper can lag behind the provider's live schema and prices. Before telling the user a capability is missing, or designing a concept around its absence, follow `skills/meta/capability-extension.md` → "Hosted-Model Gaps": search the provider catalog, read the live schema, take the price from the provider, and use a persisted project script or wrapper.
+
 ## Tool Families
 
 **Do not maintain hardcoded tool lists.** Always query the registry at runtime:
@@ -588,6 +590,7 @@ The reviewer is a meta skill (`skills/meta/reviewer.md`) — advisory, never dir
 - Maximum two review rounds. After that, pass with warnings and move on.
 - Findings categorized: critical (must fix), suggestion (should fix), nitpick (nice-to-have).
 - Critical findings -> fix and re-review. Suggestions -> note and proceed.
+- Before presenting any render as final, run `skills/meta/delivery-qa.md` against the project's delivery profile (loudness, first frame, color tags, safe zones, captions vs speech, stem regression). For series and hero work, add an independent multimodal reviewer (a different model that can watch and listen) and triage its findings.
 - Check playbook `quality_rules` as constraints, not suggestions.
 
 ## Human Checkpoint Protocol

@@ -132,13 +132,13 @@ Structure your review as:
 | Stage | What matters most |
 |-------|-----------------|
 | research | Source diversity, claim verifiability, visual reference quality |
-| proposal | Delivery promise clarity, renderer family AND render runtime selection, music/voice plan, decision log started |
+| proposal | Delivery promise clarity, renderer family AND render runtime selection, music/voice plan, decision log started, delivery profile written, speech plan for on-screen characters (`skills/creative/character-shot-production.md`) |
 | idea | Hook uniqueness, research depth, angle diversity |
 | script | Timing accuracy, narrative arc, enhancement cue density |
 | scene_plan | Full coverage, visual variety, asset feasibility, slideshow risk score |
-| assets | File existence, style consistency, budget adherence |
+| assets | File existence, style consistency, budget adherence, manifest in sync with the files on disk (selected take, in/out, estimated and billed cost) |
 | edit | Timeline coverage, audio sync, subtitle presence, delivery promise compliance |
-| compose | Playability, duration accuracy, audio quality, pre-compose validation pass |
+| compose | Playability, duration accuracy, audio quality, pre-compose validation pass, **delivery QA** against the delivery profile (`skills/meta/delivery-qa.md`): loudness I/LRA/TP, TTS tails, first frame, color tags, safe zones, captions = spoken, stem regression after any mix change |
 | publish | SEO quality, metadata completeness, export packaging |
 
 ## Reference Alignment Review

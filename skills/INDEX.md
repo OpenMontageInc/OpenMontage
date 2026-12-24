@@ -124,7 +124,8 @@ Key capability families to look for in the output:
 | Background Removal | `creative/bg-remove-usage.md` | Model selection, alpha matting, compositing workflows | â€" |
 | Upscaling | `creative/upscale-usage.md` | Scale factor, model selection, face-aware upscaling | â€" |
 | Face Restoration | `creative/face-restore-usage.md` | CodeFormer/GFPGAN selection, fidelity tuning, vs face_enhance | â€" |
-| Lip Sync | `creative/lip-sync-usage.md` | Wav2Lip model selection, dubbing workflows, input requirements | `faceswap` |
+| Lip Sync | `creative/lip-sync-usage.md` | Wav2Lip model selection, dubbing workflows, input requirements; field-tested lip-sync/avatar ranking for stylized characters (fal) | `faceswap` |
+| Character Shot Production | `creative/character-shot-production.md` | Recurring generated characters: speech plan (avatar vs i2v), reference chain, keyframe rules, take management, repair-in-edit ladder | `avatar-video`, `ai-video-gen` |
 | Talking Head Gen | `creative/talking-head-gen-usage.md` | SadTalker/MuseTalk, photo-to-video, expression tuning | `avatar-video` |
 | Video Understanding | `creative/video-understand-usage.md` | Visual QA, quality gating, scene classification | `video-understand` |
 
@@ -302,7 +303,8 @@ Cross-cutting skills that apply to all pipelines:
 |-------|------|---------|
 | Onboarding | `meta/onboarding.md` | First-interaction greeting, capability discovery, starter prompts |
 | Reviewer | `meta/reviewer.md` | Self-review protocol after every stage |
-| Checkpoint Protocol | `meta/checkpoint-protocol.md` | When/how to checkpoint and request human approval |
+| Checkpoint Protocol | `meta/checkpoint-protocol.md` | When/how to checkpoint and request human approval; resuming after context loss |
+| Delivery QA | `meta/delivery-qa.md` | Delivery profile + automated pre-release checks (loudness, TTS tails, first frame, color tags, masks, captions, stem regression) + independent multimodal review |
 | Skill Creator | `meta/skill-creator.md` | Dynamically create new skills during pipeline runs |
 | Animation Runtime Selector | `meta/animation-runtime-selector.md` | Choose render runtime + animation library per scene |
 | Taste Direction | `meta/taste-direction.md` | Convert a brief into taste dials, anti-patterns, and reference strategy for proposal/playbook/atelier work |

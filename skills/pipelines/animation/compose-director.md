@@ -213,6 +213,18 @@ ffprobe -v quiet -print_format json -show_format -show_streams final.mp4
 
 **If issues are found:** identify the cause (missing images, wrong timing, rendering glitch) and fix before presenting to user.
 
+### 8b. Delivery QA (MANDATORY before presenting a final)
+
+Frame sampling alone misses audio defects, platform standards and defects between the sampled frames. Before you call a render final, run `skills/meta/delivery-qa.md`:
+
+- check the files against the project's **delivery profile** (codec, size, color tags, loudness I/LRA/true peak, first frame, safe zones or round mask, size budget);
+- check per-line dialogue loudness and **TTS tails** before the mix;
+- check that captions match what is actually spoken;
+- if you replaced the mix or encode step, run the **stem regression** (every approved stem — dialogue, music, SFX — is still present);
+- for series and hero work, send the release candidate to an **independent multimodal reviewer** with a provenance table, and triage its findings.
+
+Keep the mix recipe and the encode command as project scripts (`projects/<id>/scripts/`), not inline shell history: the next render, the next agent and the next episode must reproduce them exactly.
+
 ### 9. Use Render Metadata
 
 Recommended metadata keys:
@@ -231,3 +243,7 @@ Recommended metadata keys:
 - **Skipping `composition_validator`** — catches missing files, bad timings, audio mismatches before you waste render time.
 - **Not extracting frames for self-review** — a rendered video is not "done" until frames are visually inspected. Black frames, missing particles, or invisible images are not always obvious from file size alone.
 - **Using `durationInFrames` from `useVideoConfig()` for scene-level timing** — this returns the FULL composition duration, not the scene's Sequence duration. See `skills/core/remotion.md` Critical Constraints.
+- **Mixing time bases in atelier compositions** — `useCurrentFrame()` inside a `<Sequence>` is scene-local, while events computed from word timestamps are usually in clip seconds. Compare like with like (pass the scene start into the component, or convert events when building props); otherwise an overlay can silently never fire.
+- **Fading in from black** on platforms where the first frame becomes the thumbnail (messengers, most feeds). Start on a representative frame.
+- **Reporting only integrated loudness.** A program at −16 LUFS can still have an 11 LU loudness range between characters; measure LRA and per-line levels.
+- **Trusting encoder color defaults.** Tag bt709 explicitly when encoding deliverables.

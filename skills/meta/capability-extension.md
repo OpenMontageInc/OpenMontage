@@ -15,6 +15,24 @@ Before writing anything, classify the gap:
 | **Missing provider** | User wants a specific API not in the registry | Create a minimal tool wrapper |
 | **Missing knowledge** | Agent doesn't know how to prompt a specific model | Use web search to learn, then document as a Layer 3 skill |
 
+## Hosted-Model Gaps (a model is reachable with an existing key but has no tool)
+
+The most common gap in practice is a model hosted by an already configured provider (for example a fal.ai endpoint) that has no wrapper in the registry, or whose wrapper is stale. In a field production, this gap led to three costly mistakes:
+
+- lip-sync was reported "0/5" and the concept was designed around hidden mouths, while three working lip-sync/avatar endpoints were reachable through the configured key;
+- the image model the user named was assumed not to exist, because the wrapper only knew an older one;
+- the existing i2v wrapper sent the start frame to the wrong field, left paid audio on, limited duration to 5/10 s and under-estimated cost about 4×.
+
+Protocol:
+
+1. **Search before declaring absence.** For every capability the brief needs and the registry reports as missing, search the catalogs of configured hosting providers (for fal: the model search / OpenAPI endpoints). Report "not available" only after that search, and say what was searched.
+2. **Read the endpoint's live schema** (OpenAPI) before the first call. Check field names (`image_url` vs `start_image_url`), defaults that cost money (`generate_audio`), allowed durations and aspect ratios. If an existing wrapper disagrees with the live schema, the wrapper is stale: do not route through it. Report the defect.
+3. **Price from the provider, not from the wrapper.** Get the unit price from the provider's pricing API or page, announce it before the first paid call, and **reconcile after the call** using the billed units the provider returns (for fal, the `x-fal-billable-units` response header). Record both the estimated and the billed cost in the asset sidecar and the manifest.
+4. **Wrap or script; never inline.** Call the endpoint from a persisted project script (`projects/<id>/scripts/<name>.py`) or a minimal project tool wrapper (see below). Do not use one-off heredocs in the shell. The generation recipe must survive context resets and be auditable; code that exists only in a chat log cannot be re-run by the next agent.
+5. **Write a job record before the result is fetched.** Store the request id in a sidecar JSON (`<asset>.job.json`) as soon as the request is submitted. After an interruption, poll that request id instead of paying again.
+6. **Log it.** One `capability_extension` decision per endpoint, the first time it is used (`options_considered` names the stale or missing wrapper). Tell the user which endpoint and price you are using and why the registry path does not work.
+7. **Promote what generalizes.** If an endpoint proves useful beyond the project, propose a proper registry tool (or a fix to the stale wrapper) as follow-up work instead of copying the project script into the next project.
+
 ## Rules for Ad-Hoc Scripts
 
 Scripts are allowed ONLY when:

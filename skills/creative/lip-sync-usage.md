@@ -131,3 +131,22 @@ When using the `lip_sync` tool in post-production:
 5. **Check that audio length matches video length before syncing** -- trim or pad audio if needed to stay within 10% of video duration
 6. **Face padding `[0, 10, 0, 0]` works for 90% of talking-head footage** -- only adjust if you see cropping artifacts
 7. **For close-up shots, always use `wav2lip_gan`** -- the quality difference is visible at this framing
+
+## Stylized / Animated Characters via fal.ai (field-tested 2026-12-18)
+
+Tested on a stylized 3D character with a full beard and thick moustache, on one 4-second close-up line that includes a chuckle, then used for 11 production shots. All endpoints run through an existing `FAL_KEY`. They were not wrapped as registry tools at the time of testing, which is why a registry preflight reported lip-sync as unavailable (see `skills/meta/capability-extension.md` → "Hosted-model gaps"). Video and audio inputs must be HTTPS URLs: upload local files to fal storage first, because data URIs are rejected for video. Re-check prices with the fal pricing API before use.
+
+| Endpoint | Price (fal pricing API, Dec 2026) | Result |
+|---|---|---|
+| `heygen/avatar-6/turbo/image-to-video` | $0.05/s at 1080p | **Best by eye; used for all 11 on-screen speech shots.** Generated from a still keyframe plus speech audio. Clear, articulated mouth movement and a natural laugh; identity, set and lighting preserved. Does not perform prop actions or large gestures: plan an i2v tail for those (`composite` method in `skills/creative/character-shot-production.md`). |
+| `heygen/avatar-6/turbo/ref-video-to-video` | same | **Rejected by the provider** for a stylized character: it was classified as a "real person" and identity verification was required, which this mode does not offer. Use image-to-video. |
+| `fal-ai/latentsync` | $0.005/s, ~$0.20 minimum per call | Good. Visible mouth movement on an existing video, mostly in time. |
+| `fal-ai/heygen/v3/lipsync/precision` | $0.10/s | **Poor for this use**: the mouth barely moves under the moustache. Built for dubbing: the input video must contain an audio track *with speech* (it returns 422 otherwise). The workaround is to mux the target line into the input video. |
+| `fal-ai/sync-lipsync/v2` (lipsync-2) | ~$0.05/s | Weak: tiny, unsynced movement. |
+| `fal-ai/kling-video/lipsync/audio-to-video` | $0.014/s, rounded up to 5 s | Weak: the mouth keeps moving in pauses and drifts from the text. |
+
+**Audio prep for avatar shots.** Feed the *final* line: apply the same tempo change as the edit (for example `atempo=1.05`) and pad with silence to the beat length (`apad=whole_dur=<beat seconds>`). The avatar clip then drops into the timeline without retiming.
+
+**Decide early.** Whether a character speaks on screen with a visible mouth belongs in the proposal and scene plan, not the asset stage. In the field test, speech shots first generated with an i2v model (which mouths words on its own) were regenerated with Avatar 6 once lip-sync turned out to be available. That cost about a third of the budget.
+
+**Measurement caveat.** A frame-by-frame correlation between mouth darkness and audio loudness measures *timing*, not *visibility*. HeyGen precision scored the highest correlation (0.76) while its mouth barely moved. Always also check how far the mouth opens during speech compared with silence, compare all candidates on the same keyframe and audio in one batch, and let the human judge the final pick by eye.

@@ -116,8 +116,15 @@ python -c "from tools.tool_registry import registry; import json; registry.disco
 | `image_selector` | Which image gen providers are available? | Limits still frame options |
 | `tts_selector` | Which TTS providers are available? | Affects narration quality |
 | `video_compose` | Is FFmpeg/Remotion available? | Critical — cannot render without this |
+| Avatar / lip-sync | If characters speak on screen: is an avatar or lip-sync path available, **including endpoints of already configured hosting providers that are not wrapped as tools**? | Decides whether characters can speak with a visible mouth. Changing this decision later means regenerating every speech shot |
 
 Record all findings. **Do not propose an animation mode that requires tools you don't have.**
+
+**Hosted catalogs before "0 of N".** The registry only knows wrapped tools. Before you report a capability as missing — or design around its absence — search the model catalog of every hosting provider whose key is already configured (follow `skills/meta/capability-extension.md` → "Hosted-model gaps"). In a field production the registry showed lip-sync "0/5" while three working lip-sync and avatar models were reachable through the same key. The concept was designed around hidden mouths, and a third of the budget went to regenerating speech shots once this was discovered.
+
+**Character productions.** When recurring generated characters act or speak, read `skills/creative/character-shot-production.md` now: its speech plan (speaker, on screen, mouth visible, method) belongs in the proposal and the scene plan, not in the asset stage.
+
+**Delivery profile.** Ask where and how the video will be watched and write the delivery profile now (formats, size budget, loudness target, color tags, first-frame/thumbnail rule, safe zones or masks such as a round video note). See `skills/meta/delivery-qa.md` §1. Standards found only at final QA force re-rendering every episode.
 
 ### Step 3: Animation Approach Selection
 
@@ -306,6 +313,8 @@ Choose from: `myth_busting`, `problem_solution`, `data_narrative`, `comparison`,
 | LinkedIn | 60-120s | 150-300 words |
 
 **Animation note:** Animation videos can be longer than live-action explainers because the visual density sustains attention. A 3-minute math animation holds attention better than a 3-minute talking head.
+
+**Character voices change the clock.** 150 WPM is a narrator average. Character voices, especially older or emotive ones with performance tags, can be far slower (about 0.85 s per word was measured for an approved elderly character voice, roughly half the speed of the first draft's assumption). Treat durations as provisional until the voice is cast. Then recompute beat lengths from the measured pace of the approved voice, before keyframes and motion are generated.
 
 #### 4e: Concept Diversity Check
 
