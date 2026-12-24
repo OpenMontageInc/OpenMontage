@@ -7,6 +7,7 @@ the tool file in tools/audio/; no changes to this selector are needed.
 
 from __future__ import annotations
 
+from math import log2
 from typing import Any
 
 from tools.base_tool import (
@@ -264,6 +265,22 @@ class TTSSelector(BaseTool):
                 raise ValueError("model and model_id disagree")
             adapted["model_id"] = inputs["model"]
             adapted.pop("model", None)
+        if tool.name == "iflytek_tts":
+            speed = inputs.get("speaking_rate", inputs.get("speed"))
+            if speed is not None:
+                speed = float(speed)
+                if not 0.25 <= speed <= 4.0:
+                    raise ValueError("iFlytek selector speed must be between 0.25 and 4.0")
+                # Map the selector's 0.25x–4x range around the DTS neutral value.
+                adapted["speed"] = round(50 + 25 * log2(speed))
+            pitch = inputs.get("pitch")
+            if pitch is not None:
+                pitch = float(pitch)
+                if not -50 <= pitch <= 50:
+                    raise ValueError("iFlytek selector pitch must be between -50 and 50")
+                adapted["pitch"] = round(50 + pitch)
+            return adapted
+
         if tool.name not in {"azure_tts", "mai_tts"}:
             return adapted
 
