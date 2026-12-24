@@ -23,6 +23,12 @@ New asynchronous video/image tools return `resume_job` and optionally save
 another paid request. Unpriced calls return `cost_usd: null` with `cost_status`,
 not zero. Ideogram direct supports an unbilled `dry_run` price quote.
 
+Ideogram 4.6 (December 2026) is available as `model: "ideogram-4.6"` on both
+`ideogram_image` and `ideogram_fal_image`; 4.5 stays the default. 4.6 adds native
+4K (`size: "auto_4k"` direct, `image_size` on fal), a `very_low` quality tier (2K
+max) and `background: transparent|opaque|auto` (generate and edit, not Precise
+Edit). Ideogram's API terms require outputs to be labelled as made with Ideogram.
+
 ### Kling O3 on fal.ai (separate from official Kling and legacy fal Kling)
 
 `kling_o3_fal_video` uses `FAL_KEY` and exact models `kling-o3-standard`,
@@ -406,6 +412,7 @@ No subscription — pure pay-as-you-go, no minimum spend.
 | Seedream 5 Pro (up to 1536x1536) | $0.0675/image | ~14 images |
 | Seedream 5 Pro (up to 2048x2048) | $0.135/image | ~7 images |
 | Nano Banana 3 (`gemini_fal_image`, `gemini-nano-banana-3`) | token-billed; resolution-dependent (1K–8K) | quote required |
+| Ideogram 4.6 (`ideogram_image`, `ideogram_fal_image`, `ideogram-4.6`) | $0.008 / $0.03 / $0.06 / $0.10 per image at very_low / low / medium / high (2K); 4K $0.06 / $0.12 / $0.20 (low / medium / high); edits at high cost $0.22 (2K) / $0.60 (4K); same on fal | ~10–125 images at 2K |
 
 **Video generation:**
 

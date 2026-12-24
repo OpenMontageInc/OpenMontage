@@ -3822,6 +3822,407 @@
     "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=ideogram/v4.5/edit",
     "verified_on": "2026-10-03"
   },
+  "ideogram/v4.6": {
+    "input_schema": {
+      "properties": {
+        "image_size": {
+          "description": "Output size. auto lets the model pick a size of about 2K. Named presets use standard fal dimensions. Explicit dimensions must be at least 256 per side, multiples of 32, at most 4096 per side, with an aspect ratio within 1:6 and 6:1. Outputs larger than 2048x2048 in area are billed at the 4K price.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImageSize"
+            },
+            {
+              "enum": [
+                "auto",
+                "square_hd",
+                "square",
+                "portrait_4_3",
+                "portrait_16_9",
+                "landscape_4_3",
+                "landscape_16_9"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Image Size",
+          "default": "auto"
+        },
+        "quality": {
+          "description": "Text-to-image quality. very_low renders at most 2K, so it rejects an explicit image_size larger than 2048x2048 in area.",
+          "type": "string",
+          "enum": [
+            "very_low",
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Quality",
+          "default": "medium"
+        },
+        "num_images": {
+          "maximum": 8,
+          "description": "Number of images to generate.",
+          "title": "Number of Images",
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        },
+        "enable_safety_checker": {
+          "description": "Authorized callers may set false to request relaxed screening.",
+          "type": "boolean",
+          "title": "Enable Safety Checker",
+          "default": true
+        },
+        "sync_mode": {
+          "description": "Return image data directly in the response.",
+          "type": "boolean",
+          "title": "Sync Mode",
+          "default": false
+        },
+        "enable_prompt_expansion": {
+          "description": "Enable partner prompt expansion.",
+          "type": "boolean",
+          "title": "Enable Prompt Expansion",
+          "default": true
+        },
+        "background": {
+          "description": "transparent returns an image with an alpha channel; opaque forces a solid background. Leave unset for the model default.",
+          "anyOf": [
+            {
+              "enum": [
+                "transparent",
+                "opaque"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Background"
+        },
+        "prompt": {
+          "description": "The generation or editing prompt.",
+          "title": "Prompt",
+          "minLength": 1,
+          "type": "string",
+          "examples": [
+            "A colorful storefront with a sign reading hello"
+          ],
+          "maxLength": 10000
+        },
+        "seed": {
+          "description": "Random seed. Omit to choose automatically.",
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Seed"
+        }
+      },
+      "x-fal-order-properties": [
+        "prompt",
+        "image_size",
+        "quality",
+        "background",
+        "enable_prompt_expansion",
+        "num_images",
+        "seed",
+        "sync_mode",
+        "enable_safety_checker"
+      ],
+      "title": "GenerateInputV46",
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "prompt"
+      ],
+      "$defs": {
+        "ImageSize": {
+          "x-fal-order-properties": [
+            "width",
+            "height"
+          ],
+          "properties": {
+            "height": {
+              "maximum": 14142,
+              "description": "The height of the generated image.",
+              "exclusiveMinimum": 0,
+              "type": "integer",
+              "title": "Height",
+              "default": 512
+            },
+            "width": {
+              "maximum": 14142,
+              "description": "The width of the generated image.",
+              "exclusiveMinimum": 0,
+              "type": "integer",
+              "title": "Width",
+              "default": 512
+            }
+          },
+          "type": "object",
+          "title": "ImageSize"
+        }
+      }
+    },
+    "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=ideogram/v4.6",
+    "verified_on": "2026-12-15"
+  },
+  "ideogram/v4.6/edit": {
+    "input_schema": {
+      "properties": {
+        "image_size": {
+          "description": "auto preserves source geometry. Only unmasked regular edits accept named presets or custom sizes: dimensions >=256, multiples of 32, at most 4096 per side, ratio <=6:1. very_low quality rejects a custom size larger than 2048x2048 in area. Named presets use standard fal dimensions. Outputs larger than 2048x2048 in area are billed at the 4K price.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImageSize"
+            },
+            {
+              "enum": [
+                "auto",
+                "square",
+                "square_hd",
+                "portrait_4_3",
+                "landscape_4_3",
+                "portrait_16_9",
+                "landscape_16_9"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Image Size",
+          "default": "auto"
+        },
+        "context_window_box": {
+          "description": "Explicit region to edit with high edit_precision, in source pixels with exclusive x_max/y_max. Must lie inside the image, measure at least 256 pixels per side, cover at most 4194304 pixels, and have an aspect ratio within 1:6 and 6:1. A mask may select only pixels inside it. Cannot be combined with context_window auto. Leave unset to edit the whole image.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContextWindowBox"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reference_image_urls": {
+          "description": "Up to four references plus the primary source, or three references plus the primary source and mask.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "maxItems": 4,
+          "title": "Reference Image URLs"
+        },
+        "enable_safety_checker": {
+          "description": "Authorized callers may set false to request relaxed screening.",
+          "type": "boolean",
+          "title": "Enable Safety Checker",
+          "default": true
+        },
+        "quality": {
+          "description": "Quality tier for either edit precision. Defaults to medium.",
+          "type": "string",
+          "enum": [
+            "very_low",
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Quality",
+          "default": "medium"
+        },
+        "sync_mode": {
+          "description": "Return image data directly in the response.",
+          "type": "boolean",
+          "title": "Sync Mode",
+          "default": false
+        },
+        "edit_precision": {
+          "description": "regular uses Generate; high uses Precise Edit with unchanged-pixel restoration. Both always prepare structured edit instructions.",
+          "type": "string",
+          "enum": [
+            "regular",
+            "high"
+          ],
+          "title": "Edit Precision",
+          "default": "regular"
+        },
+        "num_images": {
+          "maximum": 8,
+          "description": "Number of images to generate.",
+          "title": "Number of Images",
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        },
+        "context_window": {
+          "description": "Region to edit with high edit_precision. none edits the whole image at its source resolution, downscaled only to fit 4096x4096 in area; outputs larger than 2048x2048 in area are billed at the 4K price. auto requires mask_url and fits the region around the mask; an oversized mask falls back to whole-image editing. Set context_window_box instead to pick the region yourself. Localized edits preserve the original image resolution and every pixel outside the region.",
+          "type": "string",
+          "enum": [
+            "none",
+            "auto"
+          ],
+          "title": "Context Window",
+          "default": "none"
+        },
+        "background": {
+          "description": "Regular edits only. transparent returns an image with an alpha channel; opaque forces a solid background. Leave unset for the model default.",
+          "anyOf": [
+            {
+              "enum": [
+                "transparent",
+                "opaque"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Background"
+        },
+        "image_url": {
+          "description": "Primary source image to edit.",
+          "type": "string",
+          "title": "Image URL"
+        },
+        "prompt": {
+          "description": "The generation or editing prompt.",
+          "title": "Prompt",
+          "minLength": 1,
+          "type": "string",
+          "examples": [
+            "A colorful storefront with a sign reading hello"
+          ],
+          "maxLength": 10000
+        },
+        "seed": {
+          "description": "Random seed. Omit to choose automatically.",
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Seed"
+        },
+        "mask_url": {
+          "description": "Mask matching the source dimensions. Black edits, white preserves. Must contain both regions after rounding.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mask URL"
+        }
+      },
+      "x-fal-order-properties": [
+        "prompt",
+        "image_url",
+        "reference_image_urls",
+        "mask_url",
+        "edit_precision",
+        "context_window",
+        "context_window_box",
+        "quality",
+        "image_size",
+        "background",
+        "num_images",
+        "seed",
+        "sync_mode",
+        "enable_safety_checker"
+      ],
+      "title": "EditInputV46",
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "prompt",
+        "image_url"
+      ],
+      "$defs": {
+        "ImageSize": {
+          "x-fal-order-properties": [
+            "width",
+            "height"
+          ],
+          "properties": {
+            "height": {
+              "maximum": 14142,
+              "description": "The height of the generated image.",
+              "exclusiveMinimum": 0,
+              "type": "integer",
+              "title": "Height",
+              "default": 512
+            },
+            "width": {
+              "maximum": 14142,
+              "description": "The width of the generated image.",
+              "exclusiveMinimum": 0,
+              "type": "integer",
+              "title": "Width",
+              "default": 512
+            }
+          },
+          "type": "object",
+          "title": "ImageSize"
+        },
+        "ContextWindowBox": {
+          "required": [
+            "x_min",
+            "y_min",
+            "x_max",
+            "y_max"
+          ],
+          "x-fal-order-properties": [
+            "x_min",
+            "y_min",
+            "x_max",
+            "y_max"
+          ],
+          "properties": {
+            "x_max": {
+              "description": "Right edge in source pixels (exclusive).",
+              "type": "integer",
+              "minimum": 0,
+              "title": "X Max"
+            },
+            "y_min": {
+              "description": "Top edge in source pixels (inclusive).",
+              "type": "integer",
+              "minimum": 0,
+              "title": "Y Min"
+            },
+            "y_max": {
+              "description": "Bottom edge in source pixels (exclusive).",
+              "type": "integer",
+              "minimum": 0,
+              "title": "Y Max"
+            },
+            "x_min": {
+              "description": "Left edge in source pixels (inclusive).",
+              "type": "integer",
+              "minimum": 0,
+              "title": "X Min"
+            }
+          },
+          "type": "object",
+          "title": "ContextWindowBox"
+        }
+      }
+    },
+    "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=ideogram/v4.6/edit",
+    "verified_on": "2026-12-15"
+  },
   "minimax/h3-max/image-to-video": {
     "input_schema": {
       "properties": {

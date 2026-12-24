@@ -23,6 +23,7 @@ model must fail rather than silently substitute a different model.
 | GPT Image 2.6 Flare / Sunburst | — (not yet direct) | openai_fal_image |
 | Gemini 3 Pro Image / Nano Banana Pro | google_imagen | gemini_fal_image, gemini_replicate_image, atlas_refresh_image |
 | Ideogram 4.5 / Precise Edit | ideogram_image | ideogram_fal_image |
+| Ideogram 4.6 / Precise Edit | ideogram_image (`model: ideogram-4.6`) | ideogram_fal_image |
 | Wan 3.0 | — | wan_fal_video, wan_atlas_video, wan_replicate_video |
 | HappyWan / HappyWan Prime | — | happywan_fal_video |
 | H3 Max | — | h3_max_video (fal) |
@@ -59,6 +60,8 @@ use `image_path` followed by up to four references in `image_paths`. With a
 mask, only three references are allowed. Black edits, white preserves. Precise
 Edit cannot specify output size. `dry_run=true` validates and prices the exact
 request without generating. On fal, `precise_edit` sets `edit_precision=high`.
+Ideogram 4.6 (`model: "ideogram-4.6"`, not the default) adds `size: auto_4k`, `quality: very_low`
+(2K max) and `background` (transparent/opaque/auto; not on Precise Edit or 4.5).
 
 Qwen Image 2.1 requires the actual local model directory and compatible
 Diffusers. It never downloads weights implicitly. Check the Qwen Research

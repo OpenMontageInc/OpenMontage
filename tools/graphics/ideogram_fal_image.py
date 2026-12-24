@@ -1,4 +1,4 @@
-"""Ideogram 4.5 generation and precision edits on fal."""
+"""Ideogram 4.5 and 4.6 generation and precision edits on fal."""
 
 from tools.fal_media import FalMedia
 
@@ -14,5 +14,10 @@ class IdeogramFalImage(FalMedia):
             "generate": "ideogram/v4.5",
             "edit": "ideogram/v4.5/edit",
             "precise_edit": "ideogram/v4.5/edit",
-        }
+        },
+        "ideogram-4.6": {
+            "generate": "ideogram/v4.6",
+            "edit": "ideogram/v4.6/edit",
+            "precise_edit": "ideogram/v4.6/edit",
+        },
     }

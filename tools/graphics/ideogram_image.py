@@ -1,4 +1,4 @@
-"""Ideogram 4.5 direct generation, editing and pixel-preserving Precise Edit."""
+"""Ideogram 4.5 and 4.6 direct generation, editing and pixel-preserving Precise Edit."""
 
 import os
 from contextlib import ExitStack
@@ -45,6 +45,8 @@ class IdeogramImage(BaseTool):
         "quality",
         "size",
         "seed",
+        "model",
+        "background",
     ]
     input_schema = {
         "type": "object",
@@ -53,7 +55,7 @@ class IdeogramImage(BaseTool):
             "prompt": {"type": "string", "minLength": 1},
             "model": {
                 "type": "string",
-                "enum": ["ideogram-4.5"],
+                "enum": ["ideogram-4.5", "ideogram-4.6"],
                 "default": "ideogram-4.5",
             },
             "generation_mode": {
@@ -75,6 +77,11 @@ class IdeogramImage(BaseTool):
             "seed": {"type": "integer"},
             "num_images": {"type": "integer", "minimum": 1, "maximum": 8},
             "magic_prompt": {"type": "string", "enum": ["auto", "on", "off"]},
+            "background": {
+                "type": "string",
+                "enum": ["transparent", "opaque", "auto"],
+                "description": "Ideogram 4.6 only; not for precise_edit",
+            },
             "dry_run": {"type": "boolean", "default": False},
             "output_path": {"type": "string"},
         },
@@ -93,7 +100,14 @@ class IdeogramImage(BaseTool):
             paths = list(inputs.get("image_paths") or [])
             if inputs.get("image_path"):
                 paths.insert(0, inputs["image_path"])
+            model = inputs.get("model", "ideogram-4.5")
             mode = inputs.get("generation_mode", "edit" if paths else "generate")
+            if inputs.get("background") and (
+                model != "ideogram-4.6" or mode == "precise_edit"
+            ):
+                raise ValueError(
+                    "background requires ideogram-4.6 generate or edit"
+                )
             if mode in {"edit", "precise_edit"} and not paths:
                 raise ValueError("Editing requires a source image")
             if mode == "generate" and paths:
@@ -121,6 +135,7 @@ class IdeogramImage(BaseTool):
                     "seed",
                     "num_images",
                     "magic_prompt",
+                    "background",
                 )
                 if k in inputs
             }
@@ -155,7 +170,10 @@ class IdeogramImage(BaseTool):
                 body = {"data": data, "files": files} if files else {"json": data}
                 result = request_json(
                     "POST",
-                    "https://api.ideogram.ai/v2/image/" + endpoint + "/ideogram-4-5",
+                    "https://api.ideogram.ai/v2/image/"
+                    + endpoint
+                    + "/"
+                    + model.replace(".", "-"),
                     headers={"Api-Key": os.environ["IDEOGRAM_API_KEY"]},
                     params={"dry_run": str(bool(inputs.get("dry_run"))).lower()},
                     **body,
@@ -190,7 +208,7 @@ class IdeogramImage(BaseTool):
                 success=True,
                 data={
                     "provider": self.provider,
-                    "model": "ideogram-4.5",
+                    "model": model,
                     "operation": mode,
                     "output": outputs[0],
                     "outputs": outputs,
@@ -199,7 +217,7 @@ class IdeogramImage(BaseTool):
                 },
                 artifacts=outputs,
                 cost_usd=None,
-                model="ideogram-4.5",
+                model=model,
             )
         except Exception as exc:
             return ToolResult(success=False, error=str(exc))
