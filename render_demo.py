@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -48,23 +49,67 @@ def find_command(*names: str) -> str | None:
     return None
 
 
-def ensure_demo_environment() -> str:
+def local_remotion_bin() -> Path | None:
+    """The lockfile-installed Remotion CLI, if node_modules exists."""
+    bin_dir = COMPOSER_DIR / "node_modules" / ".bin"
+    for name in ("remotion.cmd", "remotion") if sys.platform == "win32" else ("remotion",):
+        candidate = bin_dir / name
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def ensure_demo_environment() -> list[str]:
+    """Return the command prefix that invokes the Remotion CLI.
+
+    Prefers the lockfile-installed local CLI over `npx remotion` so the
+    demo renders with the exact version `npm ci` installed, without
+    consulting the npm registry.
+    """
     if not find_command("node", "node.exe"):
         raise SystemExit("Error: Node.js is required. Install it from https://nodejs.org/")
 
-    npm_cmd = find_command("npm.cmd", "npm", "npm.exe")
-    if not npm_cmd:
-        raise SystemExit("Error: npm is required but was not found on PATH.")
+    if not (COMPOSER_DIR / "node_modules").exists():
+        npm_cmd = find_command("npm.cmd", "npm", "npm.exe")
+        if not npm_cmd:
+            raise SystemExit("Error: npm is required but was not found on PATH.")
+        print("Installing Remotion dependencies...")
+        subprocess.run([npm_cmd, "install"], cwd=COMPOSER_DIR, check=True)
+
+    local_bin = local_remotion_bin()
+    if local_bin is not None:
+        return [str(local_bin)]
 
     npx_cmd = find_command("npx.cmd", "npx", "npx.exe")
     if not npx_cmd:
         raise SystemExit("Error: npx is required but was not found on PATH.")
+    return [npx_cmd, "remotion"]
 
-    if not (COMPOSER_DIR / "node_modules").exists():
-        print("Installing Remotion dependencies...")
-        subprocess.run([npm_cmd, "install"], cwd=COMPOSER_DIR, check=True)
 
-    return npx_cmd
+def build_render_command(
+    remotion_cmd: list[str], props_path: Path, output_path: Path
+) -> list[str]:
+    """Assemble the Remotion render argv.
+
+    OPENMONTAGE_BROWSER_EXECUTABLE points Remotion at an existing
+    Chromium/Chrome instead of downloading Chrome Headless Shell on
+    first render (which stalls behind proxies and fails offline).
+    """
+    cmd = [
+        *remotion_cmd,
+        "render",
+        "src/index.tsx",
+        "Explainer",
+        str(output_path),
+        "--props",
+        str(props_path),
+        "--codec",
+        "h264",
+    ]
+    browser = os.environ.get("OPENMONTAGE_BROWSER_EXECUTABLE", "").strip()
+    if browser:
+        cmd += ["--browser-executable", browser]
+    return cmd
 
 
 def validate_props_file(path: Path) -> None:
@@ -75,7 +120,7 @@ def validate_props_file(path: Path) -> None:
         raise SystemExit(f"Error: {path} must define at least one cut.")
 
 
-def render_demo(name: str, props_path: Path, npx_cmd: str) -> None:
+def render_demo(name: str, props_path: Path, remotion_cmd: list[str]) -> None:
     validate_props_file(props_path)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     output_path = OUTPUT_DIR / f"{name}.mp4"
@@ -87,18 +132,7 @@ def render_demo(name: str, props_path: Path, npx_cmd: str) -> None:
     print()
 
     subprocess.run(
-        [
-            npx_cmd,
-            "remotion",
-            "render",
-            "src/index.tsx",
-            "Explainer",
-            str(output_path),
-            "--props",
-            str(props_path),
-            "--codec",
-            "h264",
-        ],
+        build_render_command(remotion_cmd, props_path, output_path),
         cwd=COMPOSER_DIR,
         check=True,
     )
@@ -133,11 +167,11 @@ def main(argv: list[str] | None = None) -> int:
         available = ", ".join(demos)
         raise SystemExit(f"Unknown demo '{args.demo}'. Available demos: {available}")
 
-    npx_cmd = ensure_demo_environment()
+    remotion_cmd = ensure_demo_environment()
     selected = {args.demo: demos[args.demo]} if args.demo else demos
 
     for name, props_path in selected.items():
-        render_demo(name, props_path, npx_cmd)
+        render_demo(name, props_path, remotion_cmd)
 
     return 0
 

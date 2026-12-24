@@ -5,6 +5,7 @@ Loads config.yaml, merges with env overrides, and provides typed access.
 
 from __future__ import annotations
 
+import os
 from enum import Enum
 from pathlib import Path
 from typing import Optional
@@ -80,9 +81,31 @@ class OpenMontageConfig(BaseModel):
         if config_path.exists():
             with open(config_path) as f:
                 raw = yaml.safe_load(f) or {}
-            return cls.model_validate(raw)
+            config = cls.model_validate(raw)
+        else:
+            config = cls()
 
-        return cls()
+        config._apply_budget_env_overrides()
+        return config
+
+    def _apply_budget_env_overrides(self) -> None:
+        """Let a headless-agent profile cap spend without editing tracked
+        config: OPENMONTAGE_BUDGET_MODE / _TOTAL_USD /
+        _SINGLE_ACTION_APPROVAL_USD override the YAML budget section.
+        E.g. cap + 0 + 0 is the zero-key default in docs/muse.md."""
+        mode = os.environ.get("OPENMONTAGE_BUDGET_MODE", "").strip()
+        if mode:
+            self.budget.mode = BudgetMode(mode.lower())
+        for env_key, field in (
+            ("OPENMONTAGE_BUDGET_TOTAL_USD", "total_usd"),
+            (
+                "OPENMONTAGE_BUDGET_SINGLE_ACTION_APPROVAL_USD",
+                "single_action_approval_usd",
+            ),
+        ):
+            value = os.environ.get(env_key, "").strip()
+            if value:
+                setattr(self.budget, field, float(value))
 
     def resolve_path(self, key: str, project_root: Optional[Path] = None) -> Path:
         """Resolve a relative path from PathsConfig against project root."""
