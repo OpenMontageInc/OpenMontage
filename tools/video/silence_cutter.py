@@ -15,9 +15,11 @@ from __future__ import annotations
 import json
 import re
 import time
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
+from lib.media_profiles import probe_video_stream, source_frame_rate
 from tools.base_tool import (
     BaseTool,
     Determinism,
@@ -33,7 +35,7 @@ from tools.base_tool import (
 
 class SilenceCutter(BaseTool):
     name = "silence_cutter"
-    version = "0.1.1"
+    version = "0.2.0"
     tier = ToolTier.CORE
     capability = "video_post"
     provider = "ffmpeg"
@@ -201,7 +203,9 @@ class SilenceCutter(BaseTool):
         elapsed = time.time() - start
 
         silence_dur = sum(s["duration"] for s in silences)
-        speech_dur = sum(s["end"] - s["start"] for s in speech_segments)
+        speech_dur = (result.data or {}).get(
+            "output_duration", sum(s["end"] - s["start"] for s in speech_segments)
+        )
 
         return ToolResult(
             success=True,
@@ -294,72 +298,98 @@ class SilenceCutter(BaseTool):
 
         return merged
 
+    @staticmethod
+    def _frame_aligned_segments(
+        speech_segments: list[dict], fps: Fraction | None,
+    ) -> list[tuple[int, int]] | list[tuple[float, float]]:
+        """Snap segment bounds to whole frames; merge pieces that now touch.
+
+        Returns ``(first_frame, end_frame)`` pairs, or the raw second bounds
+        when the frame rate is unknown.
+        """
+        if fps is None:
+            return [(s["start"], s["end"]) for s in speech_segments if s["end"] > s["start"]]
+        frames: list[tuple[int, int]] = []
+        for seg in speech_segments:
+            first = round(Fraction(seg["start"]).limit_denominator(1_000_000) * fps)
+            end = round(Fraction(seg["end"]).limit_denominator(1_000_000) * fps)
+            if end <= first:
+                continue
+            if frames and first <= frames[-1][1]:
+                frames[-1] = (frames[-1][0], max(end, frames[-1][1]))
+            else:
+                frames.append((first, end))
+        return frames
+
     def _render_jump_cut(
         self,
         input_path: Path, output_path: Path,
         speech_segments: list[dict],
         codec: str, crf: int,
     ) -> ToolResult:
-        """Remove silence by concatenating speech segments."""
+        """Remove silence in one pass: trim/atrim each kept piece, then concat.
+
+        Encoding every piece on its own pads each AAC piece past its picture,
+        and a stream copy of the pieces then drifts further with every cut.
+        Here the bounds sit on the frame grid and sound and picture are cut
+        from the same decode, so both streams keep the same length.
+        """
         if not speech_segments:
             return ToolResult(success=False, error="No speech segments found")
 
-        temp_dir = output_path.parent / ".silence_cut_tmp"
-        temp_dir.mkdir(parents=True, exist_ok=True)
+        fps = source_frame_rate(probe_video_stream(input_path))
+        pieces = self._frame_aligned_segments(speech_segments, fps)
+        if not pieces:
+            return ToolResult(success=False, error="No speech segments found")
 
+        parts = [
+            f"[0:v]split={len(pieces)}" + "".join(f"[vs{i}]" for i in range(len(pieces))),
+            f"[0:a]asplit={len(pieces)}" + "".join(f"[as{i}]" for i in range(len(pieces))),
+        ]
+        kept_seconds = 0.0
+        for i, (first, end) in enumerate(pieces):
+            if fps is None:
+                v_start, v_end, a_start, a_end = first, end, first, end
+                shift = "PTS-STARTPTS"
+            else:
+                # Video: frames first..end-1, chosen half a frame early so
+                # rounding in the stored timestamps never shifts a frame.
+                v_start = max(0.0, float((first - Fraction(1, 2)) / fps))
+                v_end = float((end - Fraction(1, 2)) / fps)
+                a_start, a_end = float(first / fps), float(end / fps)
+                # Both streams move back by the piece's start time, not by
+                # their own first timestamp: a picture that starts a frame
+                # after the sound (FFmpeg trims of phone footage) keeps it.
+                shift = f"round(PTS-{first}*{fps.denominator}/({fps.numerator}*TB))"
+            kept_seconds += a_end - a_start
+            parts.append(
+                f"[vs{i}]trim=start={v_start:.6f}:end={v_end:.6f},setpts={shift}[v{i}]"
+            )
+            parts.append(
+                f"[as{i}]atrim=start={a_start:.6f}:end={a_end:.6f},asetpts={shift}[a{i}]"
+            )
+        parts.append(
+            "".join(f"[v{i}][a{i}]" for i in range(len(pieces)))
+            + f"concat=n={len(pieces)}:v=1:a=1[v][a]"
+        )
+
+        cmd = [
+            "ffmpeg", "-y",
+            "-i", str(input_path),
+            "-filter_complex", ";".join(parts),
+            "-map", "[v]", "-map", "[a]",
+            "-c:v", codec, "-crf", str(crf), "-preset", "fast",
+            "-c:a", "aac", "-b:a", "192k",
+            "-movflags", "+faststart",
+            str(output_path),
+        ]
         try:
-            # Cut each speech segment
-            seg_files = []
-            for i, seg in enumerate(speech_segments):
-                seg_path = temp_dir / f"seg_{i:04d}.mp4"
-                cmd = [
-                    "ffmpeg", "-y",
-                    "-i", str(input_path),
-                    "-ss", f"{seg['start']:.3f}",
-                    "-to", f"{seg['end']:.3f}",
-                    "-c:v", codec, "-crf", str(crf), "-preset", "fast",
-                    "-c:a", "aac", "-b:a", "192k",
-                    # Force keyframe at start for clean cuts
-                    "-force_key_frames", f"{seg['start']:.3f}",
-                    str(seg_path),
-                ]
-                self.run_command(cmd, timeout=120)
-                if seg_path.exists() and seg_path.stat().st_size > 0:
-                    seg_files.append(seg_path)
-
-            if not seg_files:
-                return ToolResult(success=False, error="No segments were successfully cut")
-
-            # Concat all segments
-            list_path = temp_dir / "concat_list.txt"
-            with open(list_path, "w", encoding="utf-8") as f:
-                for sf in seg_files:
-                    safe_path = str(sf.resolve()).replace("\\", "/").replace("'", "'\\''")
-                    f.write(f"file '{safe_path}'\n")
-
-            cmd = [
-                "ffmpeg", "-y",
-                "-f", "concat", "-safe", "0",
-                "-i", str(list_path),
-                "-c", "copy",
-                str(output_path),
-            ]
-            self.run_command(cmd, timeout=120)
-
-            return ToolResult(success=True)
+            self.run_command(cmd, timeout=max(300, int(kept_seconds * 4)))
         except Exception as e:
             return ToolResult(success=False, error=f"Jump cut render failed: {e}")
-        finally:
-            # Clean up temp files
-            for f in temp_dir.glob("*"):
-                try:
-                    f.unlink()
-                except OSError:
-                    pass
-            try:
-                temp_dir.rmdir()
-            except OSError:
-                pass
+        if not output_path.exists() or output_path.stat().st_size == 0:
+            return ToolResult(success=False, error="Jump cut render produced no output")
+        return ToolResult(success=True, data={"output_duration": kept_seconds})
 
     def _render_speed_up(
         self,

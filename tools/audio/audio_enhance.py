@@ -79,7 +79,7 @@ PRESETS = {
 
 class AudioEnhance(BaseTool):
     name = "audio_enhance"
-    version = "0.1.1"
+    version = "0.1.2"
     tier = ToolTier.CORE
     capability = "audio_processing"
     provider = "ffmpeg"
@@ -178,7 +178,9 @@ class AudioEnhance(BaseTool):
         ]
         if is_video:
             cmd.extend(["-c:v", "copy"])
-        cmd.extend(["-c:a", audio_codec, "-b:a", audio_bitrate])
+        # loudnorm resamples to 192 kHz internally and the AAC encoder would
+        # then keep 96 kHz; video delivery expects 48 kHz.
+        cmd.extend(["-c:a", audio_codec, "-b:a", audio_bitrate, "-ar", "48000"])
         cmd.append(str(output_path))
 
         try:

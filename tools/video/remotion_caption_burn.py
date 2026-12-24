@@ -37,9 +37,16 @@ import shutil
 import time
 import os
 import tempfile
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
+from lib.media_profiles import (
+    deliver_bt709_in_place,
+    format_rate,
+    probe_video_stream,
+    source_frame_rate,
+)
 from lib.paths import REPO_ROOT
 from tools.base_tool import (
     BaseTool,
@@ -155,7 +162,7 @@ def _even_timeline(text: str, start: float, end: float) -> tuple[list[str], list
 
 class RemotionCaptionBurn(BaseTool):
     name = "remotion_caption_burn"
-    version = "0.1.0"
+    version = "0.2.0"
     tier = ToolTier.CORE
     capability = "subtitle"
     provider = "remotion"
@@ -465,7 +472,10 @@ class RemotionCaptionBurn(BaseTool):
         dur_result = self.run_command(dur_cmd)
         dur_out = dur_result.stdout
         duration_s = float(dur_out.strip().split("\n")[0])
-        total_frames = math.ceil(duration_s * 30)
+        # Render at the footage's own rate: 24 fps selfies must not become 30.
+        fps = source_frame_rate(probe_video_stream(input_path)) or Fraction(30)
+        fps_arg = format_rate(fps) if fps.denominator == 1 else f"{float(fps):.6f}".rstrip("0")
+        total_frames = math.ceil(round(duration_s * fps, 3))
 
         # Detect video dimensions
         dim_cmd = [
@@ -512,7 +522,7 @@ class RemotionCaptionBurn(BaseTool):
             npx_bin, "remotion", "render",
             "TalkingHead",
             f"--props={props_file.relative_to(root)}",
-            f"--width={width}", f"--height={height}", "--fps=30",
+            f"--width={width}", f"--height={height}", f"--fps={fps_arg}",
             f"--frames=0-{total_frames - 1}",
             "--codec=h264", "--crf=18",
             f"--output={str(Path(output_path).resolve())}",
@@ -522,12 +532,21 @@ class RemotionCaptionBurn(BaseTool):
         if not Path(output_path).exists():
             return ToolResult(success=False, error="Remotion render produced no output")
 
+        # Remotion writes yuvj420p BT.601 full range; deliver tagged BT.709.
+        # TalkingHead's only sound is the source video's, and Remotion
+        # re-encodes it two AAC frames (42.7 ms) late: put the source's back.
+        colour_converted = deliver_bt709_in_place(
+            output_path, self.run_command, crf=18, audio_from=input_path,
+        )
+
         return ToolResult(
             success=True,
             data={
                 "method": "remotion",
                 "output": output_path,
                 "duration_seconds": round(duration_s, 2),
+                "fps": fps_arg,
+                "colour_converted_to_bt709": colour_converted,
                 "total_frames": total_frames,
                 "caption_count": len(captions),
                 "overlay_count": len(overlays or []),

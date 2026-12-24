@@ -58,7 +58,7 @@ from tools.base_tool import (
 
 class VideoCompose(BaseTool):
     name = "video_compose"
-    version = "0.1.0"
+    version = "0.2.0"
     tier = ToolTier.CORE
     capability = "video_post"
     provider = "ffmpeg"
@@ -1121,6 +1121,11 @@ class VideoCompose(BaseTool):
                 success=False,
                 error=f"Atelier render completed but output file missing: {output_path}",
             )
+
+        try:
+            self._deliver_bt709(output_path, crf=int(bespoke.get("crf") or 18))
+        except Exception as e:
+            return ToolResult(success=False, error=f"BT.709 conversion of the atelier render failed: {e}")
 
         if inputs.get("audio_path"):
             mux_result = self._mux_external_audio(output_path, inputs["audio_path"])
@@ -2226,6 +2231,12 @@ class VideoCompose(BaseTool):
                 error=f"Remotion render completed but output file missing: {output_path}",
             )
 
+        # Remotion writes yuvj420p BT.601 full range; deliver tagged BT.709.
+        try:
+            colour_converted = self._deliver_bt709(output_path)
+        except Exception as e:
+            return ToolResult(success=False, error=f"BT.709 conversion of the Remotion render failed: {e}")
+
         return ToolResult(
             success=True,
             data={
@@ -2233,9 +2244,16 @@ class VideoCompose(BaseTool):
                 "output": str(output_path),
                 "profile": profile_name,
                 "staged_media_count": staged_count,
+                "colour_converted_to_bt709": colour_converted,
             },
             artifacts=[str(output_path)],
         )
+
+    def _deliver_bt709(self, output_path: Path, crf: int = 18) -> bool:
+        """Re-encode a Remotion render in place to tagged BT.709 when needed."""
+        from lib.media_profiles import deliver_bt709_in_place
+
+        return deliver_bt709_in_place(output_path, self.run_command, crf=crf)
 
     # ------------------------------------------------------------------
     # Final self-review — mandatory post-render inspection
@@ -2931,30 +2949,44 @@ class VideoCompose(BaseTool):
         if not input_path.exists():
             return ToolResult(success=False, error=f"Input not found: {input_path}")
 
+        from lib.media_profiles import (
+            BT709_TAG_ARGS, bt709_video_filter, delivery_fps, format_rate,
+            get_profile, probe_video_stream, source_frame_rate,
+        )
+
+        stream = probe_video_stream(input_path)
+        filters: list[str] = []
+        rate_args: list[str] = []
+        if profile_name:
+            try:
+                profile = get_profile(profile_name)
+            except ValueError:
+                profile = None  # proceed without profile
+            if profile is not None:
+                # Fit the source display aspect, including SAR, to square pixels.
+                filters.append(
+                    f"scale=w='max(2,round(min({profile.width},{profile.height}*dar)/2)*2)':"
+                    f"h='max(2,round(min({profile.height},{profile.width}/dar)/2)*2)',setsar=1,"
+                    f"pad={profile.width}:{profile.height}:(ow-iw)/2:(oh-ih)/2"
+                )
+                # The profile rate is a cap: 24/25 fps footage keeps its rate.
+                fps = delivery_fps(profile, source_frame_rate(stream))
+                rate_args = ["-r", format_rate(fps)]
+        # Deliver yuv420p BT.709 limited range, converting what is not
+        # (Remotion writes yuvj420p BT.601 full range).
+        filters.append(bt709_video_filter(stream))
+
         cmd = [
             "ffmpeg", "-y",
             "-i", str(input_path),
+            "-vf", ",".join(filters),
+            *rate_args,
             "-c:v", codec, "-crf", str(crf), "-preset", preset,
+            "-pix_fmt", "yuv420p", *BT709_TAG_ARGS,
             "-c:a", "aac", "-b:a", "192k",
+            "-movflags", "+faststart",
+            str(output_path),
         ]
-
-        # Apply media profile if specified
-        if profile_name:
-            try:
-                from lib.media_profiles import get_profile
-                profile = get_profile(profile_name)
-                # Fit the source display aspect, including SAR, to square pixels.
-                cmd.extend([
-                    "-vf",
-                    f"scale=w='max(2,round(min({profile.width},{profile.height}*dar)/2)*2)':"
-                    f"h='max(2,round(min({profile.height},{profile.width}/dar)/2)*2)',setsar=1,"
-                    f"pad={profile.width}:{profile.height}:(ow-iw)/2:(oh-ih)/2",
-                ])
-                cmd.extend(["-r", str(profile.fps)])
-            except (ImportError, ValueError):
-                pass  # proceed without profile
-
-        cmd.append(str(output_path))
         self.run_command(cmd)
 
         return ToolResult(
