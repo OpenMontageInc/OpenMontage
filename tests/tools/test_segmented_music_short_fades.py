@@ -10,14 +10,20 @@ from tools.audio.audio_mixer import AudioMixer
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="FFmpeg required")
-@pytest.mark.parametrize("segment,fade", [((0.5, 0.7), 0.5), ((0.5, 0.7), 0.15), ((0.4, 1.4), 0.1), ((0.5, 0.7), 0)])
-def test_segment_music_stays_inside_window(tmp_path, segment, fade):
+@pytest.mark.parametrize("segment,fade,audio_duration", [
+    ((0.5, 0.7), 0.5, 2),
+    ((0.5, 0.7), 0.15, 2),
+    ((0.4, 1.4), 0.1, 2),
+    ((0.5, 0.7), 0, 2),
+    pytest.param((1.0, 1.5), 0.1, 0.5, id="cue-after-source-audio"),
+])
+def test_segment_music_stays_inside_window(tmp_path, segment, fade, audio_duration):
     video = tmp_path / "silent.mkv"
     music = tmp_path / "tone.wav"
     output = tmp_path / "mixed.mkv"
     subprocess.run([
         "ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=s=16x16:r=25:d=2",
-        "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", "2",
+        "-f", "lavfi", "-i", f"anullsrc=r=44100:cl=stereo:d={audio_duration}",
         "-c:v", "ffv1", "-c:a", "pcm_s16le", str(video),
     ], check=True, timeout=30)
     subprocess.run([
@@ -35,6 +41,8 @@ def test_segment_music_stays_inside_window(tmp_path, segment, fade):
         "ffmpeg", "-v", "error", "-i", str(output), "-f", "f32le", "-ac", "1", "-ar", "44100", "-",
     ], check=True, stdout=subprocess.PIPE, timeout=30).stdout
     samples = array.array("f", raw)
+    # The mix should span the picture, allowing for AAC frame padding.
+    assert len(samples) / 44100 == pytest.approx(2, abs=0.1)
 
     def rms(lo, hi):
         values = samples[int(lo * 44100):int(hi * 44100)]

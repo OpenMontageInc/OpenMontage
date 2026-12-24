@@ -26,7 +26,7 @@ from tools.base_tool import (
 
 class AudioMixer(BaseTool):
     name = "audio_mixer"
-    version = "0.1.2"
+    version = "0.1.3"
     tier = ToolTier.CORE
     capability = "audio_processing"
     provider = "ffmpeg"
@@ -819,7 +819,9 @@ class AudioMixer(BaseTool):
             # the music volume expression is 0. The music is already scaled by the
             # `volume` expression, so speech must pass at unity. Unlike _mix/
             # _full_mix, this path has no loudnorm stage to mask the halving.
-            f"[speech][music_fmt]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]"
+            # The looped music is already trimmed to the video duration above.
+            # Keep later cues even when the source audio ends before the picture.
+            f"[speech][music_fmt]amix=inputs=2:duration=longest:dropout_transition=2:normalize=0[aout]"
         )
 
         cmd = [
