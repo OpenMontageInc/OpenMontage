@@ -25,7 +25,7 @@ from tools.base_tool import (
 
 class TranscriptFetcher(BaseTool):
     name = "transcript_fetcher"
-    version = "0.1.0"
+    version = "0.1.1"
     tier = ToolTier.ANALYZE
     capability = "analysis"
     provider = "youtube-transcript-api"
@@ -105,7 +105,7 @@ class TranscriptFetcher(BaseTool):
         cpu_cores=1, ram_mb=256, vram_mb=0, disk_mb=10,
         network_required=True,
     )
-    idempotency_key_fields = ["url_or_video_id", "languages"]
+    idempotency_key_fields = ["url_or_video_id", "languages", "include_auto_generated"]
     side_effects = []
     fallback = "transcriber"
     user_visible_verification = [
@@ -143,7 +143,11 @@ class TranscriptFetcher(BaseTool):
             ytt = YouTubeTranscriptApi()
 
             # Fetch transcript using the instance-based API (v1.0+)
-            transcript_result = ytt.fetch(video_id, languages=languages)
+            if include_auto:
+                transcript_result = ytt.fetch(video_id, languages=languages)
+            else:
+                tracks = ytt.list(video_id)
+                transcript_result = tracks.find_manually_created_transcript(languages).fetch()
 
             # Build segments and full text from snippets
             segments = []
@@ -196,10 +200,11 @@ class TranscriptFetcher(BaseTool):
 
             # Provide helpful error messages
             if "Could not retrieve" in error_str or "TranscriptsDisabled" in error_str:
+                caption_type = "captions" if include_auto else "manual captions"
                 return ToolResult(
                     success=False,
                     error=(
-                        f"No captions available for video {video_id}. "
+                        f"No {caption_type} available for video {video_id}. "
                         "This video may not have captions enabled. "
                         "Fallback: download the video and use the transcriber tool "
                         "with Whisper for local transcription."
