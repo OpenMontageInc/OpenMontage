@@ -3,6 +3,9 @@ import { cancelRender, continueRender, delayRender } from "remotion";
 import playfairItalicUrl from "../fonts/PlayfairDisplay-Italic-latin.woff2";
 import playfairUrl from "../fonts/PlayfairDisplay-latin.woff2";
 import spaceGroteskUrl from "../fonts/SpaceGrotesk-latin.woff2";
+import playfairItalicViUrl from "../fonts/PlayfairDisplay-Italic-vietnamese.woff2";
+import playfairViUrl from "../fonts/PlayfairDisplay-vietnamese.woff2";
+import spaceGroteskViUrl from "../fonts/SpaceGrotesk-vietnamese.woff2";
 
 /**
  * Fonts bundled with the compositions instead of fetched from Google Fonts at
@@ -25,17 +28,22 @@ import spaceGroteskUrl from "../fonts/SpaceGrotesk-latin.woff2";
 const LATIN =
   "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD";
 
+// Google Fonts' "vietnamese" subset of the same families: "latin" alone has no
+// Vietnamese diacritics (ă, đ, ơ, ư, ạ...), so those glyphs fell back to a system font.
+const VIETNAMESE =
+  "U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB";
+
 const loaded = new Set<string>();
 
-const register = (family: string, url: string, style: "normal" | "italic", weights: string[]) => {
+const register = (family: string, faces: [url: string, range: string][], style: "normal" | "italic", weights: string[]) => {
   if (typeof FontFace === "undefined") return family;
   for (const weight of weights) {
     const key = `${family}-${style}-${weight}`;
     if (loaded.has(key)) continue;
     loaded.add(key);
-    queueMicrotask(() => {
+    for (const [url, unicodeRange] of faces) queueMicrotask(() => {
       const handle = delayRender(`Loading bundled font ${key}`);
-      const face = new FontFace(family, `url(${url}) format('woff2')`, { weight, style, unicodeRange: LATIN });
+      const face = new FontFace(family, `url(${url}) format('woff2')`, { weight, style, unicodeRange });
       face
         .load()
         .then(() => {
@@ -49,7 +57,7 @@ const register = (family: string, url: string, style: "normal" | "italic", weigh
   return family;
 };
 
-export const loadSpaceGrotesk = (weights: string[]) => ({ fontFamily: register("Space Grotesk", spaceGroteskUrl, "normal", weights) });
+export const loadSpaceGrotesk = (weights: string[]) => ({ fontFamily: register("Space Grotesk", [[spaceGroteskUrl, LATIN], [spaceGroteskViUrl, VIETNAMESE]], "normal", weights) });
 export const loadPlayfair = (style: "normal" | "italic", weights: string[]) => ({
-  fontFamily: register("Playfair Display", style === "italic" ? playfairItalicUrl : playfairUrl, style, weights),
+  fontFamily: register("Playfair Display", style === "italic" ? [[playfairItalicUrl, LATIN], [playfairItalicViUrl, VIETNAMESE]] : [[playfairUrl, LATIN], [playfairViUrl, VIETNAMESE]], style, weights),
 });
