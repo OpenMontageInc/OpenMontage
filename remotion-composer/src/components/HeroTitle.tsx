@@ -9,9 +9,9 @@ import {
 type HeroTitleProps = {
   title: string;
   subtitle?: string;
-  /** Color of the leading accent characters and the underline. */
+  /** Color of the first word and the underline. */
   accentColor?: string;
-  /** Color of the remaining title characters. Pass the theme's textColor. */
+  /** Color of the remaining words. Pass the theme's textColor. */
   textColor?: string;
   /** Subtitle color. */
   subtitleColor?: string;
@@ -43,6 +43,15 @@ export const HeroTitle: React.FC<HeroTitleProps> = ({
   // Staggered letter-by-letter spring
   const titleChars = title.split("");
 
+  // Letters grouped by word, so a line only wraps between words. `i` keeps the
+  // stagger of the whole title; a no-break space does not end a word.
+  const letterGroups: { char: string; i: number }[][] = [[]];
+  titleChars.forEach((char, i) => {
+    if (/[ \t\r\n]/.test(char)) letterGroups.push([]);
+    else letterGroups[letterGroups.length - 1].push({ char, i });
+  });
+  const words = letterGroups.filter((letters) => letters.length > 0);
+
   return (
     <AbsoluteFill
       style={{
@@ -62,33 +71,35 @@ export const HeroTitle: React.FC<HeroTitleProps> = ({
             display: "flex",
             justifyContent: "center",
             flexWrap: "wrap",
-            gap: 0,
+            columnGap: "0.3em",
           }}
         >
-          {titleChars.map((char, i) => {
-            const delay = i * 1.2;
-            const charSpring = spring({
-              frame: frame - delay,
-              fps,
-              config: { damping: 12, stiffness: 150 },
-            });
+          {words.map((letters, wordIndex) => (
+            <span key={wordIndex} style={{ display: "inline-block" }}>
+              {letters.map(({ char, i }) => {
+                const delay = i * 1.2;
+                const charSpring = spring({
+                  frame: frame - delay,
+                  fps,
+                  config: { damping: 12, stiffness: 150 },
+                });
 
-            return (
-              <span
-                key={i}
-                style={{
-                  display: "inline-block",
-                  opacity: charSpring,
-                  transform: `translateY(${interpolate(charSpring, [0, 1], [30, 0])}px)`,
-                  color: i < 8 ? accentColor : textColor, // Accent first word
-                  whiteSpace: char === " " ? "pre" : undefined,
-                  minWidth: char === " " ? "0.3em" : undefined,
-                }}
-              >
-                {char}
-              </span>
-            );
-          })}
+                return (
+                  <span
+                    key={i}
+                    style={{
+                      display: "inline-block",
+                      opacity: charSpring,
+                      transform: `translateY(${interpolate(charSpring, [0, 1], [30, 0])}px)`,
+                      color: wordIndex === 0 ? accentColor : textColor, // Accent first word
+                    }}
+                  >
+                    {char}
+                  </span>
+                );
+              })}
+            </span>
+          ))}
         </div>
 
         {/* Subtitle */}
