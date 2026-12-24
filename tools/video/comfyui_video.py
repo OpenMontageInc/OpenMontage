@@ -27,6 +27,7 @@ from tools.base_tool import (
     ToolTier,
 )
 from tools._comfyui.client import ComfyUIClient, ComfyUIError
+from tools._comfyui.coherence import assess_coherence, coherence_warning
 from tools._comfyui.metadata import (
     BUNDLED_MODEL_STACKS,
     COMFYUI_SETUP_OFFER,
@@ -601,6 +602,13 @@ class ComfyUIVideo(BaseTool):
 
 
         result_data.update(self._probe_media(paths[0]))
+        coherence = assess_coherence(paths[0])
+        if coherence:
+            result_data["coherence"] = coherence
+            warning = coherence_warning(coherence)
+            if warning:
+                print(f"[comfyui_video] {warning}")
+                result_data["coherence_warning"] = warning
         return ToolResult(
             success=True,
             data=result_data,

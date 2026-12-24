@@ -1444,6 +1444,13 @@ The same tool also supports these ComfyUI Partner Nodes:
 | `minimax_h3_api` | `MinimaxHailuo03TextToVideoNode` | Hosted Partner Node | ~$0.129/sec 768P; ~$0.186/sec 2K |
 | `minimax_h3_local` | official MiniMax H3 graph | Local GPU | No API charge |
 
+Every result is checked for the strobe an image latent produces (see #526): a
+valid MP4 made of unrelated stills. `data.coherence` reports the mean difference
+between consecutive frames (0-255 gray levels at 104x60) and its coefficient of
+variation. Above 25 and below 0.35 respectively, `data.coherence_warning` asks
+for a review. It is a hint, not a rejection: flashing light or a fast pan can
+give the same numbers. Without FFmpeg or NumPy the check is skipped.
+
 Partner Nodes are not offline: they require current ComfyUI, network access, a
 logged-in Comfy account, and prepaid credits. Prices are estimates converted
 from Comfy credits (211 credits = $1); actual metered usage is authoritative.

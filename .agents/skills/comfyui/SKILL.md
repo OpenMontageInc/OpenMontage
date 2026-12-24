@@ -51,6 +51,7 @@ Use this skill before calling `comfyui_image`, `comfyui_video`, or `comfyui_musi
 
 - A video workflow's empty-latent node must be a **video** latent -- `EmptyHunyuanLatentVideo` for Wan 2.2 t2v, `Wan22ImageToVideoLatent` or `WanImageToVideo` for the image-conditioned variants. The frame count goes in `length`; `batch_size` is how many separate clips to generate and stays at `1`.
 - `EmptyLatentImage` with `batch_size` set to the frame count is a trap: it asks for N unrelated images, and the resulting MP4 has the right frame count, duration and codec and passes `ffprobe` cleanly -- it just strobes. Check the latent node before running any unfamiliar video workflow.
+- `comfyui_video` measures the change between frames. When `data.coherence_warning` is present, watch the clip before using it: it may be that strobe, or just flashing light or a fast pan. The render is never rejected for it.
 
 ## Model and LoRA Setup
 
