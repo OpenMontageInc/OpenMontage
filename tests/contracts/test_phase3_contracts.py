@@ -714,6 +714,7 @@ class TestCapabilityMetadata:
             "cartesia",
             "dashscope",
             "doubao",
+            "edge_tts",
             "elevenlabs",
             "fish_audio",
             "fal.ai",

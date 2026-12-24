@@ -324,6 +324,11 @@ For each stage in the pipeline manifest (`animated-explainer.yaml`), specify:
 4. **Why this provider** — explain the choice ("ElevenLabs for narration because voice quality is critical for this topic" or "Piper TTS because running local-only and free")
 5. **Fallback if unavailable** — what happens if the primary tool is down
 
+**Non-English narration policy:**
+- For Chinese videos, prefer `doubao_tts` or `google_tts` for production-quality narration (requires API key).
+- `edge_tts` is the free, no-key option for any language Microsoft Edge has a neural voice for (pass `voice`, e.g. `zh-CN-XiaoxiaoNeural`, `vi-VN-HoaiMyNeural`).
+- Do NOT silently fall back to `piper_tts` for non-English narration — it is English-oriented. If no capable TTS is available for the language, surface this to the user explicitly rather than defaulting to English TTS.
+
 **Tool selection rationale must be honest:**
 - If using a free/local tool because the cloud tool is unavailable, say so
 - If using a cloud tool when a local alternative exists, explain the quality tradeoff
@@ -337,7 +342,9 @@ For each meaningful choice, present the tradeoff:
 TRADEOFF: TTS Provider
 ├── Premium: ElevenLabs ($0.18-0.30) — natural voice, emotional delivery
 ├── Standard: OpenAI TTS ($0.05-0.15) — good quality, less expressive
-└── Free: Piper local ($0.00) — robotic but works offline
+├── Chinese Production: Doubao ($0.00/cost) — best Mandarin, needs API key
+├── Free online: edge-tts ($0.00, no key) — Microsoft Edge neural voices, many languages, experimental
+└── Free local: Piper ($0.00) — English-oriented, robotic, offline
 
 TRADEOFF: Visual Assets
 ├── Premium: AI video clips ($0.10-0.50/clip) — motion, dynamic
