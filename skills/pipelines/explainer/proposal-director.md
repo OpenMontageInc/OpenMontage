@@ -549,6 +549,19 @@ Do not rely on stale knowledge. When in doubt, search first.
 
 ---
 
+## Mandatory Proposal Gate (additive: hook_15s + central_question)
+
+Before writing the proposal checkpoint, read
+`skills/pipelines/explainer/footage-selection-policy.md` and call:
+
+```python
+editorial_gate.execute({"operation": "validate_proposal", "proposal_packet": packet})
+```
+
+The packet MUST have a non-placeholder root `central_question` and
+`metadata.hook_15s` = `{beat_0_5, beat_5_15, source_claim_id}` (no banned
+intro phrases). A failing gate blocks the proposal (`PROPOSAL_GATE_FAILED`).
+
 ## Gate Reminder (Binding)
 
 This stage gates on human approval (`human_approval_default: true`). After review passes:

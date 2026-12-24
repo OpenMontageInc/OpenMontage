@@ -330,7 +330,43 @@
       },
       "additionalProperties": false
     },
-    "metadata": { "type": "object" }
+    "metadata": { "type": "object" },
+    "editorial_thesis": {
+      "type": "string",
+      "description": "Главный тезис выпуска: что зритель поймёт, а не просто 'узнает'. Обязателен для нишевого гейта (см. lib/editorial_thesis_gate.py)."
+    },
+    "central_question": {
+      "type": "string",
+      "description": "Один центральный вопрос, на который отвечает видео."
+    },
+    "business_paradox": {
+      "type": "string",
+      "description": "Парадокс/противоречие в бизнесе компании, которое делает историю интересной."
+    },
+    "economic_mechanism": {
+      "type": "string",
+      "description": "Экономический механизм: как зарабатывала/теряла деньги компания."
+    },
+    "causal_hypothesis": {
+      "type": "string",
+      "description": "Проверяемая причинно-следственная гипотеза о падении (не 'всё из-за X')."
+    },
+    "counterargument": {
+      "type": "string",
+      "description": "Сильнейший контраргумент к гипотезе и почему он не опровергает её."
+    },
+    "unique_evidence": {
+      "type": "string",
+      "description": "Уникальное доказательство/источник, которого нет в других видео по теме."
+    },
+    "visual_explainability": {
+      "type": "string",
+      "description": "Как ключевая мысль объясняется визуально (график, схема, хронология)."
+    },
+    "difference_from_channel": {
+      "type": "string",
+      "description": "Чем это видео отличается от предыдущих выпусков канала."
+    }
   },
   "$defs": {
     "taste_profile": {

@@ -1,0 +1,34 @@
+# factory.yaml — параметры видеофабрики (ниша = параметр, не выбрана)
+#
+# Гейты пайплайна: по умолчанию script и publish — РУЧНЫЕ.
+# Остальные гейты можно авто-одобрять ТОЛЬКО через явную запись approval_policy
+# в decision_log проекта (см. AGENT_GUIDE.md > Human Checkpoint Protocol).
+# Значения ниже — только описание политики для агента; lib/checkpoint.py
+# по-прежнему является источником правды через manifest пайплайна.
+
+factory:
+  niche: ""            # плейсхолдер; после выбора ниши — scripts/new_niche.py <slug>
+  default_language: ru
+
+gates:
+  idea: auto           # авто только с approval_policy в decision_log
+  script: manual       # РУЧНОЙ гейт по умолчанию
+  scene_plan: auto
+  assets: auto
+  edit: auto
+  compose: auto
+  publish: manual      # РУЧНОЙ гейт по умолчанию
+
+kaggle:
+  # ПРОВЕРЬ СВОЮ КВОТУ: лимит GPU-часов Kaggle зависит от аккаунта.
+  # Предохранитель моста блокирует задание, если сумма за неделю выше порога.
+  weekly_gpu_hours_limit: 20
+  log_path: logs/kaggle_usage.jsonl
+
+results:
+  path: queue/results.csv
+
+# Бюджетные пороги описаны здесь, config.yaml не меняется молча (см. docs/FACTORY.md).
+budget:
+  total_usd: 10.00
+  mode: warn

@@ -715,6 +715,7 @@ class TestCapabilityMetadata:
             "dashscope",
             "doubao",
             "elevenlabs",
+            "edge_tts",
             "fish_audio",
             "fal.ai",
             "gemini",

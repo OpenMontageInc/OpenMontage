@@ -1,5 +1,10 @@
 PYTHON_VERSION ?= 3.10
 VENV_DIR ?= .venv
+# Аргументы для factory-целей: make e2e PROJECT=my-id
+PROJECT ?= e2e-test-01
+SLUG ?= demo-niche
+BASE ?= animated-explainer
+LANG ?= ru
 BASE_PYTHON ?= $(shell command -v python$(PYTHON_VERSION) 2>/dev/null || command -v python3 2>/dev/null || command -v python 2>/dev/null)
 # RUN_PYTHON is quoted at every use below: the checkout path may contain
 # spaces, and unquoted it word-splits in sh, which makes ensure-venv
@@ -9,7 +14,7 @@ PIP = "$(RUN_PYTHON)" -m pip
 
 .DEFAULT_GOAL := setup
 
-.PHONY: setup install install-dev install-gpu bootstrap test test-contracts lint clean preflight demo demo-list hyperframes-doctor hyperframes-warm venv ensure-venv
+.PHONY: setup install install-dev install-gpu bootstrap test test-contracts lint clean preflight demo demo-list hyperframes-doctor hyperframes-warm venv ensure-venv factory-doctor e2e new-niche usage
 
 # ---- Virtual environment ----
 
@@ -107,6 +112,18 @@ test-contracts: ensure-venv
 
 preflight: ensure-venv
 	"$(RUN_PYTHON)" -c "from tools.tool_registry import registry; import json; registry.discover(); print(json.dumps(registry.provider_menu(), indent=2))"
+
+factory-doctor: ensure-venv
+	"$(RUN_PYTHON)" scripts/factory_doctor.py
+
+e2e: ensure-venv
+	scripts/e2e_demo.sh $(PROJECT)
+
+new-niche: ensure-venv
+	"$(RUN_PYTHON)" scripts/new_niche.py $(SLUG) --base $(BASE) --lang $(LANG)
+
+usage: ensure-venv
+	"$(RUN_PYTHON)" scripts/usage_report.py
 
 hyperframes-doctor: ensure-venv
 	@echo "==> Probing HyperFrames runtime (node/ffmpeg/npx + hyperframes doctor)..."

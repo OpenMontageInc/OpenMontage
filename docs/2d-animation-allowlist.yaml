@@ -1,0 +1,1027 @@
+# Curated allowlist манифест для 2D-анимации corporate-falls
+# Только документация/справочный манифест; НЕ подключать в код автоматически.
+# Поля записи: name (название), source (источник), license (лицензия), url (прямая ссылка на SVG),
+# source_url, license_url, category, use_for, notice_required, commercial_use, notes.
+# Проверено на 2026-12-18: конкретные имена и raw-ссылки проверены HTTP 200.
+
+manifest: corporate-falls-2d-animation-allowlist
+version: '1.0'
+date: '2026-12-18'
+branch: track/animation-research
+scope: corporate-falls original 2D animation / static reference assets only
+docs:
+- docs/research/2d-animation-resources.md
+- docs/research/2d-animation-proposals.md
+- docs/research/visual-vocabulary-corporate-falls.md
+usage_rules:
+- Использовать только перечисленные ниже конкретные иконки/SVG или собственные оригинальные векторы.
+- Один набор иконок и одна толщина stroke на сцену; не смешивать семейства без причины.
+- Сохранять copyright/license notice в ATTRIBUTION/артефактах проекта для MIT/ISC; для CC0 атрибуция не требуется.
+- Не использовать иконки как логотип/бренд-идентичность и не копировать реальные логотипы/портреты людей.
+- Для анимированных SVG (Line MD) в видео — детерминированный покадровый seek; в веб-превью — reduced-motion.
+- Все цифры/факты в сценах — только из research_brief/ledger с источником и датой.
+license_legend:
+  ISC:
+    url: https://lucide.dev/license
+    commercial_use: allowed
+    notice_required: true
+  MIT:
+    url: https://opensource.org/license/mit
+    commercial_use: allowed
+    notice_required: true
+  CC0-1.0:
+    url: https://creativecommons.org/publicdomain/zero/1.0/
+    commercial_use: allowed
+    notice_required: false
+  GSAP-Standard:
+    url: https://gsap.com/community/standard-license/
+    commercial_use: allowed_with_restrictions
+    notice_required: true
+    note: Не MIT; запрещены no-code visual animation builders, конкурирующие с Webflow; AI-код разрешён.
+  Motion-MIT:
+    url: https://github.com/motiondivision/motion
+    commercial_use: allowed
+    notice_required: true
+excluded_default:
+- name: Simple Icons (brand logos)
+  reason: CC0 на SVG не даёт прав на товарные знаки; нельзя использовать в corporate-falls как логотипы/бренд-идентичность.
+  url: https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md
+- name: unDraw
+  reason: Лицензия запрещает AI/ML-обучение и автоматизированное скачивание/встраивание; не для авто-ingest.
+  url: https://undraw.co/license
+- name: Lordicon Free
+  reason: 'CC BY-ND-основа: обязательная атрибуция, ограничения на производные, запрет AI/ML и массового скачивания.'
+  url: https://lordicon.com/licenses
+- name: LottieFiles free public animations
+  reason: Lottie Simple License (same-terms/без компиляции); использовать только осознанно с записью лицензии, не как дефолтный
+    источник.
+  url: https://lottiefiles.com/page/license
+- name: Remix Icon
+  reason: Собственная лицензия v1.0 (не Apache 2.0); ограничения standalone/бренд — не включать в базовый allowlist.
+  url: https://github.com/Remix-Design/RemixIcon/blob/master/License
+- name: Rive Marketplace / SVGator
+  reason: Rive Marketplace — CC BY 4.0 + splash на free-экспорте; SVGator free не экспортирует анимацию.
+  url: https://rive.app/pricing
+allowed_assets:
+- id: lucide-newspaper
+  name: newspaper
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/newspaper.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: печатная пресса, газеты, новости
+  use_for: печатная пресса, газеты, новости
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-printer
+  name: printer
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/printer.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: типография, печать
+  use_for: типография, печать
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-factory
+  name: factory
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/factory.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: производство, завод, цех
+  use_for: производство, завод, цех
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-file-text
+  name: file-text
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/file-text.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: документы, отчёты, архив
+  use_for: документы, отчёты, архив
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-trending-up
+  name: trending-up
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/trending-up.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: рост, пик
+  use_for: рост, пик
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-trending-down
+  name: trending-down
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/trending-down.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: падение, обвал
+  use_for: падение, обвал
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-chart-column
+  name: chart-column
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/chart-column.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: столбчатые диаграммы
+  use_for: столбчатые диаграммы
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-chart-line
+  name: chart-line
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/chart-line.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: линейные графики
+  use_for: линейные графики
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-circle-dollar-sign
+  name: circle-dollar-sign
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/circle-dollar-sign.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: выручка, капитал, деньги
+  use_for: выручка, капитал, деньги
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-banknote
+  name: banknote
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/banknote.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: денежный поток, рекламный бюджет
+  use_for: денежный поток, рекламный бюджет
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-coins
+  name: coins
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/coins.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: накопления, долг, монетизация
+  use_for: накопления, долг, монетизация
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-users
+  name: users
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/users.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: сотрудники, аудитория, читатели
+  use_for: сотрудники, аудитория, читатели
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-package
+  name: package
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/package.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: продукт, тираж, упаковка
+  use_for: продукт, тираж, упаковка
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-truck
+  name: truck
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/truck.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: дистрибуция, логистика
+  use_for: дистрибуция, логистика
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-megaphone
+  name: megaphone
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/megaphone.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: реклама, маркетинг, медиа
+  use_for: реклама, маркетинг, медиа
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-globe
+  name: globe
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/globe.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: рынок, глобальная аудитория
+  use_for: рынок, глобальная аудитория
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-calendar
+  name: calendar
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/calendar.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: период, дата, таймлайн
+  use_for: период, дата, таймлайн
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-clock
+  name: clock
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/clock.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: срок, время
+  use_for: срок, время
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-receipt
+  name: receipt
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/receipt.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: финансы, счёт, отчётность
+  use_for: финансы, счёт, отчётность
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-store
+  name: store
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/store.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: розница, продажи, точки
+  use_for: розница, продажи, точки
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-percent
+  name: percent
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/percent.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: доля, скидка, динамика
+  use_for: доля, скидка, динамика
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-arrow-right
+  name: arrow-right
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/arrow-right.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: причинная стрелка, переход
+  use_for: причинная стрелка, переход
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-arrow-left-right
+  name: arrow-left-right
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/arrow-left-right.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: сравнение до/после
+  use_for: сравнение до/после
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-arrow-down-right
+  name: arrow-down-right
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/arrow-down-right.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: нисходящий тренд
+  use_for: нисходящий тренд
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-scale
+  name: scale
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/scale.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: право, суд, баланс
+  use_for: право, суд, баланс
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-layers
+  name: layers
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/layers.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: структура, слои, сегменты
+  use_for: структура, слои, сегменты
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-book-open
+  name: book-open
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/book-open.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: архив, исследование, книга
+  use_for: архив, исследование, книга
+  notice_required: true
+  commercial_use: allowed
+- id: lucide-tv
+  name: tv
+  source: Lucide
+  license: ISC
+  url: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/tv.svg
+  source_url: https://github.com/lucide-icons/lucide
+  license_url: https://lucide.dev/license
+  category: телевидение, digital-медиа
+  use_for: телевидение, digital-медиа
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-news
+  name: news
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/news.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: новости, газета (альтернатива Lucide newspaper)
+  use_for: новости, газета (альтернатива Lucide newspaper)
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-printer
+  name: printer
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/printer.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: печать, типография
+  use_for: печать, типография
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-building-factory-2
+  name: building-factory-2
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/building-factory-2.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: завод, промышленность
+  use_for: завод, промышленность
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-chart-bar
+  name: chart-bar
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/chart-bar.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: столбчатая диаграмма
+  use_for: столбчатая диаграмма
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-chart-line
+  name: chart-line
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/chart-line.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: линейный график
+  use_for: линейный график
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-report-money
+  name: report-money
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/report-money.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: финансовый отчёт
+  use_for: финансовый отчёт
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-coin
+  name: coin
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/coin.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: деньги
+  use_for: деньги
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-cash
+  name: cash
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/cash.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: деньги, выручка
+  use_for: деньги, выручка
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-users
+  name: users
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/users.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: люди, редакция, аудитория
+  use_for: люди, редакция, аудитория
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-package
+  name: package
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/package.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: тираж, продукт
+  use_for: тираж, продукт
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-truck-delivery
+  name: truck-delivery
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/truck-delivery.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: поставка, дистрибуция
+  use_for: поставка, дистрибуция
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-world
+  name: world
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/world.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: глобальный рынок
+  use_for: глобальный рынок
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-alert-triangle
+  name: alert-triangle
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/alert-triangle.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: риск, предупреждение
+  use_for: риск, предупреждение
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-building-bank
+  name: building-bank
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/building-bank.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: банк, кредит, институт
+  use_for: банк, кредит, институт
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-arrows-left-right
+  name: arrows-left-right
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/arrows-left-right.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: сравнение до/после
+  use_for: сравнение до/после
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-device-tv
+  name: device-tv
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/device-tv.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: ТВ/digital-медиа
+  use_for: ТВ/digital-медиа
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-discount
+  name: discount
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/discount.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: скидка, падение цены
+  use_for: скидка, падение цены
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-calendar
+  name: calendar
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/calendar.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: период, дата
+  use_for: период, дата
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-arrow-right
+  name: arrow-right
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/arrow-right.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: причинная стрелка
+  use_for: причинная стрелка
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-speakerphone
+  name: speakerphone
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/speakerphone.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: реклама, медиа
+  use_for: реклама, медиа
+  notice_required: true
+  commercial_use: allowed
+- id: tabler-building-store
+  name: building-store
+  source: Tabler Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/building-store.svg
+  source_url: https://github.com/tabler/tabler-icons
+  license_url: https://github.com/tabler/tabler-icons/blob/main/LICENSE
+  category: розница, магазин
+  use_for: розница, магазин
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-newspaper
+  name: newspaper
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/newspaper.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: газета, пресса
+  use_for: газета, пресса
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-printer
+  name: printer
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/printer.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: печать, типография
+  use_for: печать, типография
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-factory
+  name: factory
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/factory.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: завод, производство
+  use_for: завод, производство
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-trend-down
+  name: trend-down
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/trend-down.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: падение
+  use_for: падение
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-chart-line-up
+  name: chart-line-up
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/chart-line-up.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: рост
+  use_for: рост
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-chart-line-down
+  name: chart-line-down
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/chart-line-down.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: падение
+  use_for: падение
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-chart-bar
+  name: chart-bar
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/chart-bar.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: столбчатая диаграмма
+  use_for: столбчатая диаграмма
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-coins
+  name: coins
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/coins.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: деньги, монеты
+  use_for: деньги, монеты
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-bank
+  name: bank
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/bank.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: банк, кредит
+  use_for: банк, кредит
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-megaphone
+  name: megaphone
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/megaphone.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: реклама, медиа
+  use_for: реклама, медиа
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-users-three
+  name: users-three
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/users-three.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: аудитория, сотрудники
+  use_for: аудитория, сотрудники
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-truck
+  name: truck
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/truck.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: логистика, дистрибуция
+  use_for: логистика, дистрибуция
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-globe
+  name: globe
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/globe.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: глобальный рынок
+  use_for: глобальный рынок
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-warning
+  name: warning
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/warning.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: риск, предупреждение
+  use_for: риск, предупреждение
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-storefront
+  name: storefront
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/storefront.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: розница, точка продаж
+  use_for: розница, точка продаж
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-receipt
+  name: receipt
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/receipt.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: финансы, счёт
+  use_for: финансы, счёт
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-percent
+  name: percent
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/percent.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: доля, динамика
+  use_for: доля, динамика
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-arrows-left-right
+  name: arrows-left-right
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/arrows-left-right.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: сравнение до/после
+  use_for: сравнение до/после
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-scales
+  name: scales
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/scales.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: право, суд, баланс
+  use_for: право, суд, баланс
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-buildings
+  name: buildings
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/buildings.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: корпорация, здания, редакция
+  use_for: корпорация, здания, редакция
+  notice_required: true
+  commercial_use: allowed
+- id: phosphor-package
+  name: package
+  source: Phosphor Icons
+  license: MIT
+  url: https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/package.svg
+  source_url: https://github.com/phosphor-icons/core
+  license_url: https://github.com/phosphor-icons/core/blob/main/LICENSE
+  category: тираж, продукт
+  use_for: тираж, продукт
+  notice_required: true
+  commercial_use: allowed
+- id: line-md-document-report
+  name: document-report
+  source: Line MD (Material Line Icons)
+  license: MIT
+  url: https://raw.githubusercontent.com/cyberalien/line-md/main/svg/document-report.svg
+  source_url: https://github.com/cyberalien/line-md
+  license_url: https://github.com/cyberalien/line-md/blob/main/license.txt
+  category: отчёт, долговая нагрузка (анимированная иконка)
+  use_for: отчёт, долговая нагрузка (анимированная иконка)
+  notice_required: true
+  commercial_use: allowed
+  notes: Анимированный SVG; для видео использовать паузу/покадровый seek и уважать reduced-motion в веб-превью.
+- id: line-md-cloud-alt-print-loop
+  name: cloud-alt-print-loop
+  source: Line MD (Material Line Icons)
+  license: MIT
+  url: https://raw.githubusercontent.com/cyberalien/line-md/main/svg/cloud-alt-print-loop.svg
+  source_url: https://github.com/cyberalien/line-md
+  license_url: https://github.com/cyberalien/line-md/blob/main/license.txt
+  category: печать/облако, метафора цифровой печати
+  use_for: печать/облако, метафора цифровой печати
+  notice_required: true
+  commercial_use: allowed
+  notes: Анимированный SVG; для видео использовать паузу/покадровый seek и уважать reduced-motion в веб-превью.
+- id: line-md-briefcase
+  name: briefcase
+  source: Line MD (Material Line Icons)
+  license: MIT
+  url: https://raw.githubusercontent.com/cyberalien/line-md/main/svg/briefcase.svg
+  source_url: https://github.com/cyberalien/line-md
+  license_url: https://github.com/cyberalien/line-md/blob/main/license.txt
+  category: корпорация, деловой кейс
+  use_for: корпорация, деловой кейс
+  notice_required: true
+  commercial_use: allowed
+  notes: Анимированный SVG; для видео использовать паузу/покадровый seek и уважать reduced-motion в веб-превью.
+- id: line-md-arrow-right
+  name: arrow-right
+  source: Line MD (Material Line Icons)
+  license: MIT
+  url: https://raw.githubusercontent.com/cyberalien/line-md/main/svg/arrow-right.svg
+  source_url: https://github.com/cyberalien/line-md
+  license_url: https://github.com/cyberalien/line-md/blob/main/license.txt
+  category: переход, поток
+  use_for: переход, поток
+  notice_required: true
+  commercial_use: allowed
+  notes: Анимированный SVG; для видео использовать паузу/покадровый seek и уважать reduced-motion в веб-превью.
+- id: line-md-arrow-down
+  name: arrow-down
+  source: Line MD (Material Line Icons)
+  license: MIT
+  url: https://raw.githubusercontent.com/cyberalien/line-md/main/svg/arrow-down.svg
+  source_url: https://github.com/cyberalien/line-md
+  license_url: https://github.com/cyberalien/line-md/blob/main/license.txt
+  category: падение, снижение
+  use_for: падение, снижение
+  notice_required: true
+  commercial_use: allowed
+  notes: Анимированный SVG; для видео использовать паузу/покадровый seek и уважать reduced-motion в веб-превью.
+- id: line-md-close-circle
+  name: close-circle
+  source: Line MD (Material Line Icons)
+  license: MIT
+  url: https://raw.githubusercontent.com/cyberalien/line-md/main/svg/close-circle.svg
+  source_url: https://github.com/cyberalien/line-md
+  license_url: https://github.com/cyberalien/line-md/blob/main/license.txt
+  category: закрытие, банкротство, конец
+  use_for: закрытие, банкротство, конец
+  notice_required: true
+  commercial_use: allowed
+  notes: Анимированный SVG; для видео использовать паузу/покадровый seek и уважать reduced-motion в веб-превью.
+- id: line-md-check-list-3
+  name: check-list-3
+  source: Line MD (Material Line Icons)
+  license: MIT
+  url: https://raw.githubusercontent.com/cyberalien/line-md/main/svg/check-list-3.svg
+  source_url: https://github.com/cyberalien/line-md
+  license_url: https://github.com/cyberalien/line-md/blob/main/license.txt
+  category: чек-лист, этапы
+  use_for: чек-лист, этапы
+  notice_required: true
+  commercial_use: allowed
+  notes: Анимированный SVG; для видео использовать паузу/покадровый seek и уважать reduced-motion в веб-превью.
+- id: line-md-alert-circle
+  name: alert-circle
+  source: Line MD (Material Line Icons)
+  license: MIT
+  url: https://raw.githubusercontent.com/cyberalien/line-md/main/svg/alert-circle.svg
+  source_url: https://github.com/cyberalien/line-md
+  license_url: https://github.com/cyberalien/line-md/blob/main/license.txt
+  category: предупреждение, риск
+  use_for: предупреждение, риск
+  notice_required: true
+  commercial_use: allowed
+  notes: Анимированный SVG; для видео использовать паузу/покадровый seek и уважать reduced-motion в веб-превью.
+- id: line-md-calendar
+  name: calendar
+  source: Line MD (Material Line Icons)
+  license: MIT
+  url: https://raw.githubusercontent.com/cyberalien/line-md/main/svg/calendar.svg
+  source_url: https://github.com/cyberalien/line-md
+  license_url: https://github.com/cyberalien/line-md/blob/main/license.txt
+  category: срок, период, таймлайн
+  use_for: срок, период, таймлайн
+  notice_required: true
+  commercial_use: allowed
+  notes: Анимированный SVG; для видео использовать паузу/покадровый seek и уважать reduced-motion в веб-превью.
+- id: line-md-loading-twotone-loop
+  name: loading-twotone-loop
+  source: Line MD (Material Line Icons)
+  license: MIT
+  url: https://raw.githubusercontent.com/cyberalien/line-md/main/svg/loading-twotone-loop.svg
+  source_url: https://github.com/cyberalien/line-md
+  license_url: https://github.com/cyberalien/line-md/blob/main/license.txt
+  category: загрузка/ожидание (только как служебный переход)
+  use_for: загрузка/ожидание (только как служебный переход)
+  notice_required: true
+  commercial_use: allowed
+  notes: Анимированный SVG; для видео использовать паузу/покадровый seek и уважать reduced-motion в веб-превью.
+- id: open-doodles-reading
+  name: reading
+  source: Open Doodles (Pablo Stanley)
+  license: CC0-1.0
+  url: https://opendoodles.s3-us-west-1.amazonaws.com/reading.svg
+  source_url: https://www.opendoodles.com/
+  license_url: https://www.opendoodles.com/
+  category: абстрактный человек читает газету/документ
+  use_for: абстрактный человек читает газету/документ
+  notice_required: false
+  commercial_use: allowed
+  notes: 'CC0 1.0: атрибуция не требуется; запрещены только товарные знаки/образы реальных людей, здесь их нет.'
+- id: open-doodles-sitting
+  name: sitting
+  source: Open Doodles (Pablo Stanley)
+  license: CC0-1.0
+  url: https://opendoodles.s3-us-west-1.amazonaws.com/sitting.svg
+  source_url: https://www.opendoodles.com/
+  license_url: https://www.opendoodles.com/
+  category: человек в пустеющем офисе/ожидании
+  use_for: человек в пустеющем офисе/ожидании
+  notice_required: false
+  commercial_use: allowed
+  notes: 'CC0 1.0: атрибуция не требуется; запрещены только товарные знаки/образы реальных людей, здесь их нет.'
+- id: open-doodles-coffee
+  name: coffee
+  source: Open Doodles (Pablo Stanley)
+  license: CC0-1.0
+  url: https://opendoodles.s3-us-west-1.amazonaws.com/coffee.svg
+  source_url: https://www.opendoodles.com/
+  license_url: https://www.opendoodles.com/
+  category: редакция/офисная рутина
+  use_for: редакция/офисная рутина
+  notice_required: false
+  commercial_use: allowed
+  notes: 'CC0 1.0: атрибуция не требуется; запрещены только товарные знаки/образы реальных людей, здесь их нет.'
+- id: open-doodles-plant
+  name: plant
+  source: Open Doodles (Pablo Stanley)
+  license: CC0-1.0
+  url: https://opendoodles.s3-us-west-1.amazonaws.com/plant.svg
+  source_url: https://www.opendoodles.com/
+  license_url: https://www.opendoodles.com/
+  category: увядающий/растущий бизнес
+  use_for: увядающий/растущий бизнес
+  notice_required: false
+  commercial_use: allowed
+  notes: 'CC0 1.0: атрибуция не требуется; запрещены только товарные знаки/образы реальных людей, здесь их нет.'
+- id: open-doodles-jumping
+  name: jumping
+  source: Open Doodles (Pablo Stanley)
+  license: CC0-1.0
+  url: https://opendoodles.s3-us-west-1.amazonaws.com/jumping.svg
+  source_url: https://www.opendoodles.com/
+  license_url: https://www.opendoodles.com/
+  category: рост, эйфория пика
+  use_for: рост, эйфория пика
+  notice_required: false
+  commercial_use: allowed
+  notes: 'CC0 1.0: атрибуция не требуется; запрещены только товарные знаки/образы реальных людей, здесь их нет.'
+- id: open-doodles-running
+  name: running
+  source: Open Doodles (Pablo Stanley)
+  license: CC0-1.0
+  url: https://opendoodles.s3-us-west-1.amazonaws.com/running.svg
+  source_url: https://www.opendoodles.com/
+  license_url: https://www.opendoodles.com/
+  category: падение, спешка, кризис
+  use_for: падение, спешка, кризис
+  notice_required: false
+  commercial_use: allowed
+  notes: 'CC0 1.0: атрибуция не требуется; запрещены только товарные знаки/образы реальных людей, здесь их нет.'

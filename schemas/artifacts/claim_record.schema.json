@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "openmontage/artifacts/claim_record",
+  "title": "Claim Record",
+  "description": "One atomic factual claim extracted from a script/research artifact, with its source and verification state. Stored in projects/<id>/artifacts/evidence_ledger.json.",
+  "type": "object",
+  "required": ["claim_id", "claim", "claim_type", "verification"],
+  "properties": {
+    "claim_id": {
+      "type": "string",
+      "pattern": "^clm-[A-Za-z0-9_-]+$",
+      "description": "Stable id, e.g. clm-001."
+    },
+    "claim": {
+      "type": "string",
+      "minLength": 3,
+      "description": "The atomic statement, in the words of the narration."
+    },
+    "claim_type": {
+      "type": "string",
+      "enum": ["financial", "causal", "statistic", "date", "event", "quote", "other"],
+      "description": "financial/causal claims about a real company require a source before assets."
+    },
+    "event_date": {
+      "type": ["string", "null"],
+      "description": "When the claimed event happened (ISO date or free text), null if unknown."
+    },
+    "source_date": {
+      "type": ["string", "null"],
+      "description": "When the source was published (ISO date or free text), null if unknown."
+    },
+    "source": {
+      "type": "object",
+      "description": "Primary source for the claim. Required for financial/causal claims about real companies.",
+      "properties": {
+        "url": { "type": "string" },
+        "source_type": {
+          "type": "string",
+          "enum": ["news", "report", "filing", "book", "interview", "official_statement", "court_document", "other"]
+        },
+        "publisher": { "type": "string" },
+        "page": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "verification": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["unverified", "verified", "disputed", "rejected"],
+          "description": "unverified blocks script approval for financial/causal claims about real companies."
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "limitations": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "What could not be confirmed or what is disputed."
+        },
+        "reviewer": { "type": "string", "description": "Who/what verified (human name or agent id)." }
+      },
+      "additionalProperties": false
+    },
+    "scene_id": { "type": "string" },
+    "narration_range": {
+      "type": "string",
+      "description": "Where in the narration the claim appears, e.g. '00:12.5-00:18.0' or 'section-2'."
+    },
+    "on_screen_credit": {
+      "type": "string",
+      "description": "Short source credit shown on screen, e.g. 'Source: Reuters, 2018'."
+    }
+  },
+  "additionalProperties": false
+}
