@@ -63,6 +63,11 @@ The Explainer composition supports the following cut types:
 
 **Chart animations:** `grow-up`, `slide-in`, `pop` (bar), `draw`, `fade-in` (line), `spin`, `expand`, `sequential` (pie), `count-up`, `pop`, `cascade` (kpi)
 
+**Chart numbers in other languages:** charts write `0.99` and `14.0K` by default. When the video is not
+in English, set `numberLocale` (a BCP 47 code: `es`, `de`, `pt-BR`) on each `bar_chart`, `line_chart`,
+`pie_chart` and `kpi_grid` cut: `es` gives `0,99` and `14.000`. From a million on it is `2,5M`. It only
+formats numbers: `prefix`, `suffix`, labels and `centerValue` are text you write.
+
 ### Anime Scene — Multi-Image Crossfade + Particles
 
 The `anime_scene` type renders 1-4 images with smooth crossfade transitions, cinematic camera motion, and animated particle overlays. This creates the illusion of animation from still images.

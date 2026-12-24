@@ -122,6 +122,11 @@
             "minimum": 0,
             "description": "Duration of transition in seconds"
           },
+          "numberLocale": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+            "description": "BCP 47 locale for the numbers of an Explainer chart cut (\"es\": 14.000 and 0,99). Omit for the 1.5K style."
+          },
           "backgroundColor": {
             "type": "string",
             "description": "Backing color used behind this cut by composition runtimes"

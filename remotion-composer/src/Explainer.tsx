@@ -223,6 +223,7 @@ interface Cut {
   xLabel?: string;
   yLabel?: string;
   columns?: 2 | 3 | 4;
+  numberLocale?: string; // BCP 47 locale for chart numbers, e.g. "es"; unset keeps the 1.5K style
   // Progress bar props
   progress?: number;
   progressLabel?: string;
@@ -691,7 +692,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig; captionSafeBottom?
     return maybeWrapWithBg(captionSafe(
       <BarChart
         data={cut.chartData} title={cut.title} colors={cut.chartColors || theme.chartColors}
-        animationStyle={(cut.chartAnimation as any) || "grow-up"}
+        animationStyle={(cut.chartAnimation as any) || "grow-up"} numberLocale={cut.numberLocale}
         showGrid={cut.showGrid} showValues={cut.showValues} backgroundColor={bgColor}
         textColor={textColor}
       />)
@@ -701,7 +702,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig; captionSafeBottom?
     return maybeWrapWithBg(captionSafe(
       <LineChart
         series={cut.chartSeries} title={cut.title} colors={cut.chartColors || theme.chartColors}
-        animationStyle={(cut.chartAnimation as any) || "draw"}
+        animationStyle={(cut.chartAnimation as any) || "draw"} numberLocale={cut.numberLocale}
         showGrid={cut.showGrid} showMarkers={cut.showMarkers} showLegend={cut.showLegend}
         xLabel={cut.xLabel} yLabel={cut.yLabel} backgroundColor={bgColor}
         textColor={textColor}
@@ -712,7 +713,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig; captionSafeBottom?
     return maybeWrapWithBg(captionSafe(
       <PieChart
         data={cut.chartData} title={cut.title} colors={cut.chartColors || theme.chartColors}
-        animationStyle={(cut.chartAnimation as any) || "expand"}
+        animationStyle={(cut.chartAnimation as any) || "expand"} numberLocale={cut.numberLocale}
         donut={cut.donut} centerLabel={cut.centerLabel} centerValue={cut.centerValue}
         showLegend={cut.showLegend} backgroundColor={bgColor}
         textColor={textColor}
@@ -724,6 +725,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig; captionSafeBottom?
       <KPIGrid
         metrics={cut.chartData} title={cut.title} columns={cut.columns}
         colors={cut.chartColors || theme.chartColors} animationStyle={(cut.chartAnimation as any) || "count-up"}
+        numberLocale={cut.numberLocale}
         backgroundColor={bgColor}
         cardBackgroundColor={cut.cardBackgroundColor || theme.surfaceColor}
         textColor={textColor}

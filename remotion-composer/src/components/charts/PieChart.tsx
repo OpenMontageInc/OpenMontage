@@ -5,6 +5,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { formatLocaleNumber } from "./format";
 
 interface PieDatum {
   label: string;
@@ -26,6 +27,8 @@ interface PieChartProps {
   centerValue?: string;
   showLegend?: boolean;
   animationStyle?: PieAnimationStyle;
+  /** BCP 47 locale for the numbers ("es": 14.000 and 0,99). Unset keeps the 1.5K style. */
+  numberLocale?: string;
 }
 
 export const PieChart: React.FC<PieChartProps> = ({
@@ -40,6 +43,7 @@ export const PieChart: React.FC<PieChartProps> = ({
   centerValue,
   showLegend = true,
   animationStyle = "expand",
+  numberLocale,
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
@@ -289,7 +293,7 @@ export const PieChart: React.FC<PieChartProps> = ({
                     textAnchor="end"
                     dx={280}
                   >
-                    {slice.percentage.toFixed(1)}%
+                    {numberLocale ? formatLocaleNumber(slice.percentage, numberLocale, { decimals: 1 }) : slice.percentage.toFixed(1)}%
                   </text>
                 </g>
               );

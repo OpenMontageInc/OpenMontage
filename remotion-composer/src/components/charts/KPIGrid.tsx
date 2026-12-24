@@ -6,7 +6,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { kpiGridLayout } from "./kpiLayout";
-import { formatKpiValue } from "./format";
+import { formatKpiChange, formatKpiValue } from "./format";
 
 interface Metric {
   label: string;
@@ -23,6 +23,8 @@ interface KPIGridProps {
   metrics: Metric[];
   title?: string;
   columns?: 2 | 3 | 4;
+  /** BCP 47 locale for the numbers ("es": 14.000 and 0,99). Unset keeps the 1.5K style. */
+  numberLocale?: string;
   colors?: string[];
   fontFamily?: string;
   textColor?: string;
@@ -42,6 +44,7 @@ export const KPIGrid: React.FC<KPIGridProps> = ({
   metrics,
   title,
   columns = 3,
+  numberLocale,
   colors = ["#2563EB", "#F59E0B", "#10B981", "#EC4899"],
   fontFamily = "Inter, system-ui, sans-serif",
   textColor = "#1F2937",
@@ -178,6 +181,7 @@ export const KPIGrid: React.FC<KPIGridProps> = ({
                 fps={fps}
                 staggerDelay={staggerDelay}
                 animationStyle={animationStyle}
+                numberLocale={numberLocale}
               />
             </div>
           );
@@ -224,6 +228,7 @@ export const KPIGrid: React.FC<KPIGridProps> = ({
               fps={fps}
               staggerDelay={idx * 3}
               animationStyle={animationStyle}
+              numberLocale={numberLocale}
             />
           </div>
         );
@@ -243,6 +248,7 @@ interface KPICardContentProps {
   fps: number;
   staggerDelay: number;
   animationStyle: KPIAnimationStyle;
+  numberLocale?: string;
 }
 
 const KPICardContent: React.FC<KPICardContentProps> = ({
@@ -256,6 +262,7 @@ const KPICardContent: React.FC<KPICardContentProps> = ({
   fps,
   staggerDelay,
   animationStyle,
+  numberLocale,
 }) => {
   // Count-up animation
   const countProgress =
@@ -271,7 +278,7 @@ const KPICardContent: React.FC<KPICardContentProps> = ({
           config: { damping: 18, stiffness: 60 },
         });
 
-  const formattedValue = formatKpiValue(metric.value, countProgress);
+  const formattedValue = formatKpiValue(metric.value, countProgress, numberLocale);
 
   // Change indicator animation
   const changeOpacity = interpolate(
@@ -342,7 +349,7 @@ const KPICardContent: React.FC<KPICardContentProps> = ({
           <span style={{ fontSize: 18 }}>
             {metric.change > 0 ? "\u25B2" : "\u25BC"}
           </span>
-          {Math.abs(metric.change).toFixed(1)}%
+          {formatKpiChange(metric.change, numberLocale)}%
         </div>
       )}
     </>

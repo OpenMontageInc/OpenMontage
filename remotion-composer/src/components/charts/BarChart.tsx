@@ -5,6 +5,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { formatLocaleNumber, formatLocaleTick } from "./format";
 
 interface BarDatum {
   label: string;
@@ -25,6 +26,8 @@ interface BarChartProps {
   showValues?: boolean;
   animationStyle?: BarAnimationStyle;
   barGap?: number;
+  /** BCP 47 locale for the numbers ("es": 14.000 and 0,99). Unset keeps the 1.5K style. */
+  numberLocale?: string;
 }
 
 export const BarChart: React.FC<BarChartProps> = ({
@@ -39,6 +42,7 @@ export const BarChart: React.FC<BarChartProps> = ({
   showValues = true,
   animationStyle = "grow-up",
   barGap = 12,
+  numberLocale,
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
@@ -129,7 +133,7 @@ export const BarChart: React.FC<BarChartProps> = ({
                   fontSize={20}
                   opacity={gridOpacity}
                 >
-                  {formatNumber(line.value)}
+                  {numberLocale ? formatLocaleTick(line.value, numberLocale) : formatNumber(line.value)}
                 </text>
               </g>
             );
@@ -251,7 +255,7 @@ export const BarChart: React.FC<BarChartProps> = ({
                     { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
                   )}
                 >
-                  {formatValue(datum.value)}
+                  {numberLocale ? formatLocaleNumber(datum.value, numberLocale) : formatValue(datum.value)}
                 </text>
               )}
 
