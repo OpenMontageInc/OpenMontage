@@ -418,7 +418,7 @@ No subscription — pure pay-as-you-go, no minimum spend.
 | MiniMax H3 (`hailuo-03`) | endpoint-dependent | 4–15 seconds |
 | HappyWan (`happywan_fal_video`) | $0.05 / $0.10 / $0.20 per sec at 480p / 720p / 1080p, plus reference video seconds in `reference_to_video` at the same rate | 5–20 seconds |
 | HappyWan Prime | $0.068 / $0.14 / $0.28 per sec at 480p / 720p / 1080p, plus reference video at $0.0408 / $0.084 / $0.168 per sec | 3.5–15 seconds |
-| Muse Video 2 (`muse_video_fal`) | not published at verification (2026-12-17); quote required | — |
+| Muse Video 2 (`muse_video_fal`) | $0.08 per sec of output at 720p; `video_to_video` also bills each second of input video at $0.08 (checked 2026-12-24) | 12.5 seconds |
 | Veo 3 | $0.40/sec | 2.5 seconds |
 | WAN 2.5 | $0.05/sec | 20 seconds |
 

@@ -97,10 +97,12 @@ as the first frame; omit `aspect_ratio` to match the image.
 `reference_audio_urls`, named `@Image1`, `@Audio1`, ... in the prompt in send
 order; put dialogue in quotes with the speaker. `video_to_video` edits
 `video_urls` (1–5 clips, each at least 4 s, 30 s in total, called `@Video1`, ...);
-whole-clip changes such as weather, time of day or outfits work best. Pass
+whole-clip changes such as weather, time of day or outfits work best. Through
+`video_selector`, use operation `video_edit` with `video_url` for one clip. Pass
 reference and video URLs directly; local paths are accepted only for the
-image_to_video first frame. fal had not published a price at verification, so
-quote before production.
+image_to_video first frame, and other local or last-frame inputs are rejected.
+fal lists $0.08 per output second (2026-12-24), and `video_to_video` also bills
+each input second at $0.08; quote before production.
 
 Kling O3 on fal exposes five video modes on each of `kling-o3-standard`,
 `kling-o3-pro`, and `kling-o3-4k`: `text_to_video`, `image_to_video`,

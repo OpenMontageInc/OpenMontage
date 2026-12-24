@@ -59,8 +59,11 @@ def filter_explicit_route(inputs, candidates):
                     normalized = "image_to_image" if has_references else "text_to_image"
                 elif normalized == "edit" and "image_to_image" in model_routes:
                     normalized = "image_to_image"
-            if normalized == "video_edit" and "video_to_video_edit" in model_routes:
-                normalized = "video_to_video_edit"
+            if normalized == "video_edit":
+                normalized = next(
+                    (r for r in ("video_to_video_edit", "video_to_video") if r in model_routes),
+                    normalized,
+                )
             if normalized not in model_routes:
                 continue
         if tool.capability == "image_generation":

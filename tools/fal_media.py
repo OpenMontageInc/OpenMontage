@@ -32,6 +32,27 @@ CONTRACTS = json.loads(
 )
 
 
+# Media inputs that video_selector advertises but fal contracts name differently,
+# mapped to what to send instead. Dropping one would submit a paid job without
+# the media the caller supplied, so build_request rejects them.
+MEDIA_ALIASES = {
+    "reference_image_path": "image_path (first frame) or reference_image_urls",
+    "reference_image_paths": "reference_image_urls",
+    "reference_image_url": "image_url (first frame) or reference_image_urls",
+    "reference_video_path": "reference_video_urls",
+    "reference_video_paths": "reference_video_urls",
+    "reference_video_url": "reference_video_urls",
+    "reference_audio_paths": "reference_audio_urls",
+    "last_image_url": "end_image_url",
+    "last_image_path": "end_image_url",
+    "video_url": "a route that takes a source video",
+    "video_path": "a source video URL",
+    "image_list": "reference_image_urls",
+    "video_list": "reference_video_urls",
+    "element_list": "reference_image_urls",
+}
+
+
 class FalMedia(BaseTool):
     provider = "fal.ai"
     runtime = ToolRuntime.API
@@ -230,6 +251,20 @@ class FalMedia(BaseTool):
                 )
             ):
                 raise ValueError(f"{endpoint} does not accept {key}")
+        for key, replacement in MEDIA_ALIASES.items():
+            if not inputs.get(key) or key in props:
+                continue
+            # video_selector uploads reference_image_path to image_url and leaves
+            # the original key in place, so the first frame is already sent.
+            if (
+                key == "reference_image_path"
+                and operation == "image_to_video"
+                and inputs.get("image_url")
+            ):
+                continue
+            raise ValueError(
+                f"{endpoint} does not accept {key}; use {replacement} if the route supports it"
+            )
         Draft202012Validator(schema).validate(payload)
         if payload.get("mask_url") and len(payload.get("reference_image_urls", [])) > 3:
             raise ValueError(

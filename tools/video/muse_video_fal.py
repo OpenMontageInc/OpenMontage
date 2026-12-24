@@ -22,3 +22,15 @@ class MuseVideoFal(FalMedia):
             op: f"meta/muse-video-2/{op.replace('_', '-')}" for op in _OPERATIONS
         }
     }
+
+    def build_request(self, inputs):
+        inputs = dict(inputs)
+        operation = inputs.get("generation_mode") or inputs.get("operation")
+        if operation == "video_edit":  # video_selector's spelling
+            operation = "video_to_video"
+            inputs.update(operation=operation, generation_mode=operation)
+        if operation == "video_to_video" and inputs.get("video_url"):
+            if inputs.get("video_urls"):
+                raise ValueError("Provide video_url or video_urls, not both")
+            inputs["video_urls"] = [inputs.pop("video_url")]
+        return super().build_request(inputs)

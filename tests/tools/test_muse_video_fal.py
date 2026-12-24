@@ -5,6 +5,7 @@ import json
 import pytest
 from jsonschema import Draft202012Validator, ValidationError
 
+from tools.video.happywan_fal_video import HappyWanFalVideo
 from tools.video.muse_video_fal import MuseVideoFal
 from tools.video.video_selector import VideoSelector
 
@@ -148,3 +149,113 @@ def test_exact_model_routes_through_video_selector(monkeypatch):
         {"model": "muse-video-2", "prompt": "x"}, selector._providers()
     )
     assert [t.name for t in candidates] == ["muse_video_fal"]
+
+
+@pytest.mark.parametrize("tool_class", [MuseVideoFal, HappyWanFalVideo])
+@pytest.mark.parametrize(
+    "operation, media",
+    [
+        ("reference_to_video", {"reference_image_paths": ["hero.png"]}),
+        ("reference_to_video", {"reference_image_path": "hero.png"}),
+        ("reference_to_video", {"reference_image_url": "https://example.com/hero.png"}),
+        ("reference_to_video", {"reference_audio_paths": ["voice.mp3"]}),
+        ("reference_to_video", {"reference_video_paths": ["clip.mp4"]}),
+        ("reference_to_video", {"reference_video_url": "https://example.com/clip.mp4"}),
+        ("image_to_video", {"last_image_url": "https://example.com/last.png"}),
+        ("image_to_video", {"last_image_path": "last.png"}),
+        ("text_to_video", {"video_url": "https://example.com/clip.mp4"}),
+    ],
+)
+def test_unsupported_media_is_rejected_not_dropped(tool_class, operation, media):
+    inputs = {"operation": operation, "prompt": "@Image1 walks in", **media}
+    if operation == "image_to_video":
+        inputs["image_url"] = "https://example.com/first.png"
+    with pytest.raises(ValueError, match=f"does not accept {next(iter(media))}"):
+        tool_class().build_request(inputs)
+
+
+def test_rejected_reference_never_submits_a_paid_job(monkeypatch):
+    import tools.fal_media as fal_media
+
+    monkeypatch.setenv("FAL_KEY", "test")
+    monkeypatch.setattr(
+        fal_media, "request_json", lambda *a, **kw: pytest.fail("job was submitted")
+    )
+    result = VideoSelector().execute(
+        {
+            "preferred_tool": "muse_video_fal",
+            "operation": "reference_to_video",
+            "prompt": "@Image1 walks in",
+            "reference_image_paths": ["hero.png"],
+        }
+    )
+    assert not result.success
+    assert "does not accept reference_image_paths" in result.error
+
+
+def _capture_submissions(monkeypatch):
+    """Run jobs offline; returns the list of (url, payload) submissions."""
+    import tools.fal_media as fal_media
+
+    monkeypatch.setenv("FAL_KEY", "test")
+    submitted = []
+
+    def fake_request(method, url, **kwargs):
+        if method == "POST":
+            submitted.append((url, kwargs["json"]))
+            base = "https://queue.fal.run/meta/muse-video-2/requests/r1"
+            return {"request_id": "r1", "status_url": base + "/status", "response_url": base}
+        return {"video": {"url": "https://v3.fal.media/out.mp4"}}
+
+    monkeypatch.setattr(fal_media, "request_json", fake_request)
+    monkeypatch.setattr(fal_media, "download", lambda url, path: str(path))
+    monkeypatch.setattr(fal_media, "poll", lambda fn, **kw: fn())
+    return submitted
+
+
+def test_selector_uploaded_first_frame_still_works(monkeypatch):
+    submitted = _capture_submissions(monkeypatch)
+    monkeypatch.setattr(
+        "tools.video._shared.upload_image_fal", lambda path: "https://example.com/up.png"
+    )
+    result = VideoSelector().execute(
+        {
+            "preferred_tool": "muse_video_fal",
+            "operation": "image_to_video",
+            "prompt": "Slow push in",
+            "reference_image_path": "first.png",
+        }
+    )
+    assert result.success, result.error
+    assert submitted[0][0].endswith(PREFIX + "image-to-video")
+    assert submitted[0][1]["image_url"] == "https://example.com/up.png"
+
+
+def test_video_edit_reaches_video_to_video_through_selector(monkeypatch):
+    submitted = _capture_submissions(monkeypatch)
+    result = VideoSelector().execute(
+        {
+            "model": "muse-video-2",
+            "operation": "video_edit",
+            "prompt": "Turn @Video1 into a snowy night",
+            "video_url": "https://example.com/in.mp4",
+        }
+    )
+    assert result.success, result.error
+    assert result.data["selected_tool"] == "muse_video_fal"
+    assert result.data["operation"] == "video_to_video"
+    url, payload = submitted[0]
+    assert url.endswith(PREFIX + "video-to-video")
+    assert payload["video_urls"] == ["https://example.com/in.mp4"]
+    assert "video_url" not in payload
+
+
+def test_video_edit_source_clip_rules():
+    tool = MuseVideoFal()
+    edit = {"operation": "video_edit", "prompt": "x"}
+    with pytest.raises(ValueError, match="not both"):
+        tool.build_request(
+            {**edit, "video_url": "https://example.com/a.mp4", "video_urls": ["https://example.com/b.mp4"]}
+        )
+    with pytest.raises(ValueError, match="does not accept video_path"):
+        tool.build_request({**edit, "video_path": "in.mp4", "video_urls": ["https://example.com/b.mp4"]})
