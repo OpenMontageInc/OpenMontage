@@ -246,7 +246,7 @@ class VideoTrimmer(BaseTool):
             with open(list_path, "w", encoding="utf-8") as f:
                 for tf in temp_files:
                     # FFmpeg concat demuxer needs forward slashes and escaped quotes
-                    safe_path = str(tf.resolve()).replace("\\", "/")
+                    safe_path = str(tf.resolve()).replace("\\", "/").replace("'", "'\\''")
                     f.write(f"file '{safe_path}'\n")
 
             cmd = [

@@ -679,7 +679,7 @@ class VideoCompose(BaseTool):
             concat_path = temp_dir / "concat_list.txt"
             with open(concat_path, "w", encoding="utf-8") as f:
                 for seg in temp_segments:
-                    safe = str(seg.resolve()).replace("\\", "/")
+                    safe = str(seg.resolve()).replace("\\", "/").replace("'", "'\\''")
                     f.write(f"file '{safe}'\n")
 
             concat_out = temp_dir / "concat.mp4"
