@@ -52,7 +52,8 @@ export const ProductReveal: React.FC<ProductRevealProps> = ({
 
   // === PHASE 2: Product name springs in letter by letter (1s delay) ===
   const nameDelay = fps * 1.2;
-  const nameChars = productName.split("");
+  // Split by code point so emoji are not cut into broken surrogate halves.
+  const nameChars = Array.from(productName);
 
   // === PHASE 3: Price reveals (3s delay) ===
   const priceDelay = fps * 3.2;

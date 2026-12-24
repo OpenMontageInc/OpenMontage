@@ -47,7 +47,8 @@ const EditorialTagline: React.FC<{
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
 
-  const chars = text.split("");
+  // Split by code point so emoji are not cut into broken surrogate halves.
+  const chars = Array.from(text);
 
   // Hold the title until the last 8 frames, then ease out.
   const fadeOut = interpolate(
