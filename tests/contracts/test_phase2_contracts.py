@@ -167,10 +167,11 @@ class TestPhase2ErrorHandling:
         r = tool.execute({"input_path": "/nonexistent.mp4"})
         assert not r.success
 
-    def test_image_selector_no_provider(self):
+    def test_image_selector_no_provider(self, tmp_path):
         tool = ImageSelector()
-        # Will fail if no API key or local model
-        r = tool.execute({"prompt": "test"})
+        # Will fail if no API key or local model. With a provider up (e.g. a local
+        # ComfyUI) it really generates: keep the file out of the repo root.
+        r = tool.execute({"prompt": "test", "output_path": str(tmp_path / "selector.png")})
         # Either succeeds (provider available) or fails gracefully
         assert isinstance(r, ToolResult)
 
