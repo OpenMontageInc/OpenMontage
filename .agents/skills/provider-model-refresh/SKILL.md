@@ -25,6 +25,7 @@ model must fail rather than silently substitute a different model.
 | Ideogram 4.5 / Precise Edit | ideogram_image | ideogram_fal_image |
 | Wan 3.0 | — | wan_fal_video, wan_atlas_video, wan_replicate_video |
 | HappyWan / HappyWan Prime | — | happywan_fal_video |
+| PixVerse V7 | — | pixverse_fal_video |
 | H3 Max | — | h3_max_video (fal) |
 | Kling O3 video (Standard / Pro / 4K) | kling_official_video is separate | kling_o3_fal_video |
 | Kling Image O3 | kling_official_image is separate | kling_o3_fal_image |
@@ -87,6 +88,14 @@ controls, higher price). All three operations take `duration` 2–45 (or null),
 `end_image_url`; `reference_to_video` takes `reference_image_urls`,
 `reference_video_urls` and `reference_audio_urls`. fal bills per output second
 by resolution, and `reference_to_video` also bills each second of reference video; launch discounts are temporary, so quote before production.
+
+PixVerse V7 is selected with `pixverse_fal_video` and model `pixverse-v7`.
+`text_to_video` takes `duration` 3–60, `resolution` 480p/720p/1080p/2k and
+`aspect_ratio`; `image_to_video` takes `image_url`/`image_path` and gets its
+aspect ratio from the image (passing `aspect_ratio` there fails). Audio
+(dialogue, music, SFX) is off unless `generate_audio` (fal's
+`generate_audio_switch`) is true. There is no negative prompt. fal bills per
+output second by resolution with audio included; quote before production.
 
 Kling O3 on fal exposes five video modes on each of `kling-o3-standard`,
 `kling-o3-pro`, and `kling-o3-4k`: `text_to_video`, `image_to_video`,
