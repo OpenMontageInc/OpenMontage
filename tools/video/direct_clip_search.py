@@ -52,6 +52,7 @@ from tools.base_tool import (
     ToolStatus,
     ToolTier,
 )
+from tools.video.corpus_builder import _is_safe_clip_id
 
 
 class _DeadlineExceeded(TimeoutError):
@@ -406,6 +407,16 @@ class DirectClipSearch(BaseTool):
                             break
 
                         clip_id = cand.clip_id
+                        # clip_id comes from the stock API response and names
+                        # the files below, so it must stay a plain file name.
+                        if not _is_safe_clip_id(clip_id):
+                            errors.append({
+                                "phase": "download",
+                                "clip_id": clip_id,
+                                "source": src.name,
+                                "error": f"ValueError: Unsafe clip_id: {clip_id!r}",
+                            })
+                            continue
                         ext = _guess_ext(cand)
                         clip_path = clips_dir / f"{clip_id}{ext}"
 
