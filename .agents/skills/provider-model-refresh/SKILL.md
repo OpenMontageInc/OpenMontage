@@ -25,6 +25,7 @@ model must fail rather than silently substitute a different model.
 | Ideogram 4.5 / Precise Edit | ideogram_image | ideogram_fal_image |
 | Wan 3.0 | — | wan_fal_video, wan_atlas_video, wan_replicate_video |
 | HappyWan / HappyWan Prime | — | happywan_fal_video |
+| MAGI-2 | — | magi2_fal_video |
 | H3 Max | — | h3_max_video (fal) |
 | Kling O3 video (Standard / Pro / 4K) | kling_official_video is separate | kling_o3_fal_video |
 | Kling Image O3 | kling_official_image is separate | kling_o3_fal_image |
@@ -87,6 +88,16 @@ controls, higher price). All three operations take `duration` 2–45 (or null),
 `end_image_url`; `reference_to_video` takes `reference_image_urls`,
 `reference_video_urls` and `reference_audio_urls`. fal bills per output second
 by resolution, and `reference_to_video` also bills each second of reference video; launch discounts are temporary, so quote before production.
+
+MAGI-2 is Sand AI's 2026 flagship video model (not MAGI-1 or the open-weight
+MAGI-2 Preview): select `magi2_fal_video` with model `magi-2`. All three
+operations take `duration` 4–30, `aspect_ratio` (21:9, 16:9, 4:3, 1:1, 3:4,
+9:16; no `adaptive`), `generate_audio`, `seed` and `enable_prompt_expansion`;
+output is always 1080p, with no resolution control. `image_to_video` uses
+`image_url`/`image_path` as the first frame and optional `end_image_url`;
+`reference_to_video` takes up to 10 `reference_image_urls`, 5
+`reference_video_urls` and 5 `reference_audio_urls`. fal bills $0.10 per
+requested second; reference media is not billed.
 
 Kling O3 on fal exposes five video modes on each of `kling-o3-standard`,
 `kling-o3-pro`, and `kling-o3-4k`: `text_to_video`, `image_to_video`,

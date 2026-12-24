@@ -3083,6 +3083,247 @@
     "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=alibaba/happy-wan/prime/reference-to-video",
     "verified_on": "2026-12-14"
   },
+  "sand-ai/magi-2/text-to-video": {
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "enable_prompt_expansion": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "enable_safety_checker": {
+          "type": "boolean",
+          "default": true
+        },
+        "generate_audio": {
+          "type": "boolean",
+          "default": true
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "21:9",
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16"
+          ],
+          "default": "16:9"
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 30,
+          "default": 5
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 15000
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer",
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "additionalProperties": false
+    },
+    "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=sand-ai/magi-2/text-to-video",
+    "verified_on": "2026-12-15"
+  },
+  "sand-ai/magi-2/image-to-video": {
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "enable_safety_checker": {
+          "type": "boolean",
+          "default": true
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer",
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "enable_prompt_expansion": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "image_url": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 30,
+          "default": 5
+        },
+        "generate_audio": {
+          "type": "boolean",
+          "default": true
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "21:9",
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16"
+          ],
+          "default": "16:9"
+        },
+        "end_image_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prompt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 15000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "image_url"
+      ],
+      "additionalProperties": false
+    },
+    "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=sand-ai/magi-2/image-to-video",
+    "verified_on": "2026-12-15"
+  },
+  "sand-ai/magi-2/reference-to-video": {
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "enable_safety_checker": {
+          "type": "boolean",
+          "default": true
+        },
+        "reference_video_urls": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "string"
+          }
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer",
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "enable_prompt_expansion": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reference_image_urls": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "string"
+          }
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 30,
+          "default": 5
+        },
+        "generate_audio": {
+          "type": "boolean",
+          "default": true
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "21:9",
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16"
+          ],
+          "default": "16:9"
+        },
+        "reference_audio_urls": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "string"
+          }
+        },
+        "prompt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 15000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=sand-ai/magi-2/reference-to-video",
+    "verified_on": "2026-12-15"
+  },
   "elevenlabs/tts/eleven-v4": {
     "input_schema": {
       "x-fal-order-properties": [
