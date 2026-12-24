@@ -1,4 +1,4 @@
-**English** | [Português (Brasil)](README_pt-BR.md) | [Español](README_es.md) | [简体中文](README_zh-CN.md)
+**English** | [Português (Brasil)](README_pt-BR.md) | [Español](README_es.md) | [简体中文](README_zh-CN.md) | [Türkçe](README_tr.md)
 
 <p align="center">
   <picture>
