@@ -63,6 +63,11 @@ class CogVideoVideo(BaseTool):
             "num_frames": {"type": "integer"},
             "num_inference_steps": {"type": "integer"},
             "enable_model_offload": {"type": "boolean", "default": True},
+            "mps_staged": {
+                "type": "boolean",
+                "default": False,
+                "description": "Opt in to staged CogVideoX-2B text-to-video on Apple Silicon. Uses block streaming instead of enable_model_offload.",
+            },
             "seed": {"type": "integer"},
             "output_path": {"type": "string"},
         },
@@ -70,7 +75,10 @@ class CogVideoVideo(BaseTool):
 
     resource_profile = ResourceProfile(cpu_cores=2, ram_mb=16000, vram_mb=6000, disk_mb=4000, network_required=False)
     retry_policy = RetryPolicy(max_retries=1)
-    idempotency_key_fields = ["prompt", "model_variant", "operation", "seed"]
+    idempotency_key_fields = [
+        "prompt", "model_variant", "operation", "seed", "mps_staged",
+        "width", "height", "num_frames", "num_inference_steps",
+    ]
     side_effects = ["writes video file to output_path", "may download model weights"]
     user_visible_verification = ["Watch generated clip for motion coherence and artifacts"]
 
@@ -130,7 +138,14 @@ class CogVideoVideo(BaseTool):
 
         start = time.time()
         try:
-            result = generate_local_video(tool_name=self.name, variants=COGVIDEO_VARIANTS, default_variant="cogvideo-5b", inputs=inputs)
+            if not isinstance(inputs.get("mps_staged", False), bool):
+                raise ValueError("mps_staged must be a boolean")
+            if inputs.get("mps_staged"):
+                from tools.video._cogvideo_mps import generate_staged
+
+                result = generate_staged(inputs)
+            else:
+                result = generate_local_video(tool_name=self.name, variants=COGVIDEO_VARIANTS, default_variant=self.DEFAULT_VARIANT, inputs=inputs)
         except Exception as exc:
             return ToolResult(success=False, error=f"CogVideo generation failed: {exc}")
         result.duration_seconds = round(time.time() - start, 2)

@@ -1456,10 +1456,10 @@ Official references: [Partner Node overview](https://docs.comfy.org/tutorials/pa
 
 ### Local Video Generation (GPU Required)
 
-> **Free AI video generation.** Requires an NVIDIA GPU with sufficient VRAM.
+> **Local video generation.** Hardware requirements depend on the model and execution mode.
 
 **Tools:** `wan_video`, `hunyuan_video`, `cogvideo_video`, `ltx_video_local`
-**Runtime:** Local GPU (CUDA required)
+**Runtime:** Local GPU (CUDA, or Apple MPS for the staged mode below)
 **Env vars:** `VIDEO_GEN_LOCAL_ENABLED=true`, `VIDEO_GEN_LOCAL_MODEL=<model>`
 
 #### Setup
@@ -1482,6 +1482,42 @@ VIDEO_GEN_LOCAL_MODEL=ltx2-local       # 8GB+ VRAM (fastest)
 VIDEO_GEN_LOCAL_MODEL=cogvideo-5b      # 10GB+ VRAM
 VIDEO_GEN_LOCAL_MODEL=cogvideo-2b      # 6GB+ VRAM (lightest)
 ```
+
+#### Optional staged inference on Apple Silicon
+
+For `cogvideo-2b` **text-to-video only**, opt in with `mps_staged=True`.
+This leaves the default tool path unchanged. It replaces `enable_model_offload`
+for that call. It will not fall back to loading the full pipeline on CPU or GPU.
+The first run downloads a pinned public CogVideoX-2B safetensors snapshot
+(about 13 GiB). Allow extra disk space for the Hub cache and output. Once cached,
+set `HF_HUB_OFFLINE=1` to run without network access.
+
+```bash
+# Tested with native arm64 Python 3.12. Install in a separate environment.
+python -m pip install torch==2.14.1 diffusers==0.41.0 transformers==5.24.1 \
+    huggingface-hub==1.33.0 accelerate safetensors sentencepiece protobuf imageio imageio-ffmpeg
+export VIDEO_GEN_LOCAL_ENABLED=true
+```
+
+```python
+from tools.video.cogvideo_video import CogVideoVideo
+
+result = CogVideoVideo().execute({
+    "prompt": "A small red sailboat on a lake at sunrise.",
+    "model_variant": "cogvideo-2b", "mps_staged": True,
+    "num_frames": 17, "seed": 887, "output_path": "lake.mp4",
+})
+if not result.success:
+    raise RuntimeError(result.error)
+```
+
+The text encoder, denoiser and tiled VAE run in separate processes. Only small
+intermediate tensors pass between stages. Streaming weights can be slower than
+keeping them resident. Overlapping VAE tiles can affect colour and seams.
+Use 9, 17, 25, 33, 41 or 49 frames (default 49) and dimensions divisible by 16,
+up to 720 x 480 at 8 fps. Other frame counts are rejected, not silently padded
+or trimmed. The workers cap their MPS allocator at half the recommended working
+set. This is not a limit on total system RAM. Close memory-heavy apps first.
 
 #### Model Comparison
 
