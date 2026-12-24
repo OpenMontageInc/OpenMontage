@@ -479,6 +479,10 @@ class VideoStitch(BaseTool):
             return False
         ref = probes[0]
         for probe in probes[1:]:
+            # The concat demuxer takes its stream layout from the first clip, so
+            # a clip without audio next to clips with audio drops or shifts it.
+            if (ref.get("audio_codec") is None) != (probe.get("audio_codec") is None):
+                return True
             for key in ("width", "height", "fps", "video_codec", "audio_codec", "sample_rate"):
                 if ref.get(key) != probe.get(key) and ref.get(key) is not None:
                     return True
@@ -553,7 +557,10 @@ class VideoStitch(BaseTool):
             # For crossfade/fade transitions, ensure every clip has an audio
             # stream so that the acrossfade filter does not fail.  Image-derived
             # video clips typically lack audio; we add a silent track for those.
-            if transition in ("crossfade", "fade"):
+            # A cut needs the same when only some clips have audio: without a
+            # track in every clip, concat keeps no audio at all if the first
+            # clip is silent.
+            if transition in ("crossfade", "fade") or any(p.get("audio_codec") for p in probes):
                 working_clips = self._ensure_audio_for_clips(
                     working_clips, temp_dir, temp_files,
                 )
