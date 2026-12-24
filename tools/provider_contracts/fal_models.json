@@ -8345,5 +8345,129 @@
     },
     "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=bria/fibo-2/edit",
     "verified_on": "2026-10-23"
+  },
+  "pixverse/v7/text-to-video": {
+    "input_schema": {
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "resolution": {
+          "default": "720p",
+          "enum": [
+            "480p",
+            "720p",
+            "1080p",
+            "2k"
+          ],
+          "type": "string"
+        },
+        "generate_audio_switch": {
+          "default": false,
+          "type": "boolean"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration": {
+          "minimum": 3,
+          "default": 5,
+          "maximum": 60,
+          "type": "integer"
+        },
+        "enable_safety_checker": {
+          "default": true,
+          "type": "boolean"
+        },
+        "aspect_ratio": {
+          "default": "16:9",
+          "enum": [
+            "16:9",
+            "4:3",
+            "3:2",
+            "21:9",
+            "1:1",
+            "9:16",
+            "3:4",
+            "2:3"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object",
+      "additionalProperties": false
+    },
+    "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=pixverse/v7/text-to-video",
+    "verified_on": "2026-12-23"
+  },
+  "pixverse/v7/image-to-video": {
+    "input_schema": {
+      "required": [
+        "image_url"
+      ],
+      "properties": {
+        "image_url": {
+          "type": "string"
+        },
+        "generate_audio_switch": {
+          "default": false,
+          "type": "boolean"
+        },
+        "prompt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration": {
+          "minimum": 3,
+          "default": 5,
+          "maximum": 60,
+          "type": "integer"
+        },
+        "enable_safety_checker": {
+          "default": true,
+          "type": "boolean"
+        },
+        "resolution": {
+          "default": "720p",
+          "enum": [
+            "480p",
+            "720p",
+            "1080p",
+            "2k"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object",
+      "additionalProperties": false
+    },
+    "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=pixverse/v7/image-to-video",
+    "verified_on": "2026-12-23"
   }
 }
