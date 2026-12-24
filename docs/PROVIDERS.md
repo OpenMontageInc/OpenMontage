@@ -1056,6 +1056,27 @@ Google TTS offers 700+ voices across 50+ languages. Voice names follow the patte
 
 ---
 
+### PixelDojo
+
+Create a [PixelDojo API key](https://pixeldojo.ai/api-platform) and set
+`PIXELDOJO_API_KEY` in the environment. Check the current credit price before
+submitting. Dry runs do not contact PixelDojo.
+
+| Tool | Prompt only | With one reference |
+| --- | --- | --- |
+| `pixeldojo_image` | P-Image | P-Image Edit with `image_path` or `image_url` |
+| `pixeldojo_video` | P-Video | P-Video with `reference_image_path` or `reference_image_url` as the first frame |
+
+Set `preferred_tool` on the corresponding selector and pass `prompt` and a
+new `output_path`. Both tools default to 16:9. Local PNG, JPEG and WebP
+references up to 50 MB upload directly to PixelDojo. URLs must use HTTPS.
+Video accepts 1–20 seconds at 720p or 1080p and defaults to five seconds at 720p.
+
+To retrieve a submitted job, call the same tool with only `job_id` and an
+unused `output_path`. This checks the existing job without a new charge.
+If a request is interrupted before a job ID is returned, check account
+activity before trying again. See the [examples](../.agents/skills/pixeldojo/SKILL.md).
+
 ### OpenAI — TTS + Image Generation
 
 > **Solid all-rounder.** GPT Image 2 handles complex multi-element compositions and in-image text well. TTS is fast and affordable.
@@ -1633,6 +1654,7 @@ These tools require only FFmpeg or Python packages — no GPU, no API key.
 | **ElevenLabs** | `ELEVENLABS_API_KEY` | `elevenlabs_tts`, `music_gen` | Free tier + paid |
 | **fish.audio** | `FISH_AUDIO_API_KEY` | `fish_audio_tts` | Free tier (s2.1-pro-free) + paid |
 | **fal.ai** | `FAL_KEY` | `flux_image`, `recraft_image`, `kling_video`, `veo_video`, `seedance_video`, `gemini_omni_fal`, `minimax_fal_video` | Pay-as-you-go |
+| **PixelDojo** | `PIXELDOJO_API_KEY` | `pixeldojo_image`, `pixeldojo_video` | Credits |
 | **Atlas Cloud** | `ATLASCLOUD_API_KEY` | `atlas_image`, `atlas_video` | Pay-as-you-go |
 | **Meshy** | `MESHY_API_KEY` | `meshy_3d` | Prepaid credits (5–30 per asset) |
 | **Kling Official** | `KLING_API_KEY` | `kling_official_video`, `kling_official_image`, `kling_tts`, `kling_avatar`, `kling_lip_sync` | Pay-as-you-go |
@@ -1659,8 +1681,8 @@ How many providers cover each capability:
 
 | Capability | Cloud Providers | Local Providers | Free Options |
 |-----------|----------------|-----------------|--------------|
-| **Image Generation** | FLUX, Kling Official, Grok, Google Imagen, GPT Image 2, Recraft | Local Diffusion | Pexels, Pixabay (stock) |
-| **Video Generation** | Grok, Kling Official, fal.ai, Seedance via Volcengine Ark, Runway, Veo, Gemini Omni, Higgsfield, MiniMax, Pika H3 Flex, HeyGen, Tencent Hunyuan, ComfyUI Partner Nodes | WAN, Hunyuan, CogVideo, LTX, ComfyUI WAN, ComfyUI MiniMax H3 | Pexels, Pixabay (stock) |
+| **Image Generation** | PixelDojo, FLUX, Kling Official, Grok, Google Imagen, GPT Image 2, Recraft | Local Diffusion | Pexels, Pixabay (stock) |
+| **Video Generation** | PixelDojo, Grok, Kling Official, fal.ai, Seedance via Volcengine Ark, Runway, Veo, Gemini Omni, Higgsfield, MiniMax, Pika H3 Flex, HeyGen, Tencent Hunyuan, ComfyUI Partner Nodes | WAN, Hunyuan, CogVideo, LTX, ComfyUI WAN, ComfyUI MiniMax H3 | Pexels, Pixabay (stock) |
 | **Text-to-Speech** | Azure AI Speech, ElevenLabs, fish.audio, Google TTS, Kling Official, OpenAI | Piper | Piper, Google free tier, ElevenLabs free tier, Azure free tier, fish.audio s2.1-pro-free |
 | **Music Generation** | ElevenLabs, Suno, Google Lyria | — | ElevenLabs free tier |
 | **Post-Production** | — | FFmpeg (compose, stitch, trim, mix, enhance, grade) | All free |
