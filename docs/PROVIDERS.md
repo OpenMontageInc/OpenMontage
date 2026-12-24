@@ -174,6 +174,54 @@ stable contract for them at the time of this update.
 
 ## Cloud Providers
 
+### Pixel Router
+
+Use one [Live API key](https://pixelrouter.ai/dashboard?tab=keys) across
+`pixelrouter_image` and `pixelrouter_video`. Fund the account and set these in
+`.env`. Each positive USD cap enables the corresponding tool independently.
+Leave a cap blank to disable that tool.
+
+```dotenv
+PIXEL_ROUTER_LIVE_KEY=
+PIXEL_ROUTER_IMAGE_MAX_USD=
+PIXEL_ROUTER_VIDEO_MAX_USD=
+```
+
+The selectors discover both tools. Set `preferred_tool` to force a specific
+route. Use the provider directly for a price check before generating.
+
+```python
+from tools.video.pixelrouter_video import PixelRouterVideo
+
+pixelrouter_video = PixelRouterVideo()
+shot = dict(prompt="A canoe crossing a misty lake", model="auto", duration=5, resolution="720p")
+preview = pixelrouter_video.execute({**shot, "quote_only": True})
+if preview.success:
+    print(preview.model, preview.data["quote_usd"])
+else:
+    print(preview.error)
+```
+
+The quote sends the prompt and any reference URLs to Pixel Router without
+submitting a generation. Auto selects a compatible model. After approval,
+set `model` to the returned ID and `max_cost` to the approved positive USD
+limit. Call `execute` again without `quote_only` to generate one asset. The
+tool rechecks the quote, balance and key limit before submitting. The lower
+of the request and environment limits always applies. The [model catalog](https://pixelrouter.ai/models)
+lists current availability and pricing by settings.
+
+- **Images** accept `image_url` or ordered `image_urls` for edits.
+- **Video** accepts `duration` in seconds. Use `reference_image_url` for a
+  first frame and optional `last_image_url` for the last frame. Frame-based
+  video follows the first frame's aspect ratio. For `reference_to_video`,
+  use `reference_image_urls`, `reference_video_urls` or `reference_audio_urls`.
+  Each model accepts different combinations. All references must already
+  be public HTTPS URLs. Local files are never uploaded.
+- Set distinct `output_path` and `job_path` per asset. A local timeout leaves
+  the remote job running. Resume by passing the saved JSON as `resume_job`
+  with the same output path. If a submission loses its response, check
+  account activity before starting another paid generation.
+
 ### xAI — Grok Image + Video
 
 > **Best if you want one provider for image edits and reference-conditioned short video.** Grok covers both image generation/editing and video generation under one key.
