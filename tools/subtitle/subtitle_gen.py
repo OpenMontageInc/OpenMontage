@@ -172,13 +172,18 @@ class SubtitleGen(BaseTool):
 
     @staticmethod
     def _join_tokens(tokens: list[str], rendered: list[str] | None = None) -> str:
-        """Join Chinese tokens without spaces while retaining Latin word spacing.
+        """Join Chinese and Japanese tokens without spaces; Latin and Korean keep theirs.
 
         Optional rendered tokens allow karaoke markup without changing spacing.
         """
         def chinese_boundary(char: str) -> bool:
             return ("\u3400" <= char <= "\u9fff" or "\U00020000" <= char <= "\U000323af"
-                    or char in "，。！？；：、（）【】《》")
+                    or char in "，。！？；：、（）【】《》「」『』")
+
+        def kana_boundary(left: str, right: str) -> bool:
+            # Kana joins only kana here (Han is handled above), so kana next to
+            # Korean or Latin words keeps its space.
+            return all("\u3040" <= c <= "\u30ff" for c in (left, right))
 
         parts = []
         previous = ""
@@ -190,6 +195,7 @@ class SubtitleGen(BaseTool):
             if previous and not (
                 chinese_boundary(previous[-1])
                 or chinese_boundary(token[0])
+                or kana_boundary(previous[-1], token[0])
                 or previous in ("“", "‘")
                 or token in ("”", "’")
             ):
