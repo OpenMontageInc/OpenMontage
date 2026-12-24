@@ -134,12 +134,30 @@ Structure your review as:
 | research | Source diversity, claim verifiability, visual reference quality |
 | proposal | Delivery promise clarity, renderer family AND render runtime selection, music/voice plan, decision log started |
 | idea | Hook uniqueness, research depth, angle diversity |
-| script | Timing accuracy, narrative arc, enhancement cue density |
+| script | Timing accuracy, narrative arc, enhancement cue density, **every financial/causal claim about a real company has a source** |
 | scene_plan | Full coverage, visual variety, asset feasibility, slideshow risk score |
 | assets | File existence, style consistency, budget adherence |
 | edit | Timeline coverage, audio sync, subtitle presence, delivery promise compliance |
 | compose | Playability, duration accuracy, audio quality, pre-compose validation pass |
 | publish | SEO quality, metadata completeness, export packaging |
+
+## Claim Ledger Review (fact-check layer)
+
+Run at **script** stage (and again before **assets**). Companion to `skills/meta/claim-extraction.md` and `lib/evidence_ledger.py`.
+
+### Checks:
+1. **Ledger exists**: `projects/<id>/artifacts/evidence_ledger.json` present after script extraction.
+   - Missing when the script contains numbers/dates/events: **CRITICAL**.
+2. **Coverage**: every number/date/event/causal statement in the script has a claim record (`claim_id`).
+   - Script statement without a claim record: **CRITICAL**.
+3. **Every financial/causal claim about a real company has a source** (`source.url` or `source.publisher`).
+   - Use `script_approval_blocked(project_id)` from `lib.evidence_ledger`.
+   - `allowed == False`: **CRITICAL** — переход script → assets запрещён. Fix: find the source or remove the claim; никогда не смягчать claim_type, чтобы обойти гейт.
+4. **Verification honesty**: `verified` claims have a plausible `confidence` and a source; `disputed` claims list `limitations`.
+   - `verified` without source: **CRITICAL** (contradiction).
+   - Все claims с confidence 1.0: **SUGGESTION**.
+5. **Rejected claims**: any claim with `verification.status == "rejected"` still present in the script: **CRITICAL**.
+6. **On-screen credits**: sourced claims have `on_screen_credit` or a documented reason why not: **SUGGESTION** if missing.
 
 ## Reference Alignment Review
 

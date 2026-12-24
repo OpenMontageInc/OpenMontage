@@ -1,0 +1,61 @@
+# templates/brief.corporate-falls.yaml
+# Бриф ниши corporate-falls (ниша = параметр; конкретная компания не утверждена).
+
+brief:
+  topic_id: ""
+  title: "[ПЛЕЙСХОЛДЕР] corporate-falls: история падения компании"
+  language: ru
+  duration: 10m
+  format: yt
+  platform: ""
+  niche:
+    id: corporate-falls
+    description: "Истории падения компаний: цифры, механизмы, причины."
+
+  # --- Editorial Thesis Gate (GOAL_EVIDENCE трек D) ---
+  # Гейт proposal не проходит, если любое поле пустое или placeholder.
+  editorial_thesis: ""
+  central_question: ""
+  business_paradox: ""
+  economic_mechanism: ""
+  causal_hypothesis: ""
+  counterargument: ""
+  unique_evidence: ""
+  visual_explainability: ""
+  difference_from_channel: ""
+
+  # --- Визуальный подход ---
+  visual:
+    style_playbook: "clean-professional"
+    render_runtime: "hyperframes"
+    asset_source: "kaggle"
+
+  # --- Аудио ---
+  audio:
+    narration: true
+    tts_provider: "edge_tts"
+    voice: "ru-RU-DmitryNeural"
+    music_source: "[ПЛЕЙСХОЛДЕР] музыка не выбрана"
+
+  # --- Pipeline ---
+  pipeline: corporate-falls
+  stages:
+    - idea
+    - script
+    - scene_plan
+    - assets
+    - edit
+    - compose
+    - publish
+
+  # --- Гейты (см. factory.yaml: script и publish ручные) ---
+  gates:
+    idea: true
+    script: true
+    scene_plan: true
+    assets: true
+    compose: false
+    publish: true
+
+  created_at: ""
+  status: pending
