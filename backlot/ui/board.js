@@ -2,10 +2,10 @@
 
 import {
   STAGE_ICONS, el, fmtAgo, fmtClock, fmtDuration, fmtMoney,
-  getJSON, mediaURL, subscribe, thumbURL, waveBars,
-} from "/ui/lib.js";
+  getJSON, mediaURL, subscribe, thumbURL, waveBars, baseURL, stripBasePath,
+} from "./lib.js";
 
-const rawProjectPath = location.pathname.split("/p/")[1] || "";
+const rawProjectPath = stripBasePath(location.pathname).split("/p/")[1] || "";
 const projectId = decodeURIComponent(rawProjectPath);
 const encodedProjectId = encodeURIComponent(projectId);
 const app = document.getElementById("app");
@@ -94,7 +94,7 @@ function renderSlate(s) {
     el("div", {},
       el("a", {
         class: "wordmark", style: "text-decoration:none",
-        href: s.series ? `/?${new URLSearchParams({ series: s.series })}` : "/",
+        href: s.series ? baseURL(`/?${new URLSearchParams({ series: s.series })}`) : baseURL("/"),
         title: s.series ? `Back to series ${s.series}` : "Back to library",
       }, s.series ? `Backlot / ${s.series}` : "Backlot"),
       el("h1", {}, s.title),

@@ -1,7 +1,30 @@
 // Shared helpers for the Backlot UI.
 
+// The server injects the deployment prefix into <meta name="backlot-base-path">.
+// Empty at the default root deployment, "/openmontage" behind a subpath proxy.
+const BASE_PATH = (() => {
+  const meta = document.querySelector('meta[name="backlot-base-path"]');
+  return ((meta && meta.content) || "").replace(/\/+$/, "");
+})();
+
+export function baseURL(path) {
+  if (!BASE_PATH) return path;
+  if (path === "/") return `${BASE_PATH}/`;
+  if (path.startsWith("/")) return `${BASE_PATH}${path}`;
+  return path;
+}
+
+// Remove the deployment prefix before parsing route segments. A prefix may
+// itself contain a /p/ segment, so callers must not split the raw pathname.
+export function stripBasePath(pathname) {
+  if (!BASE_PATH) return pathname;
+  if (pathname === BASE_PATH) return "/";
+  if (pathname.startsWith(BASE_PATH + "/")) return pathname.slice(BASE_PATH.length);
+  return pathname;
+}
+
 export async function getJSON(url) {
-  const res = await fetch(url);
+  const res = await fetch(baseURL(url));
   if (!res.ok) throw new Error(`${res.status} ${url}`);
   return res.json();
 }
@@ -54,18 +77,18 @@ export function fmtClock(iso) {
 }
 
 export function mediaURL(projectId, relPath) {
-  return `/media/${encodeURIComponent(projectId)}/${relPath.split("/").map(encodeURIComponent).join("/")}`;
+  return baseURL(`/media/${encodeURIComponent(projectId)}/${relPath.split("/").map(encodeURIComponent).join("/")}`);
 }
 
 // Downscaled cached JPEG for images (full media only in players/lightbox).
 export function thumbURL(projectId, relPath, w = 640) {
-  return `/thumb/${encodeURIComponent(projectId)}/${relPath.split("/").map(encodeURIComponent).join("/")}?w=${w}`;
+  return baseURL(`/thumb/${encodeURIComponent(projectId)}/${relPath.split("/").map(encodeURIComponent).join("/")}?w=${w}`);
 }
 
 // Subscribe to a server-sent change feed; call onChange (debounced) per burst.
 export function subscribe(url, onChange) {
   let timer = null;
-  const source = new EventSource(url);
+  const source = new EventSource(baseURL(url));
   source.onmessage = (msg) => {
     try {
       const data = JSON.parse(msg.data);

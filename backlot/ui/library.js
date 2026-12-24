@@ -1,4 +1,4 @@
-import { el, fmtAgo, getJSON, subscribe, thumbURL } from "/ui/lib.js";
+import { el, fmtAgo, getJSON, subscribe, thumbURL, baseURL } from "./lib.js";
 
 const grid = document.getElementById("grid");
 const THEME_KEY = "backlot.theme";
@@ -63,7 +63,7 @@ function card(p) {
   );
 
   const staticSuffix = new URLSearchParams(location.search).has("static") ? "?static=1" : "";
-  return el("a", { class: `lib-card${p.live ? " live-card" : ""}`, href: `/p/${p.project_id}${staticSuffix}`, style: "text-decoration:none;color:inherit" },
+  return el("a", { class: `lib-card${p.live ? " live-card" : ""}`, href: baseURL(`/p/${p.project_id}${staticSuffix}`), style: "text-decoration:none;color:inherit" },
     poster,
     el("div", { class: "lib-body" },
       el("h3", {}, (p.title || p.project_id).toUpperCase()),
@@ -88,7 +88,7 @@ function libURL(query = {}) {
   const q = new URLSearchParams(query);
   if (isStatic) q.set("static", "1");
   const s = q.toString();
-  return s ? `/?${s}` : "/";
+  return baseURL(s ? `/?${s}` : "/");
 }
 
 function seriesCard(name, members) {

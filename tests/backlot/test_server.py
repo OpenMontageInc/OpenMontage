@@ -89,7 +89,7 @@ class TestBacklotServerApi:
     def test_health(self, client):
         response = client.get("/api/health")
         assert response.status_code == 200
-        assert response.json() == {"ok": True, "app": "backlot"}
+        assert response.json() == {"ok": True, "app": "backlot", "base_path": ""}
 
     def test_projects_shape_and_state(self, client, projects_root):
         _make_project(projects_root, "film")
@@ -161,7 +161,7 @@ class TestBacklotHostValidation:
     def test_accepts_local_hosts(self, client, host):
         response = client.get("/api/health", headers={"Host": host})
         assert response.status_code == 200
-        assert response.json() == {"ok": True, "app": "backlot"}
+        assert response.json() == {"ok": True, "app": "backlot", "base_path": ""}
 
     @pytest.mark.parametrize(
         "host",
