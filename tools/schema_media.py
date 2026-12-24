@@ -25,10 +25,15 @@ from tools.base_tool import (
 from tools.provider_jobs import request_json, download, poll, save_job
 
 
+_IMAGE_MIME = {".webp": "image/webp", ".avif": "image/avif"}
+
+
 def local_image(path):
+    # mimetypes relies on the OS registry on Windows, which may lack webp/avif.
+    mime = _IMAGE_MIME.get(Path(path).suffix.lower()) or mimetypes.guess_type(path)[0] or "image/png"
     return (
         "data:"
-        + (mimetypes.guess_type(path)[0] or "image/png")
+        + mime
         + ";base64,"
         + base64.b64encode(Path(path).read_bytes()).decode()
     )
