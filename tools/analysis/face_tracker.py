@@ -114,14 +114,49 @@ class FaceTracker(BaseTool):
 
     fallback_tools = []
 
-    def _has_mediapipe(self) -> bool:
+    # MediaPipe Tasks face detector (BlazeFace short range). Newer mediapipe
+    # wheels (>= 0.10.30, 1.x) dropped the legacy `solutions` API but ship the
+    # Tasks API, which needs this model file. Override with
+    # OPENMONTAGE_FACE_MODEL; otherwise it is fetched once into the cache.
+    TASKS_MODEL_URL = (
+        "https://storage.googleapis.com/mediapipe-models/face_detector/"
+        "blaze_face_short_range/float16/1/blaze_face_short_range.tflite"
+    )
+
+    def _tasks_model_path(self) -> Path:
+        import os
+        env = os.environ.get("OPENMONTAGE_FACE_MODEL")
+        if env:
+            return Path(env)
+        return Path.home() / ".cache" / "openmontage" / "models" / "blaze_face_short_range.tflite"
+
+    def _has_mediapipe_solutions(self) -> bool:
         try:
             import mediapipe
-            # Newer mediapipe wheels no longer ship the legacy solutions API
-            # (verified absent in 0.10.35); without it, fall back to OpenCV.
             return hasattr(mediapipe, "solutions")
         except ImportError:
             return False
+
+    def _has_mediapipe_tasks(self) -> bool:
+        try:
+            from mediapipe.tasks.python import vision
+            return hasattr(vision, "FaceDetector")
+        except ImportError:
+            return False
+
+    def _has_mediapipe(self) -> bool:
+        # Legacy solutions API (mediapipe <= 0.10.21) or the Tasks API (newer).
+        return self._has_mediapipe_solutions() or self._has_mediapipe_tasks()
+
+    def _ensure_tasks_model(self) -> Path:
+        path = self._tasks_model_path()
+        if not path.exists():
+            import urllib.request
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".part")
+            urllib.request.urlretrieve(self.TASKS_MODEL_URL, tmp)
+            tmp.replace(path)
+        return path
 
     def _has_opencv(self) -> bool:
         try:
@@ -158,9 +193,18 @@ class FaceTracker(BaseTool):
 
         start = time.time()
 
-        if self._has_mediapipe():
+        if self._has_mediapipe_solutions():
+            method = "mediapipe"
             result_data = self._track_mediapipe(input_path, sample_fps, confidence)
+        elif self._has_mediapipe_tasks():
+            method = "mediapipe_tasks"
+            try:
+                result_data = self._track_mediapipe_tasks(input_path, sample_fps, confidence)
+            except Exception as exc:  # model fetch/load failure -> honest fallback
+                method = f"opencv_haar (mediapipe_tasks failed: {exc})"
+                result_data = self._track_opencv(input_path, sample_fps)
         else:
+            method = "opencv_haar"
             result_data = self._track_opencv(input_path, sample_fps)
 
         elapsed = time.time() - start
@@ -177,7 +221,7 @@ class FaceTracker(BaseTool):
                 "duration_seconds": result_data["duration_seconds"],
                 "frames_sampled": result_data["frame_count"],
                 "faces_detected": result_data["face_detected_count"],
-                "method": "mediapipe" if self._has_mediapipe() else "opencv_haar",
+                "method": method,
             },
             artifacts=[str(output_path)],
             duration_seconds=round(elapsed, 2),
@@ -242,6 +286,68 @@ class FaceTracker(BaseTool):
 
         cap.release()
 
+        return {
+            "video_width": video_w,
+            "video_height": video_h,
+            "fps": round(video_fps, 2),
+            "duration_seconds": round(duration, 3),
+            "frame_count": sampled,
+            "face_detected_count": len(faces_data),
+            "faces": faces_data,
+        }
+
+    def _track_mediapipe_tasks(
+        self, input_path: Path, sample_fps: float, confidence: float
+    ) -> dict:
+        """MediaPipe Tasks FaceDetector; same output shape as _track_mediapipe."""
+        import cv2
+        import mediapipe as mp
+        from mediapipe.tasks.python import BaseOptions, vision
+
+        detector = vision.FaceDetector.create_from_options(
+            vision.FaceDetectorOptions(
+                base_options=BaseOptions(model_asset_path=str(self._ensure_tasks_model())),
+                running_mode=vision.RunningMode.IMAGE,
+                min_detection_confidence=confidence,
+            )
+        )
+        cap = cv2.VideoCapture(str(input_path))
+        video_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        video_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+        video_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        duration = total_frames / video_fps if video_fps > 0 else 0
+        sample_interval = max(1, int(video_fps / sample_fps))
+        faces_data: list[dict] = []
+        frame_idx = 0
+        sampled = 0
+        try:
+            while cap.isOpened():
+                ret, frame = cap.read()
+                if not ret:
+                    break
+                if frame_idx % sample_interval == 0:
+                    sampled += 1
+                    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                    result = detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb))
+                    if result.detections:
+                        det = max(result.detections, key=lambda d: d.categories[0].score)
+                        b = det.bounding_box  # pixels
+                        faces_data.append({
+                            "frame_index": frame_idx,
+                            "timestamp_seconds": round(frame_idx / video_fps, 3),
+                            "confidence": round(det.categories[0].score, 3),
+                            "bbox": {
+                                "x": round(b.origin_x / video_w, 4),
+                                "y": round(b.origin_y / video_h, 4),
+                                "width": round(b.width / video_w, 4),
+                                "height": round(b.height / video_h, 4),
+                            },
+                        })
+                frame_idx += 1
+        finally:
+            cap.release()
+            detector.close()
         return {
             "video_width": video_w,
             "video_height": video_h,
