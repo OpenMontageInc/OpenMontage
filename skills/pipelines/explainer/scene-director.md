@@ -255,6 +255,19 @@ separate explainer submit function.
 
 ---
 
+## Mandatory Scene Policy (additive: visual_mode, visual_beat, pacing)
+
+Read `skills/pipelines/explainer/footage-selection-policy.md` and populate
+`scene_plan.metadata.visual_modes` for every scene (`real_stock`,
+`real_archive`, `generated_2d`, `generated_ai`, `text_card`) plus
+`metadata.visual_beats` for stock/archive scenes (`subject`, `action`,
+`setting`, `must_show`, `must_avoid`, `query_variants`, `negative_query`,
+`locale`, `script_line_ids`). B-roll/archive holds are 2.5–6.0 s; no sub-1 s
+flashes unless in `metadata.dramatic_flashes`; focus changes max 6 s apart.
+`generated_ai` requires `metadata.ai_disclosure`. Before checkpointing run
+`editorial_gate.validate_scene_plan` — failures block with
+`SCENE_PLAN_GATE_FAILED`.
+
 ## Gate Reminder (Binding)
 
 This stage gates on human approval (`human_approval_default: true`). After review passes:

@@ -116,3 +116,15 @@ pytest-of-*/
 
 # GFPGAN/facexlib download face-detection weights to ./gfpgan/weights at runtime
 gfpgan/
+
+# Kaggle bridge runtime artifacts (never commit credentials or job workdirs)
+.kaggle/
+kaggle.json
+.kaggle-work/
+
+# Kaggle / factory usage logs (generated at runtime — not source)
+logs/
+
+# Generic rendered media (regenerable — never commit)
+*.wav
+*.mp3

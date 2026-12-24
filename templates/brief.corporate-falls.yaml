@@ -1,0 +1,98 @@
+# templates/brief.corporate-falls.yaml
+# Бриф эпизода ниши «Взлёты и падения» (corporate-falls).
+# Структура серии обязательна: hook -> rise -> peak -> fall -> lesson.
+# sources не может быть пустым: каждый фактический тезис сценария имеет источник.
+
+brief:
+  topic_id: ""                     # id темы из queue/topics.yaml
+  title: "[ПЛЕЙСХОЛДЕР] Название эпизода: компания/бренд/отрасль"
+  language: ru                     # ru по умолчанию; en подготовлен
+  duration: "10m"                  # целевая длительность основного ролика
+  format: yt                       # yt для основного; shorts для короткой версии
+  platform: ""
+
+  niche:
+    id: corporate-falls
+    description: "Документальная история взлёта и падения компании, бренда или
+      отрасли: подъём -> пик -> падение -> урок, с оригинальной плоской 2D-анимацией,
+      графиками и сквозным таймлайном."
+
+  # --- Editorial Thesis Gate (GOAL_EVIDENCE трек D) ---
+  # Гейт proposal не проходит, если любое поле пустое или placeholder.
+  editorial_thesis: ""
+  central_question: ""
+  business_paradox: ""
+  economic_mechanism: ""
+  causal_hypothesis: ""
+  counterargument: ""
+  unique_evidence: ""
+  visual_explainability: ""
+  difference_from_channel: ""
+
+  # --- Структура серии (обязательные поля) ---
+  series_structure:
+    hook: "[ПЛЕЙСХОЛДЕР] Один драматический факт или цифра в первые 5-8 секунд"
+    rise: "[ПЛЕЙСХОЛДЕР] Как поднялись: ключевые решения, даты, цифры"
+    peak: "[ПЛЕЙСХОЛДЕР] Пиковая точка: выручка, доля рынка, капитализация"
+    fall: "[ПЛЕЙСХОЛДЕР] Что пошло не так: конкретные решения/события с датами,
+      без спекуляций"
+    lesson: "[ПЛЕЙСХОЛДЕР] Обобщение без морализаторства, 1-2 предложения"
+
+  # --- Источники (обязательное, не пустое) ---
+  # Формат записи: {title, publisher, date, url или книга/интервью, claim}
+  sources: []
+
+  # --- Политика изображения реальных людей ---
+  real_people_policy: "Основатели и руководители — только текстом (имя, должность)
+    или абстрактной иконкой/силуэтом. Никаких реальных фотографий и фотореалистичных
+    портретов живых людей. Логотипы не копировать: только текст названия или
+    авторская стилизация."
+
+  # --- Длительность ---
+  duration_target:
+    main: "8-12m"                  # основной ролик
+    shorts: "45-60s"               # опционально: та же тема, сжатая hook+rise+fall+lesson
+
+  # --- Визуальный подход ---
+  visual:
+    style_playbook: corporate-falls
+    render_runtime: hyperframes    # ffmpeg | remotion | hyperframes
+    composition_mode: atelier      # обязательно для corporate-falls
+    asset_source: mock             # kaggle (GPU) / mock (тесты) / сток / local
+    timeline_spine: true           # таймлайн присутствует на протяжении ролика
+    visual_diversity:              # проверка scripts/visual_diversity_check.py
+      min_types: 4
+      max_share: 0.40
+      types: [diagram, abstract_2d, kinetic_type, comparison, archival]
+
+  # --- Аудио ---
+  audio:
+    narration: true
+    tts_provider: edge_tts
+    voice: ru-RU-DmitryNeural       # en: en-US-BrianNeural
+    music_source: "music_library (fallback: royalty-free, например Pixabay)"
+
+  # --- Pipeline ---
+  pipeline: corporate-falls
+  stages:
+    - idea
+    - script
+    - scene_plan
+    - assets
+    - edit
+    - compose
+    - publish
+
+  # --- Гейты (человеческое подтверждение; publish всегда ручной) ---
+  gates:
+    idea: false
+    script: true
+    scene_plan: false
+    assets: false
+    edit: false
+    compose: false
+    publish: true
+
+  # --- Мета ---
+  created_at: ""
+  status: pending

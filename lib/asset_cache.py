@@ -536,6 +536,12 @@ def _copy_file(src: Path, dst: Path) -> bool:
         shutil.copy2(str(src), str(dst))
         return True
     except (OSError, shutil.SameFileError):
+        # A failed copy can leave a partial destination behind; remove it so
+        # uncached partial blobs do not accumulate outside the LRU budget.
+        try:
+            dst.unlink(missing_ok=True)
+        except OSError:
+            pass
         return False
 
 

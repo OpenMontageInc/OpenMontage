@@ -197,8 +197,10 @@ class GreenScreenComposite(BaseTool):
                 if i % log_interval == 0:
                     print(f"[green_screen_composite] Compositing frame {i + 1}/{frame_count}")
 
-                speaker_img = Image.open(speaker_frames[i]).convert("RGB")
-                bg_img = Image.open(bg_frames[i]).convert("RGB")
+                with Image.open(speaker_frames[i]) as src:
+                    speaker_img = src.convert("RGB")
+                with Image.open(bg_frames[i]) as src:
+                    bg_img = src.convert("RGB")
 
                 comp = self._composite_frame(
                     speaker_img, bg_img, bg_color,
@@ -318,11 +320,17 @@ class GreenScreenComposite(BaseTool):
         out_h: int,
     ) -> Image.Image:
         """Composite a single speaker frame over a background frame using the given layout."""
-        # Create alpha mask from speaker frame
-        speaker_arr = np.array(speaker_img).astype(float)
-        dist = np.sqrt(np.sum((speaker_arr - bg_color.astype(float)) ** 2, axis=2))
+        # Create alpha mask from speaker frame. Work in one float32 array in
+        # place instead of several float64 temporaries: a 1080p frame is 25 MB
+        # here rather than ~100+ MB of transient intermediates.
+        speaker_arr = np.array(speaker_img, dtype=np.float32)
+        bg = np.asarray(bg_color, dtype=np.float32)
+        speaker_arr -= bg
+        np.square(speaker_arr, out=speaker_arr)
+        dist = np.sqrt(np.sum(speaker_arr, axis=2))
         threshold = 35
         alpha = np.clip((dist - threshold) * 8, 0, 255).astype(np.uint8)
+        del speaker_arr, dist
 
         speaker_rgba = Image.new("RGBA", speaker_img.size)
         speaker_rgba.paste(speaker_img, (0, 0))

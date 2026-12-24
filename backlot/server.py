@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from backlot.state import (
+    LIVE_WINDOW_SECONDS,
     PROJECTS_DIR,
     REPO_ROOT,
     list_projects,
@@ -92,11 +93,22 @@ def _invalidate_summary(project_id: str) -> None:
 
 def _cached_summaries() -> list[dict]:
     if not PROJECTS_DIR.is_dir():
+        _summary_cache.clear()
         return []
+    projects = [
+        entry for entry in sorted(PROJECTS_DIR.iterdir())
+        if entry.is_dir() and not entry.name.startswith(("_", "."))
+    ]
+    # Drop cached rows for projects that disappeared so long-lived servers do
+    # not retain stale summaries forever.
+    live_ids = {entry.name for entry in projects}
+    for stale_id in list(_summary_cache):
+        if stale_id not in live_ids:
+            _summary_cache.pop(stale_id, None)
+
     summaries = []
-    for entry in sorted(PROJECTS_DIR.iterdir()):
-        if not entry.is_dir() or entry.name.startswith(("_", ".")):
-            continue
+    now = time.time()
+    for entry in projects:
         cached = _summary_cache.get(entry.name)
         if cached is None:
             try:
@@ -112,6 +124,12 @@ def _cached_summaries() -> list[dict]:
                     "render_count": 0, "scene_count": 0, "error": "unreadable",
                 }
             _summary_cache[entry.name] = cached
+        # `live` is time-derived, so refresh it even when the cached summary
+        # itself is still valid between watcher invalidations.
+        last_activity = cached.get("last_activity") or 0
+        cached["live"] = bool(
+            last_activity and (now - last_activity) < LIVE_WINDOW_SECONDS
+        )
         summaries.append(cached)
     summaries.sort(key=lambda s: (not s["live"], -(s["last_activity"] or 0)))
     return summaries
@@ -342,6 +360,7 @@ def _thumbnail_for(source: Path, width: int) -> Optional[Path]:
     is_video = suffix in {".mp4", ".webm", ".mov"}
     if not (is_image or is_video):
         return None
+    tmp: Optional[Path] = None
     try:
         import hashlib
         stat = source.stat()
@@ -369,13 +388,22 @@ def _thumbnail_for(source: Path, width: int) -> Optional[Path]:
         else:
             from PIL import Image
             with Image.open(source) as img:
-                img = img.convert("RGB")
-                img.thumbnail((width, width * 3))
-                img.save(tmp, "JPEG", quality=82)
+                rgb = img.convert("RGB")
+                rgb.thumbnail((width, width * 3))
+                rgb.save(tmp, "JPEG", quality=82)
         tmp.replace(cached)
+        tmp = None
         return cached
     except Exception:
         return None
+    finally:
+        # A failed ffmpeg/Pillow conversion must not leave .tmp.jpg debris in
+        # the thumbnail cache. Successful replaces set tmp=None first.
+        if tmp is not None:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
 app = create_app()

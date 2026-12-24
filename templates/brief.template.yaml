@@ -1,0 +1,57 @@
+# templates/brief.template.yaml — шаблон брифа фабрики видео (ниша = плейсхолдер)
+# Заполняется агентом/пользователем для каждой темы из queue/topics.yaml.
+
+brief:
+  # Идентификатор темы из queue/topics.yaml
+  topic_id: ""
+  # Краткое название (рабочее, ниша не определена)
+  title: "[ПЛЕЙСХОЛДЕР] Название видео"
+  # Язык narration / субтитров
+  language: ru
+  # Целевая длительность (например "60s")
+  duration: 60s
+  # Формат публикации (shorts / reels / tiktok / yt / ...)
+  format: shorts
+  # Платформа (плейсхолдер, загрузка на YouTube не добавляется)
+  platform: ""
+
+  # --- Ниша (не определена — не заполнять конкретными значениями) ---
+  niche:
+    id: "[ПЛЕЙСХОЛДЕР] 니ша не выбрана"
+    description: "[ПЛЕЙСХОЛДЕР] Нишевой плейбук не писать, сценарий не сочинять"
+
+  # --- Визуальный подход (агностик к нише) ---
+  visual:
+    style_playbook: "clean-professional"   # плейсхолдер, выбирается на proposal
+    render_runtime: "hyperframes"          # ffmpeg | remotion | hyperframes
+    asset_source: "kaggle"                 # kaggle (GPU) / mock (тесты) / сток (плейсхолдер)
+
+  # --- Аудио ---
+  audio:
+    narration: true
+    tts_provider: ""                       # плейсхолдер (ключ не требуется в mock)
+    music_source: "music_library"          # music_library / генерация / без музыки
+
+  # --- Pipeline ---
+  pipeline: animated-explainer
+  stages:
+    - idea
+    - script
+    - scene_plan
+    - assets
+    - edit
+    - compose
+    - publish
+
+  # --- Гейты (человеческое подтверждение) ---
+  gates:
+    idea: true
+    script: true
+    scene_plan: true
+    assets: true
+    compose: false
+    publish: false
+
+  # --- Мета ---
+  created_at: ""
+  status: pending

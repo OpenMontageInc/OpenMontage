@@ -596,6 +596,11 @@ def _link_or_copy(src: Path, dst: Path) -> bool:
         shutil.copy2(str(src), str(dst))
         return True
     except (OSError, shutil.SameFileError):
+        # Clean up a partially copied destination from a failed copy.
+        try:
+            dst.unlink(missing_ok=True)
+        except OSError:
+            pass
         return False
 
 

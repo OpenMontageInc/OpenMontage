@@ -161,6 +161,14 @@ If any dimension scores below 3, revise.
 
 Validate the edit_decisions artifact against the schema and persist via checkpoint.
 
+## Additional Pacing Gate (additive)
+
+For b-roll/archive cuts keep 2.5–6.0 s holds, avoid sub-1 s flashes unless
+listed in `scene_plan.metadata.dramatic_flashes`, and keep focus changes less
+than 6 s apart. Run `editorial_gate.validate_scene_plan` on the scene plan
+before finalizing edit decisions. The existing `scripts/visual_diversity_check.py`
+gate remains required and unchanged.
+
 ## Common Pitfalls
 
 - **Forgetting gaps**: If scene-1 ends at 10s and scene-2 starts at 10.5s, there's a 0.5s black frame. Check for gaps.

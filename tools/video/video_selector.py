@@ -17,6 +17,7 @@ from tools.base_tool import (
     ToolStatus,
     ToolTier,
 )
+from lib.footage_execution import execute_provider_with_footage_policy
 
 
 class VideoSelector(BaseTool):
@@ -301,6 +302,35 @@ class VideoSelector(BaseTool):
                 "description": "Optional provenance metadata for custom workflow dependencies.",
             },
             "output_path": {"type": "string"},
+            "visual_beat": {
+                "type": "object",
+                "description": "Script-aware visual beat: subject/action/setting/must_show/must_avoid/query_variants/negative_query/locale/script_line_ids. Used for stock search queries.",
+            },
+            "query_variants": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Ordered stock search queries derived from the visual beat (used for stock providers).",
+            },
+            "must_avoid": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Terms that must not appear in provider metadata/alt/tags (relevance guard).",
+            },
+            "safety_review": {
+                "type": "object",
+                "description": "Blocking safety attestation for stock/archive assets: reviewed_by, reviewed_at, method, contains_identifiable_people=false, contains_logos_or_trademarks=false, contains_watermark_or_foreign_text=false.",
+            },
+            "dedup_registry_path": {
+                "type": "string",
+                "description": "JSON registry path used to block duplicate stock clips in one video/project.",
+            },
+            "dedup_max_hamming": {
+                "type": "integer",
+                "default": 6,
+                "minimum": 0,
+                "maximum": 64,
+                "description": "Maximum dHash Hamming distance for near-duplicate blocking.",
+            },
         },
     }
 
@@ -444,7 +474,7 @@ class VideoSelector(BaseTool):
                         success=False, error=f"Failed to upload reference image: {e}"
                     )
 
-        result = tool.execute(adapted)
+        result = execute_provider_with_footage_policy(tool, inputs, adapted)
         if result.success:
             result.data.setdefault("selected_tool", tool.name)
             result.data["selected_provider"] = tool.provider
