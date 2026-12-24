@@ -704,7 +704,9 @@ class TestCapabilityMetadata:
             for item in catalog["tts"]
             if item["provider"] != "selector"
         }
-        assert providers == {
+        # Tools are auto-discovered, so a checkout with its own TTS tool lists more
+        # providers than these. Only a missing one is a failure.
+        expected = {
             "grok",
             "heygen",
             "mistral",
@@ -724,6 +726,7 @@ class TestCapabilityMetadata:
             "openai",
             "piper",
         }
+        assert expected <= providers
 
 
 # ---- Animated Explainer Pipeline ----
