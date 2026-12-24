@@ -76,6 +76,33 @@ def test_blender_doctor_reports_detected_runtime(monkeypatch, tmp_path):
     assert result.data["version_line"].startswith("OPENMONTAGE_BLENDER=4.5.10")
 
 
+def test_blender_world_build_fails_when_runtime_script_raises(monkeypatch, tmp_path):
+    # Blender exits 0 after an uncaught --python exception unless told otherwise,
+    # which made a failed build report success with no output on disk.
+    executable = tmp_path / "blender"
+    executable.write_bytes(b"")
+    seen = {}
+
+    def fake_run(command, **kwargs):
+        seen["command"] = command
+        failed = "--python-exit-code" in command
+        return subprocess.CompletedProcess(
+            args=command, returncode=1 if failed else 0, stdout="", stderr="Traceback: TypeError",
+        )
+
+    monkeypatch.setattr(blender_world, "find_blender", lambda: executable)
+    monkeypatch.setattr(blender_world.subprocess, "run", fake_run)
+    result = BlenderWorld().execute({
+        "operation": "render_still",
+        "world_spec": {"seed": 1},
+        "output_path": str(tmp_path / "still.png"),
+    })
+    command = seen["command"]
+    assert command.index("--python-exit-code") < command.index("--python")
+    assert not result.success
+    assert "TypeError" in (result.error or "")
+
+
 def test_blender_doctor_explains_missing_optional_runtime(monkeypatch):
     monkeypatch.setattr(blender_world, "find_blender", lambda: None)
     result = BlenderWorld().execute({"operation": "doctor"})

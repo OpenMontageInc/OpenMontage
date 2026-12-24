@@ -286,6 +286,19 @@ def look_at(obj, target):
     obj.rotation_euler = (Vector(target) - obj.location).to_track_quat("-Z", "Y").to_euler()
 
 
+def action_fcurves(obj) -> list:
+    animation = obj.animation_data
+    action = animation.action if animation else None
+    if not action:
+        return []
+    if hasattr(action, "fcurves"):  # Blender < 5.0
+        return list(action.fcurves)
+    # Blender 5.x layered actions keep F-curves in the slot's channelbag.
+    from bpy_extras import anim_utils
+    channelbag = anim_utils.action_get_channelbag_for_slot(action, animation.action_slot)
+    return list(channelbag.fcurves) if channelbag else []
+
+
 def setup_camera_and_lights(spec: dict, args: argparse.Namespace):
     camera_spec = spec.get("camera", {})
     camera_data = bpy.data.cameras.new("HeroCamera")
@@ -317,7 +330,7 @@ def setup_camera_and_lights(spec: dict, args: argparse.Namespace):
         camera.keyframe_insert("location", frame=frame)
         target.keyframe_insert("location", frame=frame)
     for animated in (camera, target):
-        for curve in animated.animation_data.action.fcurves if animated.animation_data and animated.animation_data.action else []:
+        for curve in action_fcurves(animated):
             for point in curve.keyframe_points:
                 point.interpolation = "BEZIER"
 
@@ -376,7 +389,10 @@ def setup_title(spec: dict, args: argparse.Namespace):
 
 def setup_render(args: argparse.Namespace):
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    try:
+        scene.render.engine = "BLENDER_EEVEE_NEXT"  # Blender 4.2-4.5
+    except TypeError:
+        scene.render.engine = "BLENDER_EEVEE"  # Blender 5.x renamed it back
     scene.eevee.taa_render_samples = args.samples
     scene.render.resolution_x = args.width
     scene.render.resolution_y = args.height
@@ -411,7 +427,7 @@ def build(spec: dict, args: argparse.Namespace):
     setup_render(args)
     bpy.ops.wm.save_as_mainfile(filepath=args.blend)
     Path(args.blend).with_suffix(".report.json").write_text(json.dumps({
-        "version": "1.0", "engine": "BLENDER_EEVEE_NEXT", "seed": spec.get("seed"), **report,
+        "version": "1.0", "engine": bpy.context.scene.render.engine, "seed": spec.get("seed"), **report,
     }, indent=2), encoding="utf-8")
     return report
 
