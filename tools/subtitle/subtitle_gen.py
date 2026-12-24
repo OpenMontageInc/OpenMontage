@@ -27,7 +27,7 @@ from tools.base_tool import (
 
 class SubtitleGen(BaseTool):
     name = "subtitle_gen"
-    version = "0.1.1"
+    version = "0.1.2"
     tier = ToolTier.CORE
     capability = "subtitle"
     provider = "openmontage"
@@ -117,6 +117,11 @@ class SubtitleGen(BaseTool):
         else:
             return ToolResult(success=False, error=f"Unknown format: {fmt}")
 
+        # Highlighted SRT and VTT emit one cue per word. JSON keeps the groups.
+        cue_count = len(cues)
+        if fmt in ("srt", "vtt") and highlight_style in ("word_by_word", "karaoke"):
+            cue_count = sum(len(cue["words"]) for cue in cues)
+
         if output_path is None:
             output_path = f"subtitles{ext}"
         out = Path(output_path)
@@ -129,7 +134,7 @@ class SubtitleGen(BaseTool):
             success=True,
             data={
                 "format": fmt,
-                "cue_count": len(cues),
+                "cue_count": cue_count,
                 "output": str(out),
             },
             artifacts=[str(out)],
