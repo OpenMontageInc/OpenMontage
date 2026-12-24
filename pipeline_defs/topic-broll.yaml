@@ -1,0 +1,217 @@
+name: topic-broll
+version: "0.1"
+description: >
+  Topic/script-led short-form video pipeline. Accepts either a user-written
+  script or a topic/brief for the configured AI agent to research and write.
+  It maps each narration beat to searchable B-roll queries, retrieves candidate
+  footage from configured sources, requires human scene/rights review, and then
+  composes a narrated, captioned video. Video-understanding models are optional
+  for analyzing user-uploaded footage; they are not required for topic-to-B-roll
+  search. Stock search cannot guarantee footage of a specific public figure or
+  event, and arbitrary social videos are not downloaded.
+category: documentary
+stability: beta
+default_checkpoint_policy: guided
+
+orchestration:
+  mode: executive-producer
+  skill: pipelines/topic-broll/executive-producer
+  budget_default_usd: 1.00
+  max_revisions_per_stage: 3
+  max_send_backs: 2
+  max_wall_time_minutes: 30
+
+extensions:
+  custom_scripts: true
+  custom_playbooks: true
+  custom_skills: true
+  custom_tools: false
+
+required_skills:
+  - pipelines/topic-broll/executive-producer
+  - pipelines/explainer/research-director
+  - pipelines/explainer/proposal-director
+  - pipelines/topic-broll/script-director
+  - pipelines/topic-broll/scene-director
+  - pipelines/topic-broll/asset-director
+  - pipelines/topic-broll/edit-director
+  - pipelines/topic-broll/compose-director
+  - pipelines/topic-broll/publish-director
+  - meta/reviewer
+  - meta/checkpoint-protocol
+
+compatible_playbooks:
+  recommended:
+    - flat-motion-graphics
+    - clean-professional
+  also_works:
+    - premium-minimalist
+  custom_allowed: true
+
+stages:
+  - name: research
+    skill: pipelines/explainer/research-director
+    produces:
+      - research_brief
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - If the user supplied a script, preserve it as the source and research its factual claims
+      - If the user supplied only a topic, research it for the AI-written script
+      - Factual claims are supported by cited sources
+      - Separate verified facts from interpretation and unknowns
+      - Prioritize recent primary sources for current topics
+    success_criteria:
+      - Research brief includes source URLs and dates
+      - No unsupported factual claim is passed to the script stage
+
+  - name: proposal
+    skill: pipelines/explainer/proposal-director
+    required_artifacts_in:
+      - research_brief
+    produces:
+      - proposal_packet
+      - decision_log
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Short-form concept, audience, hook, duration and style are explicit
+      - Production plan describes real available retrieval/TTS/render tools
+      - Estimate distinguishes configured free/local tools from paid APIs
+    success_criteria:
+      - Approved concept and budget are recorded before asset acquisition
+
+  - name: script
+    skill: pipelines/topic-broll/script-director
+    required_artifacts_in:
+      - research_brief
+      - proposal_packet
+    produces:
+      - script
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - "Respect input_mode: user_script is edited only with permission; topic_brief gets an AI-written draft"
+      - Script fits the approved short-form duration
+      - Each factual claim maps to a research source
+      - Narration has a clear hook, progression and closing CTA
+    success_criteria:
+      - Script sections include narration and source references
+
+  - name: scene_plan
+    skill: pipelines/topic-broll/scene-director
+    required_artifacts_in:
+      - script
+      - proposal_packet
+    produces:
+      - scene_plan
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Every narration beat maps to a concrete visual shot
+      - Search queries identify the person/event/place when relevant and also include usable contextual alternatives
+      - Mark whether each scene needs archival/event-specific footage or can use generic illustrative B-roll
+      - Each scene specifies caption emphasis and target hold duration
+    success_criteria:
+      - Scene durations cover the approved target duration within 10 percent
+
+  - name: assets
+    skill: pipelines/topic-broll/asset-director
+    required_artifacts_in:
+      - scene_plan
+      - script
+    produces:
+      - asset_manifest
+    required_tools:
+      - direct_clip_search
+    optional_tools:
+      - video_analyzer
+      - frame_sampler
+      - scene_detect
+      - tts_selector
+      - subtitle_gen
+      - music_gen
+    tools_available:
+      - direct_clip_search
+      - video_analyzer
+      - frame_sampler
+      - scene_detect
+      - tts_selector
+      - subtitle_gen
+      - music_gen
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Show candidate thumbnails for human approval before editing
+      - Record source URL and license/provenance for every selected asset
+      - Reject social-media downloads without explicit reuse permission
+      - Flag empty, weak, ambiguous or mismatched searches instead of silently filling them
+      - Clearly distinguish verified subject footage from generic illustrative footage
+    success_criteria:
+      - Every scene has an approved asset or an explicit user-approved fallback
+      - Asset manifest records provenance and license for every selected clip
+
+  - name: edit
+    skill: pipelines/topic-broll/edit-director
+    required_artifacts_in:
+      - scene_plan
+      - asset_manifest
+      - script
+    produces:
+      - edit_decisions
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - B-roll cut points follow narration beats
+      - Captions are readable in 9:16 safe zones and emphasize selected words
+      - No unapproved shot or unsupported claim is added
+    success_criteria:
+      - Timeline duration matches the approved target within 10 percent
+
+  - name: compose
+    skill: pipelines/topic-broll/compose-director
+    required_artifacts_in:
+      - edit_decisions
+      - asset_manifest
+      - script
+    produces:
+      - render_report
+    required_tools:
+      - video_compose
+    optional_tools:
+      - audio_mixer
+      - subtitle_gen
+    tools_available:
+      - video_compose
+      - audio_mixer
+      - subtitle_gen
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Output is vertical 9:16 at approved resolution and duration
+      - Narration, music and captions are synchronized and intelligible
+      - Render file passes media validation and preview inspection
+    success_criteria:
+      - Output exists and passes ffprobe validation
+      - Render report records output path, duration, resolution and warnings
+
+  - name: publish
+    skill: pipelines/topic-broll/publish-director
+    required_artifacts_in:
+      - render_report
+    produces:
+      - publish_log
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Export is available for preview/download
+      - Caption, title and source/credit notes are included where required
+      - No automatic social posting without an explicit user action
+    success_criteria:
+      - Publish package references the final render and selected platform metadata

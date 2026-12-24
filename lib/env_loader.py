@@ -17,10 +17,15 @@ def load_env(project_root: Optional[Path] = None) -> None:
     if project_root is None:
         project_root = Path(__file__).resolve().parent.parent
     env_path = project_root / ".env"
-    if env_path.exists():
-        for key, value in dotenv_values(env_path).items():
-            if key and value is not None and not os.environ.get(key, "").strip():
-                os.environ[key] = value
+    if not env_path.exists():
+        return
+    try:
+        values = dotenv_values(env_path)
+    except OSError:
+        return
+    for key, value in values.items():
+        if key and value is not None and not os.environ.get(key, "").strip():
+            os.environ[key] = value
 
 
 def get_env(key: str, default: Optional[str] = None) -> Optional[str]:

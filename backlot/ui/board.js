@@ -51,8 +51,8 @@ function renderSlate(s) {
   const board = s.storyboard;
   const chips = [
     el("span", { class: "chip" }, `${s.pipeline.pipeline_type} pipeline`),
-    board && board.total_duration_seconds
-      ? el("span", { class: "chip" }, `${board.scenes.length} scenes · ${fmtDuration(board.total_duration_seconds)}`)
+    board && (board.render_duration_seconds || board.total_duration_seconds)
+      ? el("span", { class: "chip" }, `${board.scenes.length} scenes · ${fmtDuration(board.render_duration_seconds || board.total_duration_seconds)}`)
       : null,
     s.style_playbook ? el("span", { class: "chip" }, s.style_playbook) : null,
   ];
@@ -92,11 +92,7 @@ function renderSlate(s) {
   return el("header", { class: "slate" },
     el("div", { class: "clapper" }),
     el("div", {},
-      el("a", {
-        class: "wordmark", style: "text-decoration:none",
-        href: s.series ? `/?${new URLSearchParams({ series: s.series })}` : "/",
-        title: s.series ? `Back to series ${s.series}` : "Back to library",
-      }, s.series ? `Backlot / ${s.series}` : "Backlot"),
+      el("a", { class: "wordmark", href: "/", style: "text-decoration:none" }, "Backlot"),
       el("h1", {}, s.title),
     ),
     ...chips,
@@ -231,6 +227,133 @@ function renderDrawer(s) {
       el("div", { class: "d-cat", style: "font-family:var(--mono);font-size:calc(9.5px * var(--fs-scale));color:var(--text-3);letter-spacing:.1em;text-transform:uppercase;margin:6px 0 4px" }, name),
       el("pre", {}, JSON.stringify(artifact, null, 2)),
     );
+  }
+  if (st.name === "edit" && st.status === "awaiting_human") {
+    const editor = el("section", { class: "edit-bridge" },
+      el("div", { class: "edit-bridge-head" },
+        el("div", {}, el("b", {}, "Chỉnh artifact của bước edit"),
+          el("p", {}, "Chọn file .ccproj xuất từ OpenChatCut hoặc dán JSON ProjectDoc. Chỉ nhận rough cut liền mạch trên track V1; tên media phải khớp asset_manifest. Lưu không duyệt và không render.")),
+        el("div", { class: "edit-bridge-actions" },
+          el("button", { type: "button", class: "edit-bridge-import" }, "Chọn file OpenChatCut"),
+          el("button", { type: "button", class: "edit-bridge-refresh" }, "Tải artifact"))),
+      el("input", { class: "edit-bridge-file", type: "file", accept: ".ccproj,.json,application/json,application/x-openchatcut-project", hidden: "" }),
+      el("textarea", { rows: "16", spellcheck: "false", "aria-label": "JSON edit_decisions" }),
+      el("div", { class: "edit-bridge-foot" },
+        el("span", { role: "status" }, "Đang tải artifact…"),
+        el("button", { type: "button", class: "edit-bridge-save" }, "Lưu vào bước edit")));
+    const textarea = editor.querySelector("textarea");
+    const status = editor.querySelector('[role="status"]');
+    const saveButton = editor.querySelector(".edit-bridge-save");
+    const fileInput = editor.querySelector(".edit-bridge-file");
+    let artifactVersion = "";
+    const apiUrl = `/api/project/${encodeURIComponent(projectId)}/edit-decisions`;
+    const minimalOpenChatCutDoc = (doc) => {
+      const timeline = (doc.timelines || []).find((item) => item?.id === doc.activeTimelineId) || doc.timelines?.[0];
+      if (!timeline) return doc;
+      const assetFields = ["id", "name", "sourceFilename"];
+      const itemFields = ["id", "track", "startFrame", "durationInFrames", "kind", "name", "sourceAssetId", "sourceFilename", "srcInFrame", "playbackRate"];
+      return {
+        version: doc.version,
+        assets: (doc.assets || []).map((asset) => Object.fromEntries(assetFields.filter((key) => asset[key] != null).map((key) => [key, asset[key]]))),
+        timelines: [{
+          id: timeline.id,
+          fps: timeline.fps,
+          tracks: timeline.tracks || {},
+          transitions: timeline.transitions || [],
+          items: (timeline.items || []).map((item) => Object.fromEntries(itemFields.filter((key) => item[key] != null).map((key) => [key, item[key]]))),
+        }],
+        activeTimelineId: timeline.id,
+      };
+    };
+    const loadArtifact = async () => {
+      status.textContent = "Đang tải artifact…";
+      try {
+        const token = window.baoCookieSession ? "" : (window.baoToken || sessionStorage.getItem("bao_token") || "");
+        const response = await fetch(apiUrl, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.detail || `${response.status}`);
+        textarea.value = JSON.stringify(result.artifact, null, 2);
+        artifactVersion = result.version;
+        status.textContent = "Đã tải. Sửa hoặc dán JSON rồi lưu; checkpoint vẫn chờ bạn duyệt.";
+      } catch (error) {
+        status.textContent = `Không tải được: ${error.message}`;
+      }
+    };
+    editor.querySelector(".edit-bridge-refresh").addEventListener("click", loadArtifact);
+    editor.querySelector(".edit-bridge-import").addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      status.textContent = `Đang đọc ProjectDoc từ ${file.name}…`;
+      try {
+        let raw;
+        if (file.name.toLowerCase().endsWith(".ccproj")) {
+          const reader = file.stream().getReader();
+          const decoder = new TextDecoder();
+          let line = "";
+          try {
+            while (line.length <= 16_000_000) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              const chunk = decoder.decode(value, { stream: true });
+              const newline = chunk.indexOf("\n");
+              line += newline >= 0 ? chunk.slice(0, newline) : chunk;
+              if (newline >= 0) break;
+            }
+            if (line.length > 16_000_000) throw new Error("Manifest OpenChatCut vượt quá 16 MB");
+            raw = JSON.parse(line);
+          } finally {
+            await reader.cancel().catch(() => {});
+            reader.releaseLock();
+          }
+        } else {
+          if (file.size > 2_000_000) throw new Error("File JSON vượt quá 2 MB; hãy chọn file .ccproj để chỉ đọc manifest");
+          raw = JSON.parse(await file.text());
+        }
+        const doc = raw?.doc && Array.isArray(raw.doc.timelines) ? raw.doc : raw;
+        if (!Array.isArray(doc?.timelines) || !Array.isArray(doc?.assets)) throw new Error("Không tìm thấy ProjectDoc trong file");
+        textarea.value = JSON.stringify(minimalOpenChatCutDoc(doc), null, 2);
+        status.textContent = `Đã nạp timeline ${file.name}; nội dung media không được tải lên.`;
+      } catch (error) {
+        status.textContent = `Không đọc được file: ${error.message}`;
+      } finally {
+        fileInput.value = "";
+      }
+    });
+    saveButton.addEventListener("click", async () => {
+      let artifact;
+      try { artifact = JSON.parse(textarea.value); }
+      catch { status.textContent = "JSON lỗi cú pháp; chưa lưu."; return; }
+      saveButton.disabled = true;
+      status.textContent = "Đang kiểm tra schema và lưu…";
+      try {
+        const token = window.baoCookieSession ? "" : (window.baoToken || sessionStorage.getItem("bao_token") || "");
+        const imported = artifact;
+        const openChatCutDoc = imported?.doc && Array.isArray(imported.doc.timelines) ? imported.doc : imported;
+        const isOpenChatCutProject = Array.isArray(openChatCutDoc?.timelines) && Array.isArray(openChatCutDoc?.assets);
+        const payload = isOpenChatCutProject
+          ? { openchatcut_project: minimalOpenChatCutDoc(openChatCutDoc), version: artifactVersion }
+          : { artifact: imported, version: artifactVersion };
+        const response = await fetch(apiUrl, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          body: JSON.stringify(payload),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.detail || `${response.status}`);
+        artifactVersion = result.version;
+        status.textContent = result.converted_from
+          ? "Đã chuyển timeline OpenChatCut thành edit_decisions. Bước vẫn chờ duyệt."
+          : "Đã lưu edit_decisions. Bước vẫn chờ duyệt.";
+        await refresh();
+      } catch (error) {
+        status.textContent = `Chưa lưu: ${error.message}`;
+      } finally {
+        saveButton.disabled = false;
+      }
+    });
+    body.append(editor);
+    void loadArtifact();
   }
   if (!shown) {
     body.append(el("div", { class: "hint" },
@@ -491,12 +614,42 @@ function renderApprovalReview(s) {
   const nextStage = stageIndex >= 0 ? s.stages[stageIndex + 1] : null;
   const review = awaiting.review || {};
   const reviewSummary = reviewSummaryText(review);
+  const reviewStatus = el("span", { class: "approval-action-status", role: "status" }, "");
+  const reviewNotes = el("textarea", {
+    class: "approval-notes",
+    rows: "3",
+    maxlength: "2000",
+    placeholder: "Nếu cần chỉnh sửa, ghi rõ yêu cầu ở đây…",
+    "aria-label": "Ghi chú chỉnh sửa",
+  });
+  let nextMode = null;
+  let nextContent = null;
+  let nextStagePanel = null;
+  if (nextStage) {
+    nextMode = el("select", { class: "approval-next-mode", "aria-label": `Cách chuẩn bị bước ${humanize(nextStage.name)}` },
+      el("option", { value: "ai" }, "AI chuẩn bị nội dung"),
+      el("option", { value: "manual" }, "Khách tự điền theo mẫu"));
+    nextContent = el("textarea", {
+      class: "approval-next-content", rows: "5", maxlength: "12000", hidden: true,
+      placeholder: manualStageTemplate(nextStage.name),
+      "aria-label": `Nội dung tự chuẩn bị cho bước ${humanize(nextStage.name)}`,
+    });
+    nextMode.addEventListener("change", () => { nextContent.hidden = nextMode.value !== "manual"; });
+    nextStagePanel = el("div", { class: "approval-next-stage" },
+      el("div", { class: "approval-next-stage-title" }, `Chuẩn bị bước tiếp theo: ${humanize(nextStage.name)}`),
+      el("p", {}, "Chọn AI làm nội dung hoặc tự điền theo mẫu. Nội dung sẽ được đưa vào pipeline; bạn duyệt kết quả trước khi pipeline tiếp tục."),
+      nextMode,
+      nextContent,
+    );
+  }
+  const approveButton = el("button", { type: "button", class: "approval-approve", onclick: () => submitGateDecision("approve", awaiting.name, "", reviewStatus, approveButton, reviseButton, nextMode?.value || "ai", nextContent?.value || "") }, "DUYỆT & CHẠY TIẾP");
+  const reviseButton = el("button", { type: "button", onclick: () => submitGateDecision("revise", awaiting.name, reviewNotes.value, reviewStatus, approveButton, reviseButton) }, "GỬI YÊU CẦU CHỈNH SỬA");
 
   const artifacts = entries.map(([name, artifact]) => el("article", {
     class: "approval-artifact",
     "data-artifact": name,
   },
-    el("div", { class: "approval-artifact-kicker" }, humanize(name)),
+    el("div", { class: "approval-artifact-kicker" }, `${humanize(name)}${artifact.metadata?.input_mode === "manual" ? " · TỰ NHẬP" : ""}`),
     el("h2", {}, artifactReviewTitle(name, artifact, s)),
     ...artifactReviewContent(name, artifact),
   ));
@@ -515,20 +668,70 @@ function renderApprovalReview(s) {
       el("div", {},
         el("div", { class: "approval-eyebrow" }, "REVIEW GATE"),
         el("h2", {}, `${humanize(awaiting.name)} is ready for your review`),
-        el("p", {}, "Review the artifact here, then reply in chat to approve it or request changes."),
+        el("p", {}, "Xem nội dung và storyboard của bước này. Duyệt để chạy bước tiếp theo, hoặc ghi yêu cầu chỉnh sửa."),
       ),
       el("span", { class: "approval-status" }, "PENDING APPROVAL"),
     ),
     reviewSummary ? el("div", { class: "approval-review-note" },
       el("b", {}, "SELF-REVIEW  "), shortText(reviewSummary, 260)) : null,
     el("div", { class: "approval-artifacts" }, artifacts),
+    nextStagePanel,
+    el("div", { class: "approval-decision" }, reviewNotes, el("div", { class: "approval-decision-buttons" }, approveButton, reviseButton), reviewStatus),
     el("div", { class: "approval-review-foot" },
       el("span", {}, nextStage
-        ? `Approval unlocks ${humanize(nextStage.name)}.`
-        : "This is the final approval gate."),
+        ? `Duyệt bước này sẽ mở: ${humanize(nextStage.name)}.`
+        : "Đây là điểm duyệt cuối cùng."),
       el("button", { type: "button", onclick: () => toggleDrawer(awaiting.name) }, "OPEN FULL ARTIFACT"),
     ),
   );
+}
+
+function manualStageTemplate(stage) {
+  const templates = {
+    proposal: "Thông điệp chính:\nĐối tượng xem:\nHướng kể / cảm xúc:\nPhong cách mong muốn:\nĐiều cần tránh:",
+    script: "Hook mở đầu:\nLời thoại theo đoạn:\nCTA / câu kết:\nGhi chú phát âm hoặc thuật ngữ:",
+    scene_plan: "Cảnh 1 (thời lượng): hình ảnh, hành động, chữ trên màn hình:\nCảnh 2 (thời lượng): hình ảnh, hành động, chữ trên màn hình:\nCảnh 3 (thời lượng): hình ảnh, hành động, chữ trên màn hình:",
+    research: "Câu hỏi cần nghiên cứu:\nThông tin/nguồn khách đã có:\nĐiều cần xác minh:\nĐiều cần tránh suy đoán:",
+    assets: "Tư liệu muốn dùng hoặc cần tạo:\nNguồn/tệp khách cung cấp:\nYêu cầu bản quyền hoặc giới hạn:\nCảnh nào cần ưu tiên:",
+    edit: "Thứ tự cảnh:\nNhịp dựng / điểm cắt:\nPhụ đề và chữ:\nNhạc/âm thanh:\nGhi chú chỉnh sửa:",
+    compose: "Tỷ lệ và độ phân giải:\nPhong cách chuyển động:\nChữ/đồ họa cần có:\nYêu cầu xuất video:\nGhi chú:",
+    publish: "Nền tảng đăng:\nTiêu đề/mô tả:\nHashtag:\nThời gian hoặc ghi chú đăng:",
+  };
+  return templates[stage] || `Mục tiêu bước ${stage}:\nNội dung/đầu vào khách chuẩn bị:\nYêu cầu bắt buộc:\nĐiều cần tránh:`;
+}
+
+async function submitGateDecision(action, stage, notes, statusNode, approveButton, reviseButton, nextStageMode = "ai", nextStageContent = "") {
+  if (action === "revise" && !String(notes || "").trim()) {
+    statusNode.textContent = "Ghi nội dung cần chỉnh sửa trước.";
+    return;
+  }
+  if (action === "approve" && nextStageMode === "manual" && !String(nextStageContent || "").trim()) {
+    statusNode.textContent = "Điền mẫu của bước tiếp theo trước khi duyệt.";
+    return;
+  }
+  approveButton.disabled = true;
+  reviseButton.disabled = true;
+  statusNode.textContent = "Đang gửi quyết định…";
+  try {
+    const jobs = await getJSON("/api/jobs");
+    const job = jobs.find((item) => item.result_project === projectId && ["awaiting_review", "failed", "completed"].includes(item.status));
+    if (!job) throw new Error("Không tìm thấy job đang chờ duyệt. Tải lại trang và thử lại.");
+    const token = window.baoCookieSession ? "" : (window.baoToken || sessionStorage.getItem("bao_token") || "");
+    const response = await fetch(`/api/jobs/${encodeURIComponent(job.id)}/review`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ action, stage, notes, next_stage_mode: action === "approve" ? nextStageMode : undefined, next_stage_content: action === "approve" && nextStageMode === "manual" ? nextStageContent : undefined }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Không gửi được quyết định.");
+    statusNode.textContent = action === "approve" ? "Đã duyệt. Pipeline đang xếp hàng chạy tiếp." : "Đã gửi yêu cầu chỉnh sửa. Pipeline sẽ cập nhật bước này rồi dừng để bạn duyệt lại.";
+    setTimeout(() => location.reload(), 1200);
+  } catch (error) {
+    statusNode.textContent = error.message || "Không gửi được quyết định.";
+    approveButton.disabled = false;
+    reviseButton.disabled = false;
+  }
 }
 
 function openScriptModal() {
@@ -699,7 +902,7 @@ function sceneCard(s, card) {
       v.quality_score != null ? `q ${v.quality_score}` : null].filter(Boolean).join(" · ");
     if (v.type === "video") {
       thumb = el("div", { class: "thumb approved" },
-        el("video", { src: mediaURL(s.project_id, v.path), muted: "", preload: "metadata", playsinline: "" }),
+        el("video", { src: mediaURL(s.project_id, v.path), muted: "", preload: "auto", playsinline: "" }),
         el("span", { class: "play" }, "▶"),
         badge ? el("span", { class: "badge" }, badge) : null);
       thumb.onclick = () => {
@@ -812,7 +1015,7 @@ function renderStoryboard(s) {
   return el("div", {},
     el("div", { class: "section-title" }, "Storyboard",
       el("span", { class: "meta" },
-        `${board.scenes.length} scenes${board.total_duration_seconds ? ` · ${fmtDuration(board.total_duration_seconds)}` : ""} · card width ∝ duration`)),
+        `${board.scenes.length} scenes${(board.render_duration_seconds || board.total_duration_seconds) ? ` · ${fmtDuration(board.render_duration_seconds || board.total_duration_seconds)}` : ""} · card width ∝ duration`)),
     el("div", { class: "strip-outer" }, strip));
 }
 
@@ -829,10 +1032,12 @@ function renderRenders(s) {
   // watch: carry playback position/state over to the recreated element.
   const prev = document.querySelector(".render-hero video");
   const src = mediaURL(s.project_id, current.path);
-  // preload="metadata" gives the element its intrinsic aspect ratio (and a
-  // poster frame) before playback — without it a portrait 9:16 render sits
-  // in a letterboxed 100%-wide black box that reads as landscape.
-  const video = el("video", { src, controls: "", preload: "metadata" });
+  // preload="auto" buffers the render right away so pressing play (or
+  // clicking the frame) starts instantly; it also gives the element its
+  // intrinsic aspect ratio (and a poster frame) before playback — without
+  // it a portrait 9:16 render sits in a letterboxed 100%-wide black box
+  // that reads as landscape.
+  const video = el("video", { src, controls: "", preload: "auto" });
   // Click the frame to start playback (controls handle pause/scrub) — the
   // big player was inert to a click on the picture itself.
   video.addEventListener("click", () => { if (video.paused) video.play().catch(() => {}); });
@@ -840,7 +1045,7 @@ function renderRenders(s) {
     const t = prev.currentTime;
     const wasPlaying = !prev.paused && !prev.ended;
     video.addEventListener("loadedmetadata", () => { video.currentTime = t; }, { once: true });
-    video.setAttribute("preload", "metadata");
+    video.setAttribute("preload", "auto");
     if (wasPlaying) video.autoplay = true;
   }
   const versions = el("div", { class: "render-meta" },
@@ -888,7 +1093,7 @@ function renderAwaitingNotice(s) {
     el("span", { style: "font-size:calc(16px * var(--fs-scale))" }, "◈"),
     el("span", {},
       el("b", {}, `The ${awaiting.name} stage is waiting for your review. `),
-      "The agent is paused at this gate — reply ", el("b", {}, "in chat"), " to approve or request changes."));
+      "Pipeline đã tạm dừng tại đây. Dùng nút duyệt hoặc yêu cầu chỉnh sửa bên dưới để quyết định."));
 }
 
 // ---------------------------------------------------------------------------

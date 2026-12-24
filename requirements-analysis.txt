@@ -1,0 +1,10 @@
+# Optional local media analysis tools. Install alongside requirements.txt.
+# faster-whisper 1.2.1 still passes metadata_errors to av.open(); PyAV 19 removed
+# that parameter. Keep av below 19 until the released faster-whisper package
+# includes the upstream compatibility fix.
+faster-whisper==1.2.1
+av<19
+# Character rig MP4 rendering (Playwright screencast). Browsers are
+# provisioned into the shared .backlot/ms-playwright cache via
+# `playwright install chromium` so per-job agent users can launch them.
+playwright==1.66.0
