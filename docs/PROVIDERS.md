@@ -23,6 +23,17 @@ New asynchronous video/image tools return `resume_job` and optionally save
 another paid request. Unpriced calls return `cost_usd: null` with `cost_status`,
 not zero. Ideogram direct supports an unbilled `dry_run` price quote.
 
+### HeyGen Avatar 6 (December 2026)
+
+`heygen_avatar` accepts `engine=heygen-avatar-6` or `heygen-avatar-6-turbo`
+(HeyGen API support added November 2026), with `resolution` `1080p` or `2k`,
+`motion_expressiveness`, `reference_look_id` and `service_tier=fast` (billed at
+2x). The default engine stays `avatar_v`, and an engine is always sent
+explicitly, so HeyGen's 2027-01-01 change of its omitted-engine default (Avatar IV
+to Avatar 6) does not silently change renders. Avatar 6 API prices are shown only
+in the signed-in HeyGen API dashboard, so calls return `cost_status: unquoted`.
+See [Avatar 6](https://developers.heygen.com/docs/models/avatar-6.md).
+
 ### Kling O3 on fal.ai (separate from official Kling and legacy fal Kling)
 
 `kling_o3_fal_video` uses `FAL_KEY` and exact models `kling-o3-standard`,

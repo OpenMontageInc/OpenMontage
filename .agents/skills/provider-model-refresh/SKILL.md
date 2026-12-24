@@ -36,6 +36,7 @@ model must fail rather than silently substitute a different model.
 | Inworld TTS-2 / Flash | inworld_tts | — |
 | Qwen Image 2.1 | qwen_image_21 (local) | — |
 | HeyGen Avatar V | heygen_avatar | — |
+| HeyGen Avatar 6 / Avatar 6 Turbo | heygen_avatar | — |
 
 ## Image requests
 
@@ -127,6 +128,20 @@ Use `heygen_avatar` in the avatar-spokesperson pipeline. First `list_looks` or
 `script` (+ `voice_id`), `audio_url`, or `audio_asset_id`. A reference look must
 be a digital twin in the same verified group. Use an authorized existing
 presenter and preserve HeyGen's consent/account requirements.
+
+## Avatar 6
+
+`heygen_avatar` also takes `engine=heygen-avatar-6` (Quality) or
+`engine=heygen-avatar-6-turbo` (faster, lower cost). Photo and video looks both
+work when the look's `supported_api_engines` lists the engine; the tool checks
+this before any paid POST and never falls back. Avatar 6 renders at `1080p`
+(default) or `2k` only. Avatar 6-only options: `motion_expressiveness`
+(`default` | `less`) and `service_tier=fast` (up to 2.5x faster, billed at 2x).
+`reference_look_id` (Avatar V and Avatar 6) is sent inside `engine`. The tool
+always sends an explicit engine (default `avatar_v`): HeyGen's own default for
+an omitted engine moves from Avatar IV to Avatar 6 on 2027-01-01. HeyGen does not
+publish Avatar 6 API prices outside the signed-in dashboard and cannot
+pre-estimate `POST /v3/videos`, so cost stays `unquoted`.
 
 ## Evidence and limitations
 

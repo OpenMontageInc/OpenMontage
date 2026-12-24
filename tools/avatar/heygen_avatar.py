@@ -1,4 +1,4 @@
-"""HeyGen v3 Avatar V digital twins with eligibility checks and resumable jobs."""
+"""HeyGen v3 Avatar V and Avatar 6 presenters with eligibility checks and resumable jobs."""
 
 from __future__ import annotations
 
@@ -21,6 +21,10 @@ from tools.base_tool import (
 from tools.provider_jobs import request_json, download, poll, save_job
 
 BASE = "https://api.heygen.com/v3"
+AVATAR_6 = ("heygen-avatar-6", "heygen-avatar-6-turbo")
+ENGINES = ("avatar_v", "avatar_iv", *AVATAR_6)
+# Engines whose config carries engine.reference_look_id (HeyGen's AvatarV/AvatarVI configs).
+REFERENCE_ENGINES = ("avatar_v", *AVATAR_6)
 
 
 class HeyGenAvatar(BaseTool):
@@ -43,12 +47,15 @@ class HeyGenAvatar(BaseTool):
     ]
     supports = {
         "avatar_v": True,
+        "avatar_6": True,
         "script": True,
         "audio_url": True,
         "motion_prompt": True,
         "eligibility_preflight": True,
     }
-    best_for = ["Avatar V digital-twin presenters with explicit engine selection"]
+    best_for = [
+        "Avatar V digital-twin and Avatar 6 presenters with explicit engine selection"
+    ]
     resource_profile = ResourceProfile(network_required=True)
     resume_support = ResumeSupport.FROM_CHECKPOINT
     side_effects = [
@@ -67,6 +74,8 @@ class HeyGenAvatar(BaseTool):
         "engine",
         "motion_prompt",
         "reference_look_id",
+        "motion_expressiveness",
+        "service_tier",
         "resolution",
         "aspect_ratio",
     ]
@@ -85,15 +94,26 @@ class HeyGenAvatar(BaseTool):
             "audio_asset_id": {"type": "string"},
             "engine": {
                 "type": "string",
-                "enum": ["avatar_v", "avatar_iv"],
+                "enum": list(ENGINES),
                 "default": "avatar_v",
             },
             "motion_prompt": {"type": "string"},
-            "reference_look_id": {"type": "string"},
+            "reference_look_id": {"type": "string", "minLength": 1},
+            "motion_expressiveness": {
+                "type": "string",
+                "enum": ["default", "less"],
+                "description": "Avatar 6 only: 'less' for fewer, smaller gestures",
+            },
+            "service_tier": {
+                "type": "string",
+                "enum": ["default", "fast"],
+                "description": "Avatar 6 only: 'fast' renders up to 2.5x faster, billed at 2x",
+            },
             "resolution": {
                 "type": "string",
-                "enum": ["720p", "1080p", "4k"],
+                "enum": ["720p", "1080p", "2k", "4k"],
                 "default": "1080p",
+                "description": "Avatar 6 accepts only 1080p or 2k; 2k is Avatar 6 only",
             },
             "aspect_ratio": {
                 "type": "string",
@@ -139,14 +159,32 @@ class HeyGenAvatar(BaseTool):
             raise ValueError("Script generation requires voice_id")
         if sources != ["script"] and inputs.get("voice_id"):
             raise ValueError("voice_id is only used with script")
+        # Always send an explicit engine: HeyGen's omitted-engine default moves
+        # from Avatar IV to Avatar 6 on 2027-01-01.
         engine = inputs.get("engine", "avatar_v")
-        if inputs.get("reference_look_id") and engine != "avatar_v":
-            raise ValueError("reference_look_id requires Avatar V")
+        resolution = inputs.get("resolution", "1080p")
+        if inputs.get("reference_look_id") and engine not in REFERENCE_ENGINES:
+            raise ValueError("reference_look_id requires Avatar V or Avatar 6")
+        engine_config = {"type": engine}
+        if inputs.get("reference_look_id"):
+            engine_config["reference_look_id"] = inputs["reference_look_id"]
+        if engine in AVATAR_6:
+            if resolution not in {"1080p", "2k"}:
+                raise ValueError("Avatar 6 renders only at 1080p or 2k")
+            if "motion_expressiveness" in inputs:
+                engine_config["motion_expressiveness"] = inputs["motion_expressiveness"]
+        else:
+            if resolution == "2k":
+                raise ValueError("2k resolution requires Avatar 6")
+            if "motion_expressiveness" in inputs:
+                raise ValueError("motion_expressiveness requires Avatar 6")
+            if inputs.get("service_tier") == "fast":
+                raise ValueError("service_tier=fast requires Avatar 6")
         payload = {
             "type": "avatar",
             "avatar_id": inputs["avatar_id"],
-            "engine": {"type": engine},
-            "resolution": inputs.get("resolution", "1080p"),
+            "engine": engine_config,
+            "resolution": resolution,
             "aspect_ratio": inputs.get("aspect_ratio", "auto"),
         }
         for k in (
@@ -155,7 +193,7 @@ class HeyGenAvatar(BaseTool):
             "audio_url",
             "audio_asset_id",
             "motion_prompt",
-            "reference_look_id",
+            "service_tier",
             "title",
             "output_format",
             "remove_background",
@@ -230,10 +268,7 @@ class HeyGenAvatar(BaseTool):
                     "output_format": inputs.get("output_format", "mp4"),
                 }
                 save_job(inputs.get("job_path"), job)
-            if job.get("tool") != self.name or job.get("model") not in {
-                "avatar_v",
-                "avatar_iv",
-            }:
+            if job.get("tool") != self.name or job.get("model") not in ENGINES:
                 raise ValueError("Invalid HeyGen resume job")
             result = poll(
                 lambda: get("/videos/" + quote(job["video_id"], safe="")),
