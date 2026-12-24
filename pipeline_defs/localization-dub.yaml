@@ -118,11 +118,13 @@ stages:
       - subtitle_gen
     optional_tools:
       - lip_sync
+      - sync_lipsync
       - audio_enhance
     tools_available:
       - tts_selector
       - subtitle_gen
       - lip_sync
+      - sync_lipsync
       - audio_enhance
     checkpoint_required: true
     human_approval_default: true

@@ -165,7 +165,7 @@ Module counts per package as of 2026-10-25 (private helpers and `__init__.py` ex
 |---------|---------|------------------|
 | `tools/analysis/` | 15 | Transcription (Whisper, Azure, Mistral, DashScope), scene detection, frame sampling, video analysis/understanding, visual QA, face tracking, audio probes, composition validator |
 | `tools/audio/` | 32 | 18 TTS providers + `tts_selector`, 6 music generators plus royalty-free search and the local `music_library`, `audio_mixer`, `audio_enhance`, realtime audio |
-| `tools/avatar/` | 5 | HeyGen and Kling avatars, Kling lip sync, local `lip_sync` (Wav2Lip) and `talking_head` (SadTalker) |
+| `tools/avatar/` | 6 | HeyGen and Kling avatars, Kling and sync. (`sync_lipsync`, sync-3) lip sync, local `lip_sync` (Wav2Lip) and `talking_head` (SadTalker) |
 | `tools/capture/` | 3 | `screen_recorder`, `cap_recorder`, `screen_capture_selector` |
 | `tools/character/` | 1 | `character_animation` — specs, SVG rig plans, pose libraries, action timelines, QA |
 | `tools/enhancement/` | 6 | `upscale`, `bg_remove`, `face_enhance`, `face_restore`, `eye_enhance`, `color_grade` |
@@ -409,6 +409,8 @@ All config is validated via Pydantic models in `lib/config_model.py`.
 | `FAL_KEY` | flux_image, kling_video, veo_video, minimax_video, recraft_image | fal.ai hosted models (FLUX, Veo, Kling, MiniMax, Recraft) |
 | `KLING_API_KEY` | kling_official_video, kling_official_image, kling_tts, kling_avatar, kling_lip_sync | Official Kling direct API for video, image, TTS, avatar, and lip sync |
 | `KLING_API_BASE_URL` | kling_official_video, kling_official_image, kling_tts, kling_avatar, kling_lip_sync | Optional official Kling API endpoint override |
+| `SYNC_API_KEY` | sync_lipsync | sync. hosted lipsync (sync-3 default) for dubbing and dialogue replacement |
+| `SYNC_API_BASE_URL` | sync_lipsync | Optional sync. API endpoint override |
 | `HEYGEN_API_KEY` | heygen_video | Multi-provider video generation |
 | `PEXELS_API_KEY` | pexels_image, pexels_video | Stock media |
 | `PIXABAY_API_KEY` | pixabay_image, pixabay_video | Stock media |

@@ -12,7 +12,17 @@ FACE PADDING:     [0, 10, 0, 0] (top, bottom, left, right)
 INPUT:            Video with visible face + audio to sync to
 RESIZE FACTOR:    1 = full res (best), 2 = half res (recommended for drafts)
 KEY RULE:         Use lip_sync for VIDEO input; use talking_head for PHOTO input
+HOSTED OPTION:    sync_lipsync (sync-3) -- no GPU, video or photo input, paid
 ```
+
+## Local Wav2Lip or hosted sync-3
+
+`lip_sync` runs Wav2Lip locally. `sync_lipsync` calls sync-3 through the sync. API
+(`SYNC_API_KEY`); sync-3 comes from the team behind Wav2Lip. Choose `sync_lipsync`
+when there is no local GPU, for close-ups, profile or three-quarter angles, partly
+hidden mouths, multi-face shots (`active_speaker_detection`) or a still portrait.
+It is billed per second, so quote it with `dry_run` first. See the `sync-lipsync`
+skill for inputs, models and failure handling.
 
 ## When to Use lip_sync
 

@@ -10,7 +10,7 @@ This stage produces the localized asset kit: translated subtitle files, dubbed a
 |-------|----------|---------|
 | Schema | `schemas/artifacts/asset_manifest.schema.json` | Artifact validation |
 | Prior artifacts | `state.artifacts["scene_plan"]["scene_plan"]`, `state.artifacts["script"]["script"]`, `state.artifacts["idea"]["brief"]` | Language plan and transcript package |
-| Tools | `tts_selector`, `subtitle_gen`, `lip_sync`, `audio_enhance` — `tts_selector` auto-discovers all available TTS providers from the registry | Dubbed audio, subtitle, and optional lip-sync production |
+| Tools | `tts_selector`, `subtitle_gen`, `lip_sync`, `sync_lipsync`, `audio_enhance` — `tts_selector` auto-discovers all available TTS providers from the registry | Dubbed audio, subtitle, and optional lip-sync production |
 | Playbook | Active style playbook | Subtitle and replacement-text rules |
 
 ## Process
@@ -36,6 +36,8 @@ Use the approved translated script package, not raw machine output. Record which
 ### 3. Treat Lip Sync As Optional
 
 Only generate lip-sync assets for scenes and languages that actually need it. If the tool path is blocked, record that and keep the dub-audio path alive.
+
+Two lip-sync paths exist: local `lip_sync` (Wav2Lip, free, needs a GPU) and hosted `sync_lipsync` (sync-3 by default, paid per second, no GPU, handles close-ups, profile angles and multi-face shots via `active_speaker_detection`). Pick per shot, quote `sync_lipsync` with `dry_run` before the first paid render, and read the `sync-lipsync` skill before using it.
 
 ### 4. Use Metadata For Localization Truth
 
