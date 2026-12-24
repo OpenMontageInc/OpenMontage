@@ -79,8 +79,10 @@ def test_short_release_recovers_before_the_measurement_window(tmp_path, operatio
     assert _rms(samples, rate, 0.90, 1.0) > 0.9 * _rms(samples, rate, 0.05, 0.15)
 
 
-def test_full_mix_matches_independent_millisecond_ffmpeg_reference(tmp_path):
-    output, speech, music = _execute(tmp_path, "full_mix", {"attack_ms": 200, "release_ms": 500})
+def test_duck_matches_independent_millisecond_ffmpeg_reference(tmp_path):
+    # full_mix does not use a compressor; its envelope is measured in
+    # test_audio_mixer_ducking_level.py.
+    output, speech, music = _execute(tmp_path, "duck", {"attack_ms": 200, "release_ms": 500})
     reference = tmp_path / "reference.wav"
     # Explicit native sidechain inputs, with the requested millisecond values.
     graph = (

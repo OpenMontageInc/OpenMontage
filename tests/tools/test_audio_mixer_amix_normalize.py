@@ -52,8 +52,9 @@ def _build(monkeypatch, inputs):
     result = AudioMixer().execute(inputs)
     assert result.success, result.error
 
-    ffmpeg_cmds = [c for c in captured if c and c[0] == "ffmpeg"]
-    assert ffmpeg_cmds, "no ffmpeg command was built"
+    # Ducking also runs ffmpeg to find the speech; only the mix has a graph.
+    ffmpeg_cmds = [c for c in captured if c[0] == "ffmpeg" and "-filter_complex" in c]
+    assert ffmpeg_cmds, "no ffmpeg mix command was built"
     cmd = ffmpeg_cmds[0]
     return cmd[cmd.index("-filter_complex") + 1], cmd[cmd.index("-map") + 1]
 
@@ -97,7 +98,7 @@ def test_full_mix_without_ducking_amix_disables_normalize(tmp_path, monkeypatch)
 
 
 def test_full_mix_with_ducking_every_amix_disables_normalize(tmp_path, monkeypatch):
-    # speech amix, music amix, speech+music amix, +SFX amix
+    # The music is ducked before the mix, so a single amix joins every track.
     tracks = _stub_tracks(tmp_path, ["speech"] * 3 + ["music"] * 2 + ["sfx"])
     graph, _ = _build(
         monkeypatch,
@@ -108,7 +109,7 @@ def test_full_mix_with_ducking_every_amix_disables_normalize(tmp_path, monkeypat
             "output_path": str(tmp_path / "out.wav"),
         },
     )
-    _assert_all_amix_unnormalized(graph, 4)
+    _assert_all_amix_unnormalized(graph, 1)
 
 
 def test_duck_amix_disables_normalize(tmp_path, monkeypatch):

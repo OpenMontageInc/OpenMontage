@@ -8,6 +8,7 @@ not installed.
 from __future__ import annotations
 
 import math
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -24,9 +25,14 @@ from tools.base_tool import (
 )
 
 
+# amix ignores a late first timestamp, so filters that depend on time must count
+# samples to agree with it. Unrounded, the values can drift and drop samples.
+_NUMBER_SAMPLES = "asetpts='round(N/SR/TB)'"
+
+
 class AudioMixer(BaseTool):
     name = "audio_mixer"
-    version = "0.1.2"
+    version = "0.1.3"
     tier = ToolTier.CORE
     capability = "audio_processing"
     provider = "ffmpeg"
@@ -126,6 +132,11 @@ class AudioMixer(BaseTool):
                     "enabled": {"type": "boolean", "default": True},
                     "music_volume_during_speech": {
                         "type": "number", "minimum": 0, "maximum": 1.0, "default": 0.15,
+                        "description": (
+                            "full_mix: gain applied to the music while speech is "
+                            "present, on top of the track's own volume (0.15 is "
+                            "-16.5 dB). Music outside speech keeps its track volume."
+                        ),
                     },
                     "attack_ms": {"type": "number", "default": 200},
                     "release_ms": {"type": "number", "default": 500},
@@ -316,6 +327,81 @@ class AudioMixer(BaseTool):
         if delay_ms > 0:
             filters.append(f"adelay={delay_ms}:all=1")
 
+        return filters
+
+    def _speech_intervals(self, track: dict[str, Any]) -> list[tuple[float, float]]:
+        """Find where a speech track is audible, in seconds on the mix timeline."""
+        # Analyze without the delay, so a late track does not decode its silence.
+        chain = ",".join([
+            *self._track_filters({**track, "start_seconds": 0}),
+            "aresample=16000,asetnsamples=n=320:p=0",  # 20 ms windows
+            "astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=RMS_level",
+            "ametadata=print:key=lavfi.astats.Overall.RMS_level:file=-",
+        ])
+        output = self.run_command([
+            "ffmpeg", "-v", "error", "-i", track["path"],
+            "-map", "0:a:0", "-af", chain, "-f", "null", "-",
+        ]).stdout
+        levels = [
+            max(float(level), -120.0)
+            for level in re.findall(r"RMS_level=(-?(?:inf|[\d.]+))", output)
+        ]
+        if not levels:
+            return []
+        # The loudest level held for 0.1 s: a click is loud but too short.
+        held = [min(levels[i:i + 5]) for i in range(max(1, len(levels) - 4))]
+        voice = max(held)
+        if voice <= -60:
+            return []
+        # Quiet lines count as speech down to 35 dB below that level, or down
+        # to just above the background noise when there is more of it.
+        noise = sorted(levels)[len(levels) // 10]
+        threshold = max(voice - 35, min(noise + 6, voice - 26))
+
+        offset = max(0, int(track.get("start_seconds", 0) * 1000)) / 1000
+        intervals = []
+        start = None
+        for i, level in enumerate([*levels, -120.0]):
+            if level > threshold and start is None:
+                start = i
+            elif level <= threshold and start is not None:
+                intervals.append((offset + start * 0.02, offset + i * 0.02))
+                start = None
+        return intervals
+
+    @staticmethod
+    def _duck_filters(
+        intervals: list[tuple[float, float]], level: float, attack: float, release: float
+    ) -> list[str]:
+        """Build filters that hold music at ``level`` during the speech intervals.
+
+        The music reaches ``level`` as the speech starts and begins to recover
+        when it ends. Intervals too close together for a full recovery, or less
+        than 0.25 s apart, are joined so the music does not pump between words.
+        """
+        attack, release = max(attack, 0.001), max(release, 0.001)
+        joined: list[list[float]] = []
+        for start, end in sorted(intervals):
+            if joined and start - joined[-1][1] <= max(attack + release, 0.25):
+                joined[-1][1] = max(joined[-1][1], end)
+            else:
+                joined.append([start, end])
+        if not joined:
+            return []
+        # The volume is updated once per audio frame, so short frames keep the
+        # ramps smooth. FFmpeg rejects very long expressions, so each filter
+        # holds up to 50 dips and only runs over its own stretch of the mix.
+        filters = [_NUMBER_SAMPLES, "asetnsamples=n=64:p=0"]
+        for i in range(0, len(joined), 50):
+            group = joined[i:i + 50]
+            dips = "+".join(
+                f"clip(min((t-{start - attack:.3f})/{attack:.3f},({end + release:.3f}-t)/{release:.3f}),0,1)"
+                for start, end in group
+            )
+            filters.append(
+                f"volume='1-{1 - level:.4f}*({dips})':eval=frame:"
+                f"enable='between(t,{group[0][0] - attack:.3f},{group[-1][1] + release:.3f})'"
+            )
         return filters
 
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
@@ -596,6 +682,19 @@ class AudioMixer(BaseTool):
             if not Path(t["path"]).exists():
                 return ToolResult(success=False, error=f"Track not found: {t['path']}")
 
+        # Duck with a volume envelope computed from where the speech is. A
+        # sidechain compressor would make the depth follow the voice's level.
+        duck_enabled = ducking.get("enabled", True) if isinstance(ducking, dict) else bool(ducking)
+        duck_filters: list[str] = []
+        if duck_enabled and speech_tracks and music_tracks:
+            duck_params = ducking if isinstance(ducking, dict) else {}
+            duck_filters = self._duck_filters(
+                [interval for t in speech_tracks for interval in self._speech_intervals(t)],
+                level=duck_params.get("music_volume_during_speech", 0.15),
+                attack=duck_params.get("attack_ms", 200) / 1000,
+                release=duck_params.get("release_ms", 500) / 1000,
+            )
+
         # Build FFmpeg inputs and filter graph
         input_args = []
         filter_parts = []
@@ -603,15 +702,8 @@ class AudioMixer(BaseTool):
         for i, track in enumerate(all_tracks):
             input_args.extend(["-i", track["path"]])
             filters = self._track_filters(track)
-            if target is not None:
-                # When one stream ends before the others, FFmpeg can drop the
-                # rest of the ducked music at random. Keep every track open
-                # with silence; only the final atrim ends the mix.
-                filters.append("apad")
-                # On a track with no samples, apad emits frames with a missing
-                # timestamp, or a huge negative one after adelay. atrim never
-                # ends those and the other tracks go silent: number them.
-                filters.append("asetpts='if(gte(PTS,0),PTS,N/SR/TB)'")
+            if track in music_tracks:
+                filters.extend(duck_filters)
 
             if filters:
                 filter_chain = ",".join(filters)
@@ -619,93 +711,22 @@ class AudioMixer(BaseTool):
             else:
                 filter_parts.append(f"[{i}:a]acopy[a{i}]")
 
-        # If ducking is enabled and we have both speech and music, apply sidechain
-        duck_enabled = ducking.get("enabled", True) if isinstance(ducking, dict) else bool(ducking)
+        # normalize=0: amix's default normalize=1 divides every input by the
+        # input count, so N narration segments came out 20*log10(N) dB quiet and
+        # the music buried the voice. Each track stays at the level the caller set.
+        all_labels = "".join(f"[a{i}]" for i in range(len(all_tracks)))
+        filter_parts.append(
+            f"{all_labels}amix=inputs={len(all_tracks)}:duration=longest:dropout_transition=2:normalize=0[premix]"
+        )
 
-        if duck_enabled and speech_tracks and music_tracks:
-            # Build ONE speech stream, then split it into two independent
-            # branches: one feeds the sidechain compressor as the ducking key,
-            # the other is mixed into the final output. A filtergraph label may
-            # only be consumed once, so reusing the same speech label for both
-            # the sidechain key and the output mix is invalid on stricter ffmpeg
-            # builds (e.g. the Linux ffmpeg on CI). asplit makes the fork explicit.
-            speech_indices = list(range(len(speech_tracks)))
-            speech_labels = "".join(f"[a{i}]" for i in speech_indices)
-
-            # normalize=0 throughout the ducking graph: amix's default
-            # normalize=1 divides every input by the input count, so N narration
-            # segments came out 20*log10(N) dB quiet (-15.6 dB for 6 lines) and
-            # the music buried the voice. Segments are sequential, so summing is
-            # correct; music level is already set by volume + ducking.
-            if len(speech_tracks) > 1:
-                filter_parts.append(
-                    f"{speech_labels}amix=inputs={len(speech_tracks)}:duration=longest:normalize=0[speech_all]"
-                )
-            else:
-                filter_parts.append(f"[a{speech_indices[0]}]acopy[speech_all]")
-            filter_parts.append("[speech_all]asplit=2[speech_key][speech_out]")
-
-            # Mix music tracks together
-            music_start = len(speech_tracks)
-            music_indices = list(range(music_start, music_start + len(music_tracks)))
-            music_labels = "".join(f"[a{i}]" for i in music_indices)
-
-            if len(music_tracks) > 1:
-                filter_parts.append(
-                    f"{music_labels}amix=inputs={len(music_tracks)}:duration=longest:normalize=0[music_mix]"
-                )
-                music_in = "[music_mix]"
-            else:
-                music_in = f"[a{music_indices[0]}]"
-
-            # Apply sidechain ducking — music is compressed, [speech_key] is the key
-            duck_params = ducking if isinstance(ducking, dict) else {}
-            # FFmpeg sidechaincompress accepts milliseconds, like this API.
-            attack = duck_params.get("attack_ms", 200)
-            release = duck_params.get("release_ms", 500)
-            music_vol = duck_params.get("music_volume_during_speech", 0.15)
-
-            # Length of the music branch: each track ends at its start offset
-            # plus its own duration (volume and fades don't change length).
-            ends = [self._probe_seconds(t["path"]) for t in music_tracks]
-            music_seconds = None if None in ends else max(
-                float(t.get("start_seconds", 0)) + d for t, d in zip(music_tracks, ends)
-            )
-            filter_parts.append(
-                self._sidechain(music_in, "[speech_key]", "[ducked_music]", attack, release, music_seconds)
-                + f";[ducked_music]volume={music_vol * 3}[music_out]"
-            )
-
-            # Final mix: the other speech branch + ducked music
-            mix_label = "[speech_out][music_out]amix=inputs=2:duration=longest:normalize=0[premix]"
-
-            # Add SFX if present
-            sfx_start = len(speech_tracks) + len(music_tracks)
-            if sfx_tracks:
-                sfx_labels = "".join(f"[a{i}]" for i in range(sfx_start, sfx_start + len(sfx_tracks)))
-                filter_parts.append(mix_label.replace("[premix]", "[pressfx]"))
-                filter_parts.append(
-                    f"[pressfx]{sfx_labels}amix=inputs={1 + len(sfx_tracks)}:duration=longest:normalize=0[premix]"
-                )
-            else:
-                filter_parts.append(mix_label)
-
-        else:
-            # No ducking: simple amix of all tracks. normalize=0 for the same
-            # reason as above — each track stays at the level the caller set.
-            all_labels = "".join(f"[a{i}]" for i in range(len(all_tracks)))
-            filter_parts.append(
-                f"{all_labels}amix=inputs={len(all_tracks)}:duration=longest:dropout_transition=2:normalize=0[premix]"
-            )
-
-        # A ducked music stream is gated by the speech sidechain, so its tail
-        # can disappear when narration ends. If the caller knows the video
-        # duration, make that the authoritative mix length before loudness
-        # normalization: apad extends short audio and atrim caps long audio.
+        # If the caller knows the video duration, make that the authoritative
+        # mix length before loudness normalization: apad extends short audio
+        # and atrim caps long audio. A first track with no samples leaves the
+        # premix without usable timestamps, so number its samples first.
         premix_label = "premix"
         if target is not None:
             filter_parts.append(
-                f"[premix]apad,atrim=duration={target},"
+                f"[premix]{_NUMBER_SAMPLES},apad,atrim=duration={target},"
                 "asetpts=PTS-STARTPTS[premix_duration]"
             )
             premix_label = "premix_duration"
