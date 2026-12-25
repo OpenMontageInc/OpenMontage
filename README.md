@@ -240,6 +240,7 @@ This repo is built for agentic operation. If you're an OpenClaw-style agent, her
 # Image + video gateway:
 FAL_KEY=your-key               # FLUX images + Google Veo, Kling, MiniMax video + Recraft images
 ATLASCLOUD_API_KEY=your-key    # Atlas Cloud — Seedream/Nano Banana/GPT Image + Kling/Seedance/Hailuo video
+WONDERCRAFT_API_KEY=your-key   # Wondercraft: video, images, music, sound effects (paid plan with API access)
 
 # Kling official direct API:
 KLING_API_KEY=your-key         # Official Kling video, image, TTS, avatar, lip sync
@@ -508,6 +509,7 @@ Each tool declares which Layer 3 skills it relies on. The agent reads Layer 1 to
 | **Higgsfield** | Cloud API | Multi-model orchestrator with Soul ID for character consistency |
 | **MiniMax / H3** | Cloud API | Cost-effective generation, including text, image, and reference-driven H3 workflows |
 | **HeyGen** | Cloud API | Multi-model gateway |
+| **Wondercraft** | Cloud API | Gemini Omni Flash, Kling, Seedance and MiniMax on one credit balance; price shown before each start |
 | **WAN 2.1 / 2.2** | Local GPU | Free local variants plus accelerated ComfyUI workflows |
 | **Hunyuan** | Local GPU | Free, high quality |
 | **CogVideo** | Local GPU | Free, 2B and 5B variants |
@@ -532,6 +534,7 @@ Each tool declares which Layer 3 skills it relies on. The agent reads Layer 1 to
 | **Atlas Cloud** | Cloud API | Unified access to multiple image-generation model families |
 | **Recraft** | Cloud API | Design-focused generation |
 | **Kling Official** | Cloud API | Official direct API for Kling image generation and reference workflows |
+| **Wondercraft** | Cloud API | Image generation and edits; price in credits shown before each start |
 | **Local Diffusion** | Local GPU | Stable Diffusion, free |
 | **Pexels** | Stock | Free stock images |
 | **Pixabay** | Stock | Free stock images |
@@ -565,6 +568,7 @@ Each tool declares which Layer 3 skills it relies on. The agent reads Layer 1 to
 | **Suno AI** | Cloud API | Full song generation with vocals, lyrics, any genre. Up to 8 minutes. |
 | **ElevenLabs Music** | Cloud API | AI music generation |
 | **ElevenLabs SFX** | Cloud API | Sound effect generation |
+| **Wondercraft** | Cloud API | Music and sound effects; price in credits shown before each start |
 
 **Post-Production (always available, always free):**
 
