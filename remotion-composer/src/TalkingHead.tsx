@@ -1,11 +1,13 @@
 import {
   AbsoluteFill,
+  CalculateMetadataFunction,
   OffthreadVideo,
   Sequence,
   interpolate,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { getVideoMetadata } from "@remotion/media-utils";
 import { CaptionOverlay, CaptionProps, WordCaption } from "./components/CaptionOverlay";
 import { resolveAsset } from "./lib/resolveAsset";
 import { TextCard } from "./components/TextCard";
@@ -309,7 +311,72 @@ export interface TalkingHeadProps {
   // Pass "" for CJK captions (no inter-word spacing); defaults to " ".
   captionWordSeparator?: string;
   captionProps?: CaptionProps; // extra CaptionOverlay props, applied last
+  durationInFrames?: number;
+  fps?: number;
+  width?: number;
+  height?: number;
 }
+
+const DEFAULT_TALKING_HEAD_FPS = 30;
+const DEFAULT_TALKING_HEAD_WIDTH = 1920;
+const DEFAULT_TALKING_HEAD_HEIGHT = 1080;
+
+function positiveIntOr(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 1
+    ? Math.floor(value)
+    : fallback;
+}
+
+export const calculateTalkingHeadMetadata: CalculateMetadataFunction<
+  TalkingHeadProps
+> = async ({ props }) => {
+  const fps = positiveIntOr(props.fps, DEFAULT_TALKING_HEAD_FPS);
+  const width = positiveIntOr(props.width, DEFAULT_TALKING_HEAD_WIDTH);
+  const height = positiveIntOr(props.height, DEFAULT_TALKING_HEAD_HEIGHT);
+
+  if (
+    typeof props.durationInFrames === "number" &&
+    Number.isFinite(props.durationInFrames) &&
+    props.durationInFrames >= 1
+  ) {
+    return {
+      durationInFrames: Math.floor(props.durationInFrames),
+      fps,
+      width,
+      height,
+    };
+  }
+
+  if (props.videoSrc) {
+    try {
+      const meta = await getVideoMetadata(resolveAsset(props.videoSrc));
+      return {
+        durationInFrames: Math.max(1, Math.floor(meta.durationInSeconds * fps)),
+        fps,
+        width: positiveIntOr(meta.width, width),
+        height: positiveIntOr(meta.height, height),
+      };
+    } catch {
+      // Fall through to caption-derived or 60s default metadata.
+    }
+  }
+
+  const lastCaptionEndMs =
+    Array.isArray(props.captions) && props.captions.length > 0
+      ? Math.max(...props.captions.map((c) => c.endMs || 0))
+      : 0;
+  const fallbackFrames =
+    lastCaptionEndMs > 0
+      ? Math.max(fps, Math.ceil((lastCaptionEndMs / 1000) * fps))
+      : fps * 60;
+
+  return {
+    durationInFrames: fallbackFrames,
+    fps,
+    width,
+    height,
+  };
+};
 
 export const TalkingHead: React.FC<TalkingHeadProps> = ({
   videoSrc,
@@ -324,13 +391,14 @@ export const TalkingHead: React.FC<TalkingHeadProps> = ({
   captionWordSeparator,
   captionProps,
 }) => {
-  const { fps } = useVideoConfig();
+  const { fps, durationInFrames } = useVideoConfig();
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#000" }}>
       {/* Layer 1: Video background */}
       <OffthreadVideo
         src={resolveAsset(videoSrc)}
+        endAt={durationInFrames}
         style={{ width: "100%", height: "100%", objectFit: "cover" }}
       />
 

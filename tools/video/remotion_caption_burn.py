@@ -46,6 +46,7 @@ from tools.base_tool import (
     Determinism,
     ExecutionMode,
     ResourceProfile,
+    ToolCommandError,
     ToolResult,
     ToolStability,
     ToolTier,
@@ -439,6 +440,107 @@ class RemotionCaptionBurn(BaseTool):
     #  Remotion render
     # ------------------------------------------------------------------ #
 
+    @staticmethod
+    def _parse_frame_rate(raw: Any) -> float | None:
+        """Parse an ffprobe rational or numeric frame rate (e.g. '25/1', '30000/1001')."""
+        if raw is None:
+            return None
+        text = str(raw).strip()
+        if not text or text in {"0/0", "N/A"}:
+            return None
+        try:
+            if "/" in text:
+                num_s, den_s = text.split("/", 1)
+                num, den = float(num_s), float(den_s)
+                if den <= 0:
+                    return None
+                rate = num / den
+            else:
+                rate = float(text)
+        except ValueError:
+            return None
+        if not math.isfinite(rate) or rate < 1.0 or rate > 240.0:
+            return None
+        return rate
+
+    def _probe_video_render_spec(
+        self, input_path: str
+    ) -> tuple[float, int, int, int, int]:
+        """Probe playable video duration, render FPS, frame count, and dimensions.
+
+        Clamps container duration against the video stream's own duration and
+        decoded frame count so muxed clips whose audio outlasts the video
+        stream (or non-30fps clips such as 25fps stock footage) never ask
+        Remotion's compositor to seek past the last video frame (#433).
+        """
+        dur_cmd = [
+            "ffprobe", "-v", "error",
+            "-show_entries", "format=duration",
+            "-of", "csv=p=0",
+            input_path,
+        ]
+        dur_out = (self.run_command(dur_cmd).stdout or "").strip()
+        format_duration_s = float(dur_out.split("\n")[0])
+
+        dim_cmd = [
+            "ffprobe", "-v", "error",
+            "-select_streams", "v:0",
+            "-show_entries", "stream=width,height",
+            "-of", "csv=p=0:s=x",
+            input_path,
+        ]
+        dim_parts = (self.run_command(dim_cmd).stdout or "").strip().split("x")
+        width = int(dim_parts[0])
+        height = int(dim_parts[1])
+
+        stream_fps: float | None = None
+        stream_duration_s: float | None = None
+        nb_frames: int | None = None
+        try:
+            stream_cmd = [
+                "ffprobe", "-v", "error",
+                "-select_streams", "v:0",
+                "-show_entries", "stream=duration,avg_frame_rate,r_frame_rate,nb_frames",
+                "-of", "json",
+                input_path,
+            ]
+            raw_json = (self.run_command(stream_cmd).stdout or "").strip()
+            if raw_json:
+                streams = json.loads(raw_json).get("streams") or []
+                if streams and isinstance(streams[0], dict):
+                    s0 = streams[0]
+                    stream_fps = (
+                        self._parse_frame_rate(s0.get("avg_frame_rate"))
+                        or self._parse_frame_rate(s0.get("r_frame_rate"))
+                    )
+                    raw_sd = s0.get("duration")
+                    if raw_sd not in (None, "", "N/A"):
+                        sd_val = float(raw_sd)
+                        if math.isfinite(sd_val) and sd_val > 0:
+                            stream_duration_s = sd_val
+                    raw_nbf = s0.get("nb_frames")
+                    if raw_nbf not in (None, "", "N/A"):
+                        nbf_val = int(raw_nbf)
+                        if nbf_val > 0:
+                            nb_frames = nbf_val
+        except Exception:
+            pass
+
+        render_fps = max(1, round(stream_fps)) if stream_fps else 30
+        playable_s = format_duration_s
+        if stream_duration_s is not None:
+            playable_s = min(playable_s, stream_duration_s)
+        if nb_frames is not None and stream_fps:
+            playable_s = min(playable_s, nb_frames / stream_fps)
+
+        total_frames = max(1, math.floor(round(playable_s * render_fps, 6)))
+        if nb_frames is not None and stream_fps and nb_frames >= 1:
+            last_source_pts = (nb_frames - 1) / stream_fps
+            while total_frames > 1 and (total_frames - 1) / render_fps > last_source_pts + 1e-6:
+                total_frames -= 1
+
+        return playable_s, render_fps, total_frames, width, height
+
     def _render_remotion(
         self,
         input_path: str,
@@ -455,30 +557,9 @@ class RemotionCaptionBurn(BaseTool):
         if root is None:
             return ToolResult(success=False, error="Remotion root not found")
 
-        # Get video duration in frames
-        dur_cmd = [
-            "ffprobe", "-v", "error",
-            "-show_entries", "format=duration",
-            "-of", "csv=p=0",
-            input_path,
-        ]
-        dur_result = self.run_command(dur_cmd)
-        dur_out = dur_result.stdout
-        duration_s = float(dur_out.strip().split("\n")[0])
-        total_frames = math.ceil(duration_s * 30)
-
-        # Detect video dimensions
-        dim_cmd = [
-            "ffprobe", "-v", "error",
-            "-select_streams", "v:0",
-            "-show_entries", "stream=width,height",
-            "-of", "csv=p=0:s=x",
-            input_path,
-        ]
-        dim_result = self.run_command(dim_cmd)
-        dim_parts = dim_result.stdout.strip().split("x")
-        width = int(dim_parts[0])
-        height = int(dim_parts[1])
+        duration_s, render_fps, total_frames, width, height = (
+            self._probe_video_render_spec(input_path)
+        )
 
         # Copy video to Remotion public folder
         pub_dir = root / "public" / "talking-head"
@@ -495,6 +576,10 @@ class RemotionCaptionBurn(BaseTool):
             "wordsPerPage": words_per_page,
             "fontSize": font_size,
             "highlightColor": highlight_color,
+            "durationInFrames": total_frames,
+            "fps": render_fps,
+            "width": width,
+            "height": height,
             **({"captionProps": caption_props} if caption_props else {}),
         }
         separator = self._caption_word_separator(thai)
@@ -512,12 +597,22 @@ class RemotionCaptionBurn(BaseTool):
             npx_bin, "remotion", "render",
             "TalkingHead",
             f"--props={props_file.relative_to(root)}",
-            f"--width={width}", f"--height={height}", "--fps=30",
+            f"--width={width}", f"--height={height}", f"--fps={render_fps}",
             f"--frames=0-{total_frames - 1}",
             "--codec=h264", "--crf=18",
             f"--output={str(Path(output_path).resolve())}",
         ]
-        self.run_command(render_cmd, cwd=str(root))
+        try:
+            self.run_command(render_cmd, cwd=str(root))
+        except ToolCommandError as exc:
+            # Multi-worker compositor frame-extraction race in Remotion 4.0.x (#433):
+            # retry once single-threaded before propagating the failure.
+            if "No frame found" in str(exc) and not any(
+                arg.startswith("--concurrency") for arg in render_cmd
+            ):
+                self.run_command([*render_cmd, "--concurrency=1"], cwd=str(root))
+            else:
+                raise
 
         if not Path(output_path).exists():
             return ToolResult(success=False, error="Remotion render produced no output")
@@ -528,6 +623,7 @@ class RemotionCaptionBurn(BaseTool):
                 "method": "remotion",
                 "output": output_path,
                 "duration_seconds": round(duration_s, 2),
+                "fps": render_fps,
                 "total_frames": total_frames,
                 "caption_count": len(captions),
                 "overlay_count": len(overlays or []),
