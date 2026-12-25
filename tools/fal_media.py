@@ -32,6 +32,30 @@ CONTRACTS = json.loads(
 )
 
 
+# Media inputs that video_selector or its providers accept but fal contracts name differently,
+# mapped to what to send instead. Dropping one would submit a paid job without
+# the media the caller supplied, so build_request rejects them.
+MEDIA_ALIASES = {
+    "reference_image_path": "image_path (first frame) or reference_image_urls",
+    "reference_image_paths": "reference_image_urls",
+    "reference_image_url": "image_url (first frame) or reference_image_urls",
+    "reference_video_path": "reference_video_urls",
+    "reference_video_paths": "reference_video_urls",
+    "reference_video_url": "reference_video_urls",
+    "reference_audio_paths": "reference_audio_urls",
+    "last_image_url": "end_image_url",
+    "last_image_path": "end_image_url",
+    "end_image_path": "end_image_url",
+    "video_url": "a route that takes a source video",
+    "video_path": "a source video URL",
+    "image_list": "reference_image_urls",
+    "video_list": "reference_video_urls",
+    "element_list": "reference_image_urls",
+    "refers": "reference_image_urls, reference_video_urls or reference_audio_urls",
+    "video_clips": "reference_video_urls or video_urls",
+}
+
+
 class FalMedia(BaseTool):
     provider = "fal.ai"
     runtime = ToolRuntime.API
@@ -214,11 +238,13 @@ class FalMedia(BaseTool):
         for key in (
             "image_url",
             "image_urls",
+            "end_image_url",
             "mask_url",
             "reference_image_urls",
             "reference_video_urls",
             "reference_audio_urls",
             "target_audio_url",
+            "video_urls",
         ):
             if (
                 inputs.get(key)
@@ -229,6 +255,11 @@ class FalMedia(BaseTool):
                 )
             ):
                 raise ValueError(f"{endpoint} does not accept {key}")
+        for key, replacement in MEDIA_ALIASES.items():
+            if inputs.get(key) and key not in props:
+                raise ValueError(
+                    f"{endpoint} does not accept {key}; use {replacement} if the route supports it"
+                )
         Draft202012Validator(schema).validate(payload)
         if payload.get("mask_url") and len(payload.get("reference_image_urls", [])) > 3:
             raise ValueError(

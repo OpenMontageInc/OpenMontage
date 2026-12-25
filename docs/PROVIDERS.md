@@ -160,6 +160,7 @@ speculative model strings.
 | **Seedance 2.5** | Volcengine `seedance_ark` model variant `2.5` | `seedance_video` model version `2.5` | `runway_video` model `seedance2_5` | `ByteDance2TextToVideoNode` (hosted, paid credits) | Not available as local weights |
 | **MiniMax H3** | `minimax_video` model `MiniMax-H3` | `minimax_fal_video` (`hailuo-03`) | `runway_video` model `hailuo3` | `MinimaxHailuo03TextToVideoNode` (hosted, paid credits) | Supported with official open weights and an exported API workflow |
 | **HappyWan** | Alibaba Model Studio (`happywan`, `happywan-prime`); no direct adapter yet | `happywan_fal_video` (T2V, I2V with optional last frame, references incl. video/audio; 2–45 s, native audio) | Not offered | Not offered | Not available as local weights |
+| **Muse Video 2** | Meta; no direct API adapter | `muse_video_fal` (T2V, I2V first frame, references with `@Image`/`@Audio`, video-to-video edits; 4–30 s, 720p) | Not offered | Not offered | Not available as local weights |
 | **Pika H3 Flex** | Pika API `pika_video` model `pika-h3-flex` | Not offered | Not offered | Not offered | Open-weight LoRA adapters on Hugging Face for a MiniMax H3 ComfyUI graph via `comfyui_video` custom workflows (community path, unverified) |
 
 ComfyUI Partner Nodes run inside the ComfyUI graph but call hosted services;
@@ -382,7 +383,7 @@ reference-image inputs are normalized to the provider's `images` array.
 
 **Tools unlocked:** `flux_image`, `recraft_image`, `seedream_image`,
 `kling_video`, `veo_video`, `seedance_video`, `gemini_omni_fal`,
-`minimax_fal_video`, `happywan_fal_video`, `fal_elevenlabs_tts`, `fal_elevenlabs_music`
+`minimax_fal_video`, `happywan_fal_video`, `muse_video_fal`, `fal_elevenlabs_tts`, `fal_elevenlabs_music`
 **Env var:** `FAL_KEY`
 
 #### Setup
@@ -417,6 +418,7 @@ No subscription — pure pay-as-you-go, no minimum spend.
 | MiniMax H3 (`hailuo-03`) | endpoint-dependent | 4–15 seconds |
 | HappyWan (`happywan_fal_video`) | $0.05 / $0.10 / $0.20 per sec at 480p / 720p / 1080p, plus reference video seconds in `reference_to_video` at the same rate | 5–20 seconds |
 | HappyWan Prime | $0.068 / $0.14 / $0.28 per sec at 480p / 720p / 1080p, plus reference video at $0.0408 / $0.084 / $0.168 per sec | 3.5–15 seconds |
+| Muse Video 2 (`muse_video_fal`) | $0.08 per sec of output at 720p; `video_to_video` also bills each second of input video at $0.08 (checked 2026-12-24) | 12.5 seconds |
 | Veo 3 | $0.40/sec | 2.5 seconds |
 | WAN 2.5 | $0.05/sec | 20 seconds |
 

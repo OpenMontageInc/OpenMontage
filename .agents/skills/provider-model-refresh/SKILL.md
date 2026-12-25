@@ -25,6 +25,7 @@ model must fail rather than silently substitute a different model.
 | Ideogram 4.5 / Precise Edit | ideogram_image | ideogram_fal_image |
 | Wan 3.0 | — | wan_fal_video, wan_atlas_video, wan_replicate_video |
 | HappyWan / HappyWan Prime | — | happywan_fal_video |
+| Muse Video 2 (Meta) | — | muse_video_fal |
 | H3 Max | — | h3_max_video (fal) |
 | Kling O3 video (Standard / Pro / 4K) | kling_official_video is separate | kling_o3_fal_video |
 | Kling Image O3 | kling_official_image is separate | kling_o3_fal_image |
@@ -87,6 +88,21 @@ controls, higher price). All three operations take `duration` 2–45 (or null),
 `end_image_url`; `reference_to_video` takes `reference_image_urls`,
 `reference_video_urls` and `reference_audio_urls`. fal bills per output second
 by resolution, and `reference_to_video` also bills each second of reference video; launch discounts are temporary, so quote before production.
+
+Muse Video 2 is Meta's video model on fal: select `muse_video_fal` with
+model `muse-video-2`. Every operation is 720p only, `duration` 4–30 (integer,
+default 5), and no audio toggle. `image_to_video` uses `image_url`/`image_path`
+as the first frame; omit `aspect_ratio` to match the image.
+`reference_to_video` takes up to 20 `reference_image_urls` and 5
+`reference_audio_urls`, named `@Image1`, `@Audio1`, ... in the prompt in send
+order; put dialogue in quotes with the speaker. `video_to_video` edits
+`video_urls` (1–5 clips, each at least 4 s, 30 s in total, called `@Video1`, ...);
+whole-clip changes such as weather, time of day or outfits work best. Through
+`video_selector`, use operation `video_edit` with `video_url` for one clip. Pass
+reference and video URLs directly; local paths are accepted only for the
+image_to_video first frame, and other local or last-frame inputs are rejected.
+fal lists $0.08 per output second (2026-12-24), and `video_to_video` also bills
+each input second at $0.08; quote before production.
 
 Kling O3 on fal exposes five video modes on each of `kling-o3-standard`,
 `kling-o3-pro`, and `kling-o3-4k`: `text_to_video`, `image_to_video`,

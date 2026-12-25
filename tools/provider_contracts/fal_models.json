@@ -8345,5 +8345,234 @@
     },
     "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=bria/fibo-2/edit",
     "verified_on": "2026-10-23"
+  },
+  "meta/muse-video-2/text-to-video": {
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "duration": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 30,
+          "default": 5
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "default": "16:9"
+        },
+        "resolution": {
+          "const": "720p",
+          "type": "string",
+          "enum": [
+            "720p"
+          ],
+          "default": "720p"
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32000
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "additionalProperties": false
+    },
+    "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=meta/muse-video-2/text-to-video",
+    "verified_on": "2026-12-25"
+  },
+  "meta/muse-video-2/image-to-video": {
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "image_url": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 30,
+          "default": 5
+        },
+        "aspect_ratio": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "16:9",
+                "9:16",
+                "1:1",
+                "4:3",
+                "3:4",
+                "21:9"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resolution": {
+          "const": "720p",
+          "type": "string",
+          "enum": [
+            "720p"
+          ],
+          "default": "720p"
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 31964
+        }
+      },
+      "required": [
+        "prompt",
+        "image_url"
+      ],
+      "additionalProperties": false
+    },
+    "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=meta/muse-video-2/image-to-video",
+    "verified_on": "2026-12-25"
+  },
+  "meta/muse-video-2/reference-to-video": {
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "reference_image_urls": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string"
+          }
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 30,
+          "default": 5
+        },
+        "resolution": {
+          "const": "720p",
+          "type": "string",
+          "enum": [
+            "720p"
+          ],
+          "default": "720p"
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "default": "16:9"
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32000
+        },
+        "reference_audio_urls": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "additionalProperties": false
+    },
+    "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=meta/muse-video-2/reference-to-video",
+    "verified_on": "2026-12-25"
+  },
+  "meta/muse-video-2/video-to-video": {
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "reference_image_urls": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string"
+          }
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 30,
+          "default": 5
+        },
+        "video_urls": {
+          "type": "array",
+          "maxItems": 5,
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "resolution": {
+          "const": "720p",
+          "type": "string",
+          "enum": [
+            "720p"
+          ],
+          "default": "720p"
+        },
+        "aspect_ratio": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "16:9",
+                "9:16",
+                "1:1",
+                "4:3",
+                "3:4",
+                "21:9"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32000
+        },
+        "reference_audio_urls": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "prompt",
+        "video_urls"
+      ],
+      "additionalProperties": false
+    },
+    "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=meta/muse-video-2/video-to-video",
+    "verified_on": "2026-12-25"
   }
 }

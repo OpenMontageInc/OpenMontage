@@ -443,6 +443,10 @@ class VideoSelector(BaseTool):
                     return ToolResult(
                         success=False, error=f"Failed to upload reference image: {e}"
                     )
+                # The upload replaces the path, so a provider that still sees
+                # both keys knows the caller supplied two different images.
+                if "reference_image_path" not in tool_props:
+                    del adapted["reference_image_path"]
 
         result = tool.execute(adapted)
         if result.success:
