@@ -153,39 +153,121 @@ def test_build_jianying_draft_and_execute(tmp_path, monkeypatch):
     assert (draft_root / "root_meta_info.json").exists()
 
 
-def test_execute_with_manifest_file(tmp_path, monkeypatch):
-    pytest.importorskip("pyJianYingDraft")
-    draft_root = tmp_path / "jianying_projects"
+@pytest.fixture
+def clip_image(tmp_path):
+    # Valid, synthetic 1x1 PNG: no external media.
+    import base64
+
+    path = tmp_path / "clip.png"
+    path.write_bytes(base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII="
+    ))
+    return str(path)
+
+
+@pytest.mark.parametrize("manifest_data", [
+    {},
+    {"clips": []},
+    {"scenes": [{"media": "scene.png"}]},
+    {"cuts": [{"media": "scene.png"}]},
+])
+def test_manifest_without_primary_media_fails(tmp_path, monkeypatch, manifest_data):
+    draft_root = tmp_path / "drafts"
     draft_root.mkdir()
     monkeypatch.setenv("JIANYING_DRAFTS_PATH", str(draft_root))
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"draft_name": "Empty", **manifest_data}))
+    result = JianYingDraftExport().execute({"manifest_path": str(manifest)})
+    assert not result.success
+    assert "at least one clip, voiceover, or BGM" in result.error
+    assert not list(draft_root.iterdir())
 
-    manifest_file = tmp_path / "manifest.json"
-    manifest_file.write_text(
-        json.dumps(
-            {
-                "draft_name": "Manifest_Project",
-                "clips": [],
-                "width": 1080,
-                "height": 1920,
-            }
-        ),
-        encoding="utf-8",
-    )
 
-    tool = JianYingDraftExport()
-    result = tool.execute({"manifest_path": str(manifest_file)})
-
-    assert result.success is True
+def test_execute_with_manifest_file(tmp_path, monkeypatch, clip_image):
+    pytest.importorskip("pyJianYingDraft")
+    draft_root = tmp_path / "drafts"
+    draft_root.mkdir()
+    monkeypatch.setenv("JIANYING_DRAFTS_PATH", str(draft_root))
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "draft_name": "Manifest_Project", "clips": [clip_image],
+        "width": 1080, "height": 1920,
+    }))
+    result = JianYingDraftExport().execute({"manifest_path": str(manifest)})
+    assert result.success
     assert result.data["draft_name"] == "Manifest_Project"
+    assert result.data["clips_count"] == 1
     assert (draft_root / "Manifest_Project").exists()
 
 
-def test_existing_draft_is_not_overwritten(tmp_path):
+def test_empty_direct_export_preserves_existing_draft(tmp_path):
+    draft = tmp_path / "Existing"
+    draft.mkdir()
+    (draft / "marker").write_bytes(b"old draft")
+    with pytest.raises(ValueError, match="at least one clip"):
+        build_jianying_draft("Existing", [], draft_root=tmp_path, backup_existing=True)
+    assert (draft / "marker").read_bytes() == b"old draft"
+    assert list(tmp_path.iterdir()) == [draft]
+
+
+@pytest.mark.parametrize("role", ["voiceover", "bgm"])
+def test_audio_only_export(tmp_path, role):
+    import wave
+
+    pytest.importorskip("pyJianYingDraft")
+    audio = tmp_path / "silent.wav"
+    with wave.open(str(audio), "wb") as wav:
+        wav.setparams((1, 2, 8000, 8000, "NONE", "not compressed"))
+        wav.writeframes(b"\0\0" * 8000)
+    draft_root = tmp_path / "drafts"
+    draft_root.mkdir()
+    result = build_jianying_draft("AudioOnly", [], draft_root=draft_root,
+                                  **{role: str(audio)})
+    assert result["total_duration_sec"] == 1.0
+    assert result["clips_count"] == 0
+    assert result[f"has_{role}"]
+    proj = json.loads((draft_root / "AudioOnly" / "draft_content.json").read_text())
+    audio_tracks = [t for t in proj["tracks"] if t["type"] == "audio"]
+    assert len(audio_tracks) == 1
+    assert len(audio_tracks[0]["segments"]) == 1
+
+
+def test_transitions_report_actual_skips(tmp_path, monkeypatch, clip_image):
+    sdk = pytest.importorskip("pyJianYingDraft")
+    original = sdk.VideoSegment.add_transition
+
+    def add_transition(self, transition_type, **kwargs):
+        if transition_type is sdk.TransitionType.闪白:
+            raise ValueError("injected transition error")
+        return original(self, transition_type, **kwargs)
+
+    monkeypatch.setattr(sdk.VideoSegment, "add_transition", add_transition)
+    result = build_jianying_draft("Transitions", [
+        {"path": clip_image, "transition": "dissolve"},
+        {"path": clip_image, "transition": "fade"},
+        {"path": clip_image, "transition": "fade_white"},
+        {"path": clip_image, "transition": "crossfade"},
+    ], draft_root=tmp_path)
+    assert result["skipped_transitions"] == [
+        {"clip_index": 1, "transition": "fade", "reason": "unsupported transition"},
+        {"clip_index": 2, "transition": "fade_white", "reason": "SDK rejected transition: injected transition error"},
+        {"clip_index": 3, "transition": "crossfade", "reason": "no following clip"},
+    ]
+    proj = json.loads((tmp_path / "Transitions" / "draft_content.json").read_text())
+    assert len(proj["materials"]["transitions"]) == 1
+    segments = next(t["segments"] for t in proj["tracks"] if t["type"] == "video")
+    transition_id = proj["materials"]["transitions"][0]["id"]
+    assert transition_id in segments[0]["extra_material_refs"]
+    assert all(transition_id not in s["extra_material_refs"] for s in segments[1:])
+
+
+
+def test_existing_draft_is_not_overwritten(tmp_path, clip_image):
     draft = tmp_path / "Existing"
     draft.mkdir()
     (draft / "manual.txt").write_text("keep me")
     with pytest.raises(FileExistsError):
-        build_jianying_draft("Existing", [], draft_root=tmp_path)
+        build_jianying_draft("Existing", [clip_image], draft_root=tmp_path)
     assert (draft / "manual.txt").read_text() == "keep me"
 
 
@@ -214,18 +296,18 @@ def test_draft_name_cannot_escape_root(tmp_path, name):
         build_jianying_draft(name, [], draft_root=tmp_path)
 
 
-def test_backup_existing_preserves_old_project(tmp_path):
+def test_backup_existing_preserves_old_project(tmp_path, clip_image):
     pytest.importorskip("pyJianYingDraft")
     draft = tmp_path / "Existing"
     draft.mkdir()
     (draft / "manual.txt").write_text("keep me")
-    result = build_jianying_draft("Existing", [], draft_root=tmp_path, backup_existing=True, auto_register=False)
+    result = build_jianying_draft("Existing", [clip_image], draft_root=tmp_path, backup_existing=True, auto_register=False)
     assert (Path(result["backup_path"]) / "manual.txt").read_text() == "keep me"
     assert draft.is_dir()
 
 
 @pytest.mark.parametrize("explicit", [False, True])
-def test_missing_drafts_directory_is_not_created(tmp_path, monkeypatch, explicit):
+def test_missing_drafts_directory_is_not_created(tmp_path, monkeypatch, explicit, clip_image):
     import tools.video.jianying_draft as jd
 
     missing = tmp_path / "missing-root"
@@ -234,11 +316,11 @@ def test_missing_drafts_directory_is_not_created(tmp_path, monkeypatch, explicit
     if explicit:
         monkeypatch.setenv("JIANYING_DRAFTS_PATH", str(missing))
         with pytest.raises(FileNotFoundError, match="Configured JianYing"):
-            jd.build_jianying_draft("Missing", [])
+            jd.build_jianying_draft("Missing", [clip_image])
     else:
         monkeypatch.delenv("JIANYING_DRAFTS_PATH", raising=False)
         with pytest.raises(FileNotFoundError, match="JIANYING_DRAFTS_PATH"):
-            jd.build_jianying_draft("Missing", [])
+            jd.build_jianying_draft("Missing", [clip_image])
     assert not missing.exists()
 
 
@@ -276,7 +358,7 @@ def test_index_failure_preserves_old_bytes(tmp_path, monkeypatch, failure):
 
 
 @pytest.mark.parametrize("failure", ["sdk", "install", "concurrent"])
-def test_failed_replacement_preserves_prior_project(tmp_path, monkeypatch, failure):
+def test_failed_replacement_preserves_prior_project(tmp_path, monkeypatch, failure, clip_image):
     import tools.video.jianying_draft as jd
 
     sdk = pytest.importorskip("pyJianYingDraft")
@@ -304,7 +386,7 @@ def test_failed_replacement_preserves_prior_project(tmp_path, monkeypatch, failu
     else:
         monkeypatch.setattr(Path, "rename", fail_install)
     with pytest.raises((RuntimeError, OSError), match="injected") as raised:
-        jd.build_jianying_draft("Original", [], draft_root=tmp_path, backup_existing=True)
+        jd.build_jianying_draft("Original", [clip_image], draft_root=tmp_path, backup_existing=True)
 
     backups = list(tmp_path.glob("Original.backup-*"))
     if failure == "concurrent":
@@ -320,7 +402,7 @@ def test_failed_replacement_preserves_prior_project(tmp_path, monkeypatch, failu
 
 
 @pytest.mark.parametrize("broken", [True, False])
-def test_existing_symlink_is_not_replaced(tmp_path, broken):
+def test_existing_symlink_is_not_replaced(tmp_path, broken, clip_image):
     outside = tmp_path / "outside"
     root = tmp_path / "drafts"
     root.mkdir()
@@ -329,7 +411,7 @@ def test_existing_symlink_is_not_replaced(tmp_path, broken):
     alias = root / "Alias"
     alias.symlink_to(outside, target_is_directory=True)
     with pytest.raises(FileExistsError, match="regular directory"):
-        build_jianying_draft("Alias", [], draft_root=root, backup_existing=True)
+        build_jianying_draft("Alias", [clip_image], draft_root=root, backup_existing=True)
     assert alias.is_symlink()
     assert outside.exists() is not broken
     assert sorted(root.iterdir()) == [alias]

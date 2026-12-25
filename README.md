@@ -506,6 +506,13 @@ or auto-discovered folders. The manifest is a JSON object, for example:
 }
 ```
 
+The manifest is the JianYing export format, not a raw OpenMontage scene plan
+or edit-decisions artifact. Provide at least one clip, voiceover, or BGM.
+Supported clip transitions are `dissolve`, `crossfade`, `fade_black`,
+`fade_white`, `叠化`, `闪黑`, and `闪白`. Check the result's
+`skipped_transitions` list for any transition that could not be applied
+(each entry includes a zero-based clip index, the requested name, and a reason).
+
 Media paths are relative to the working directory and are written as absolute
 paths in the draft; this is not a portable media bundle. Explicit CLI flags
 override manifest values. Use `--backup-existing` to replace an existing draft

@@ -34,6 +34,15 @@ from tools.base_tool import (
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff"}
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm", ".avi"}
 AUDIO_EXTENSIONS = {".mp3", ".wav", ".aac", ".m4a", ".flac", ".ogg"}
+TRANSITION_NAMES = {
+    "dissolve": "叠化",
+    "crossfade": "叠化",
+    "fade_black": "闪黑",
+    "fade_white": "闪白",
+    "叠化": "叠化",
+    "闪黑": "闪黑",
+    "闪白": "闪白",
+}
 
 
 def get_default_jianying_drafts_path() -> Path:
@@ -226,6 +235,9 @@ def build_jianying_draft(
         if not path or not Path(path).is_file():
             raise FileNotFoundError(f"Sound effect file not found: {path}")
 
+    if not (clips or voiceover or bgm):
+        raise ValueError("JianYing export requires at least one clip, voiceover, or BGM")
+
     if draft_root is None:
         target_root = get_default_jianying_drafts_path()
     else:
@@ -248,7 +260,7 @@ def build_jianying_draft(
     with tempfile.TemporaryDirectory(prefix=".openmontage-draft-", dir=target_root) as staging:
         df = pj.DraftFolder(staging)
         sf = df.create_draft(draft_name, width, height, fps=fps, allow_replace=False)
-        total_project_duration_us, clips_count = _populate_draft(
+        total_project_duration_us, clips_count, skipped_transitions = _populate_draft(
             pj, sf, clips, voiceover, bgm, bgm_volume, srt_path, sfx_list, default_image_duration_sec
         )
 
@@ -294,6 +306,7 @@ def build_jianying_draft(
         "backup_path": str(backup_path) if backup_path else None,
         "total_duration_sec": total_project_duration_us / 1000000,
         "clips_count": clips_count,
+        "skipped_transitions": skipped_transitions,
         "has_voiceover": bool(voiceover),
         "has_bgm": bool(bgm),
         "has_subtitles": bool(srt_path and os.path.isfile(srt_path)),
@@ -304,7 +317,7 @@ def build_jianying_draft(
 
 def _populate_draft(
     pj, sf, clips, voiceover, bgm, bgm_volume, srt_path, sfx_list, default_image_duration_sec
-) -> tuple[int, int]:
+) -> tuple[int, int, list[dict[str, Any]]]:
     video_track = sf.append_track(pj.TrackSpec(pj.TrackType.video, name="主视频轨"))
 
     audio_vo_track = None
@@ -323,16 +336,12 @@ def _populate_draft(
     clips_count = 0
 
     trans_map = {
-        "dissolve": getattr(pj.TransitionType, "叠化", None),
-        "crossfade": getattr(pj.TransitionType, "叠化", None),
-        "fade_black": getattr(pj.TransitionType, "闪黑", None),
-        "fade_white": getattr(pj.TransitionType, "闪白", None),
-        "叠化": getattr(pj.TransitionType, "叠化", None),
-        "闪黑": getattr(pj.TransitionType, "闪黑", None),
-        "闪白": getattr(pj.TransitionType, "闪白", None),
+        name: getattr(pj.TransitionType, sdk_name, None)
+        for name, sdk_name in TRANSITION_NAMES.items()
     }
+    skipped_transitions = []
 
-    for item in clips:
+    for clip_index, item in enumerate(clips):
         if isinstance(item, (str, Path)):
             clip_path = str(Path(item).resolve())
             duration_sec = None
@@ -368,11 +377,25 @@ def _populate_draft(
                 target_tr = pj.Timerange(current_video_time_us, clip_dur_us)
                 v_seg = pj.VideoSegment(v_mat, target_tr)
 
-        if trans_name and trans_name in trans_map and trans_map[trans_name]:
-            try:
-                v_seg.add_transition(trans_map[trans_name], duration="0.5s")
-            except Exception:
-                pass
+        if trans_name:
+            reason = None
+            if not isinstance(trans_name, str) or trans_name not in trans_map:
+                reason = "unsupported transition"
+            elif clip_index == len(clips) - 1:
+                reason = "no following clip"
+            elif trans_map[trans_name] is None:
+                reason = "transition unavailable in installed SDK"
+            else:
+                try:
+                    v_seg.add_transition(trans_map[trans_name], duration="0.5s")
+                except Exception as exc:
+                    reason = f"SDK rejected transition: {exc}"
+            if reason:
+                skipped_transitions.append({
+                    "clip_index": clip_index,
+                    "transition": trans_name,
+                    "reason": reason,
+                })
 
         sf.add_segment(v_seg, track=video_track)
         current_video_time_us += clip_dur_us
@@ -389,10 +412,11 @@ def _populate_draft(
         )
         sf.add_segment(vo_seg, track=audio_vo_track)
 
+    bgm_dur = 0
     if bgm and os.path.isfile(bgm) and audio_bgm_track:
         bgm_mat = pj.AudioMaterial(str(Path(bgm).resolve()))
         total_timeline_duration = max(current_video_time_us, vo_duration_us)
-        bgm_dur = min(bgm_mat.duration, total_timeline_duration)
+        bgm_dur = min(bgm_mat.duration, total_timeline_duration) if total_timeline_duration else bgm_mat.duration
         if bgm_dur > 0:
             bgm_seg = pj.AudioSegment(
                 bgm_mat,
@@ -428,9 +452,12 @@ def _populate_draft(
             clip_settings=clip_settings,
         )
 
+    duration_us = max(current_video_time_us, vo_duration_us, bgm_dur)
+    if duration_us <= 0:
+        raise ValueError("JianYing export has no playable clip, voiceover, or BGM")
     sf.save()
 
-    return max(current_video_time_us, vo_duration_us), clips_count
+    return duration_us, clips_count, skipped_transitions
 
 
 class JianYingDraftExport(BaseTool):
@@ -466,7 +493,14 @@ class JianYingDraftExport(BaseTool):
             },
             "manifest_path": {
                 "type": "string",
-                "description": "Path to a JSON sceneplan/timeline manifest describing the project",
+                "description": (
+                    "Path to a JianYing export JSON object with top-level keys: "
+                    "draft_name, clips (paths or objects with path, duration, transition), "
+                    "voiceover, bgm, bgm_volume, srt_path, sfx_list, width, height, fps, "
+                    "backup_existing, launch_app. At least one clip, voiceover or BGM is "
+                    "required. OpenMontage scene_plan/scenes and edit_decisions/cuts "
+                    "artifacts must be converted to this format first."
+                ),
             },
             "clips": {
                 "type": "array",
@@ -478,7 +512,14 @@ class JianYingDraftExport(BaseTool):
                             "properties": {
                                 "path": {"type": "string"},
                                 "duration": {"type": "number"},
-                                "transition": {"type": "string"},
+                                "transition": {
+                                    "type": "string",
+                                    "description": (
+                                        "Transition to the following clip. Supported names: " + ", ".join(TRANSITION_NAMES)
+                                        + ". Unsupported or failed transitions are reported "
+                                        "in skipped_transitions."
+                                    ),
+                                },
                             },
                             "required": ["path"],
                         },
@@ -629,6 +670,9 @@ def main() -> None:
             print(f"草稿路径: {res.data.get('draft_path')}")
             print(f"片段数量: {res.data.get('clips_count')}")
             print(f"总时长: {res.data.get('total_duration_sec'):.2f} 秒")
+            for skipped in res.data.get("skipped_transitions", []):
+                print(f"⚠ 已跳过片段 {skipped['clip_index'] + 1} 的转场 "
+                      f"{skipped['transition']!r}: {skipped['reason']}")
             print(f"最近项目就绪: {'已自动注入主页' if res.data.get('registered_in_root_meta') else '未注入'}")
             print("\n👉 打开【剪映专业版】，在主页最近项目即可直接进入工程进行后期精剪与终审！")
         else:
