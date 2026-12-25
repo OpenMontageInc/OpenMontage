@@ -308,9 +308,13 @@ Checkpoints persist pipeline state as JSON in the project's `pipeline/` director
 
 ## Budget Governance
 
-The `CostTracker` enforces spending controls across the pipeline.
+`tools/cost_tracker.py` provides the spending controls: an estimate → reserve → reconcile ledger with `observe`, `warn` and `cap` modes, a reserve holdback, a single-action approval threshold, and persistence to `cost_log.json`.
+
+The tool layer does not construct or call the tracker. There is no runtime orchestrator (see Design Principles) — the agent driving the production is the orchestrator, so it is the one that builds a `CostTracker`, reads the `budget:` block in `config.yaml`, and runs each paid tool call through the lifecycle below. No Python code reads that block; like `require_approval_for_new_paid_tool`, it is an instruction to the agent. Treat it as an honour system: nothing blocks a paid call that skips the tracker.
 
 ### Lifecycle
+
+The agent runs this around every paid call:
 
 ```
 estimate(tool, operation, $) → entry_id
@@ -542,7 +546,7 @@ tests/
 
 3. **Schema-validated artifacts** — Every stage output is validated against a JSON Schema before the checkpoint is written. Prevents garbage propagation.
 
-4. **Budget as a first-class concept** — Cost estimation before execution, budget reservation, and reconciliation. The agent cannot silently overspend.
+4. **Budget as a first-class concept** — Cost estimation before execution, budget reservation, and reconciliation through `tools/cost_tracker.py`, which the agent runs around each paid call.
 
 5. **Selector pattern over hard-coded providers** — Capabilities degrade gracefully. Missing an API key? The selector falls through to the next provider or a local alternative.
 
