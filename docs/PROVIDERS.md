@@ -87,6 +87,7 @@ quality require live validation in the intended environment.
 | 14 | **$0 + GPU** | Local video gen | WAN 2.1, Hunyuan, CogVideo, LTX — free, offline |
 | 15 | **$0 + GPU** | Local Diffusion | Stable Diffusion images — free, offline |
 | 16 | **pay-as-you-go** | MiniCut CLI (`minicut login`, no env var) | One sign-in for `minicut_image` (GPT Image 2), `minicut_tts` (ElevenLabs v3) and `minicut_music` (Lyria 3.5); each job shows its price and waits for a yes |
+| 17 | **paid plan with API access** | Wondercraft | One key and one credit balance for `wondercraft_video`, `wondercraft_image`, `wondercraft_music` and `wondercraft_sfx`; each job shows its price in credits and waits for a yes |
 
 ### Environment Variable Summary
 
@@ -117,6 +118,7 @@ AZURE_SPEECH_REGION=         # Speech resource region, e.g. eastus
 FAL_KEY=                     # FLUX, Recraft, Kling, Veo, MiniMax video
 MINIMAX_API_KEY=             # MiniMax first-party image + MiniMax H3 video generation
 ATLASCLOUD_API_KEY=          # Atlas Cloud image/video gateway
+WONDERCRAFT_API_KEY=         # Wondercraft video, images, music, sound effects (paid plan with API access)
 
 # 3D ASSETS
 MESHY_API_KEY=               # Meshy text/image/multi-image-to-3D GLB assets (prepaid credits)
@@ -632,6 +634,51 @@ suffixes or parameter names as interchangeable.
 Inspect `get_info()["model_catalog"]` for exact IDs, operations, media shapes,
 durations, and resolutions. Prices are estimates sourced from each model's
 machine-readable Atlas page and should be reconfirmed before a paid batch.
+
+---
+
+### Wondercraft: Video, Images, Music and Sound Effects
+
+**Tools:** `wondercraft_video`, `wondercraft_image`, `wondercraft_music`, `wondercraft_sfx`
+**Env var:** `WONDERCRAFT_API_KEY`
+**Docs:** [docs.wondercraft.ai](https://docs.wondercraft.ai)
+
+One key and one credit balance for video clips (Gemini Omni Flash, Kling,
+Seedance, MiniMax), images, music and sound effects. Models, resolutions,
+lengths and prices are read live from the API, so the tools hold no price list.
+
+#### Setup
+
+1. Get a paid Wondercraft plan with API access: [wondercraft.ai/pricing](https://www.wondercraft.ai/pricing).
+2. Create an API key and add `WONDERCRAFT_API_KEY=...` to `.env`.
+
+#### Price first, then one yes
+
+1. `dry_run` returns `approval` with the credits for the exact request, and
+   `credits_by_model` when no model was named. It uploads and starts nothing.
+   `execute` without an approval returns the same price.
+2. After the user's yes, run `execute` with that `approval`. If the request, a
+   local file or the price changed, it does not start and returns the new price.
+   Sending the same approval again, after the first call ended, collects the job it
+   started and pays nothing. Another take needs a new `dry_run`.
+3. The credits are an estimate ("about N credits"): the final charge follows the
+   real length of the clip. Results report `cost_usd: null` and `estimated_credits`.
+
+#### Notes
+
+- Video inputs: `reference_image_path` (start image), `last_image_path` (end
+  image), `reference_image_paths`, or `video_path` (a clip to edit). Give local image
+  or clip files, or ids from earlier Wondercraft results. Links are refused.
+- Editing a clip needs `ffprobe`, because the price can follow the clip's length. Some
+  models charge the clip's seconds on top of the new ones; the price includes them.
+- Reference clips are refused: the live price list does not say which models bill them.
+- `<output_path>.job.json` remembers every approval used for that output, and its job.
+  Keep it until you have the file. After a timeout, pass `resume_job` back; that starts and costs nothing,
+  and gives a fresh link (links last 24 hours).
+- If the start request gets no clear answer, the tool does not repeat it, also not
+  with the same approval. Look in your Wondercraft library before asking for a new price.
+
+> **Free tier:** None for the API. It needs a paid Wondercraft plan with API access.
 
 ---
 
@@ -1634,6 +1681,7 @@ These tools require only FFmpeg or Python packages — no GPU, no API key.
 | **fish.audio** | `FISH_AUDIO_API_KEY` | `fish_audio_tts` | Free tier (s2.1-pro-free) + paid |
 | **fal.ai** | `FAL_KEY` | `flux_image`, `recraft_image`, `kling_video`, `veo_video`, `seedance_video`, `gemini_omni_fal`, `minimax_fal_video` | Pay-as-you-go |
 | **Atlas Cloud** | `ATLASCLOUD_API_KEY` | `atlas_image`, `atlas_video` | Pay-as-you-go |
+| **Wondercraft** | `WONDERCRAFT_API_KEY` | `wondercraft_video`, `wondercraft_image`, `wondercraft_music`, `wondercraft_sfx` | Credits; paid plan with API access |
 | **Meshy** | `MESHY_API_KEY` | `meshy_3d` | Prepaid credits (5–30 per asset) |
 | **Kling Official** | `KLING_API_KEY` | `kling_official_video`, `kling_official_image`, `kling_tts`, `kling_avatar`, `kling_lip_sync` | Pay-as-you-go |
 | **Volcengine Ark** | `ARK_API_KEY` | `seedance_ark` | Pay-as-you-go |
@@ -1659,10 +1707,10 @@ How many providers cover each capability:
 
 | Capability | Cloud Providers | Local Providers | Free Options |
 |-----------|----------------|-----------------|--------------|
-| **Image Generation** | FLUX, Kling Official, Grok, Google Imagen, GPT Image 2, Recraft | Local Diffusion | Pexels, Pixabay (stock) |
-| **Video Generation** | Grok, Kling Official, fal.ai, Seedance via Volcengine Ark, Runway, Veo, Gemini Omni, Higgsfield, MiniMax, Pika H3 Flex, HeyGen, Tencent Hunyuan, ComfyUI Partner Nodes | WAN, Hunyuan, CogVideo, LTX, ComfyUI WAN, ComfyUI MiniMax H3 | Pexels, Pixabay (stock) |
+| **Image Generation** | FLUX, Kling Official, Grok, Google Imagen, GPT Image 2, Recraft, Wondercraft | Local Diffusion | Pexels, Pixabay (stock) |
+| **Video Generation** | Grok, Kling Official, fal.ai, Seedance via Volcengine Ark, Runway, Veo, Gemini Omni, Higgsfield, MiniMax, Pika H3 Flex, HeyGen, Tencent Hunyuan, Wondercraft, ComfyUI Partner Nodes | WAN, Hunyuan, CogVideo, LTX, ComfyUI WAN, ComfyUI MiniMax H3 | Pexels, Pixabay (stock) |
 | **Text-to-Speech** | Azure AI Speech, ElevenLabs, fish.audio, Google TTS, Kling Official, OpenAI | Piper | Piper, Google free tier, ElevenLabs free tier, Azure free tier, fish.audio s2.1-pro-free |
-| **Music Generation** | ElevenLabs, Suno, Google Lyria | — | ElevenLabs free tier |
+| **Music Generation** | ElevenLabs, Suno, Google Lyria, Wondercraft | — | ElevenLabs free tier |
 | **Post-Production** | — | FFmpeg (compose, stitch, trim, mix, enhance, grade) | All free |
 | **Analysis** | — | WhisperX, Scene Detect, Frame Sampler, CLIP/BLIP-2 | All free |
 | **Enhancement** | — | Upscale, BG Remove, Face Enhance, Face Restore | All free |
