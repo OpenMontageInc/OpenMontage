@@ -256,19 +256,10 @@ class FalMedia(BaseTool):
             ):
                 raise ValueError(f"{endpoint} does not accept {key}")
         for key, replacement in MEDIA_ALIASES.items():
-            if not inputs.get(key) or key in props:
-                continue
-            # video_selector uploads reference_image_path to image_url and leaves
-            # the original key in place, so the first frame is already sent.
-            if (
-                key == "reference_image_path"
-                and operation == "image_to_video"
-                and inputs.get("image_url")
-            ):
-                continue
-            raise ValueError(
-                f"{endpoint} does not accept {key}; use {replacement} if the route supports it"
-            )
+            if inputs.get(key) and key not in props:
+                raise ValueError(
+                    f"{endpoint} does not accept {key}; use {replacement} if the route supports it"
+                )
         Draft202012Validator(schema).validate(payload)
         if payload.get("mask_url") and len(payload.get("reference_image_urls", [])) > 3:
             raise ValueError(

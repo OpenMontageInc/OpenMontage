@@ -1,6 +1,7 @@
 """Offline routing and contract checks for Meta Muse Video 2 on fal (no network)."""
 
 import json
+import re
 
 import pytest
 from jsonschema import Draft202012Validator, ValidationError
@@ -164,6 +165,7 @@ def test_exact_model_routes_through_video_selector(monkeypatch):
         ("reference_to_video", {"reference_audio_paths": ["voice.mp3"]}),
         ("reference_to_video", {"reference_video_paths": ["clip.mp4"]}),
         ("reference_to_video", {"reference_video_url": "https://example.com/clip.mp4"}),
+        ("image_to_video", {"reference_image_path": "second.png"}),
         ("image_to_video", {"last_image_url": "https://example.com/last.png"}),
         ("image_to_video", {"last_image_path": "last.png"}),
         ("image_to_video", {"end_image_path": "last.png"}),
@@ -179,6 +181,38 @@ def test_unsupported_media_is_rejected_not_dropped(tool_class, operation, media)
         inputs["image_url"] = "https://example.com/first.png"
     with pytest.raises(ValueError, match=f"does not accept {next(iter(media))}"):
         tool_class().build_request(inputs)
+
+
+@pytest.mark.parametrize("tool_class", [MuseVideoFal, HappyWanFalVideo])
+def test_every_selector_media_input_is_sent_or_rejected(tool_class):
+    """A media input added to video_selector later must not be dropped silently."""
+    media_inputs = {
+        key: spec
+        for key, spec in VideoSelector.input_schema["properties"].items()
+        if re.search(r"image|video|audio|refers", key) or key == "element_list"
+    }
+    assert {"refers", "video_clips", "last_image_url", "reference_image_path"} <= set(media_inputs)
+    first = "https://example.com/first"
+    tool = tool_class()
+    for operation in tool.capabilities:
+        base = {"operation": operation, "prompt": "x"}
+        if operation == "image_to_video":
+            base["image_url"] = first
+        if operation == "video_to_video":
+            base["video_urls"] = [first]
+        tool.build_request(base)  # valid without the extra media
+        for key, spec in media_inputs.items():
+            if key in base:
+                continue
+            marker = "https://example.com/marker"
+            value = marker
+            if spec["type"] == "array":
+                value = [{"url": marker}] if spec.get("items") != {"type": "string"} else [marker]
+            try:
+                payload = tool.build_request({**base, key: value})[3]
+            except ValueError:
+                continue
+            assert marker in json.dumps(payload), f"{operation} silently dropped {key}"
 
 
 def test_end_frame_is_rejected_only_where_the_contract_lacks_it():
@@ -249,6 +283,21 @@ def test_selector_uploaded_first_frame_still_works(monkeypatch):
     assert result.success, result.error
     assert submitted[0][0].endswith(PREFIX + "image-to-video")
     assert submitted[0][1]["image_url"] == "https://example.com/up.png"
+
+
+def test_selector_rejects_two_first_frames(monkeypatch):
+    submitted = _capture_submissions(monkeypatch)
+    result = VideoSelector().execute(
+        {
+            "preferred_tool": "muse_video_fal",
+            "operation": "image_to_video",
+            "prompt": "Slow push in",
+            "image_url": "https://example.com/first.png",
+            "reference_image_path": "second.png",
+        }
+    )
+    assert not result.success and not submitted
+    assert "does not accept reference_image_path" in result.error
 
 
 def test_video_edit_reaches_video_to_video_through_selector(monkeypatch):
