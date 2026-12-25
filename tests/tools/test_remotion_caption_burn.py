@@ -282,3 +282,157 @@ def test_empty_srt_has_no_captions(tmp_path: Path) -> None:
     srt.write_text(" \n\t\n", encoding="utf-8")
 
     assert RemotionCaptionBurn()._srt_to_word_captions(str(srt)) == []
+
+
+# ---------------------------------------------------------------------- #
+#  Issue #433: TalkingHead frame-bound clamping, native FPS, concurrency retry
+# ---------------------------------------------------------------------- #
+
+
+def test_muxed_longer_audio_and_25fps_stream_clamps_fps_and_frame_range(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A 25fps 205-frame video (8.20s) muxed with 8.30s audio must render 0-204 at 25fps."""
+    composer_root = tmp_path / "remotion-composer"
+    (composer_root / "node_modules").mkdir(parents=True)
+    (composer_root / "package.json").write_text("{}", encoding="utf-8")
+
+    source = tmp_path / "clip_with_audio.mp4"
+    source.write_bytes(b"fake video")
+    output = tmp_path / "captioned.mp4"
+    render_cmds: list[list[str]] = []
+
+    tool = RemotionCaptionBurn()
+    monkeypatch.setattr(tool, "_find_remotion_root", lambda: composer_root)
+
+    def fake_run_command(cmd, *args, **kwargs):
+        if "format=duration" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, stdout="8.30\n")
+        if "stream=width,height" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, stdout="1920x1080\n")
+        if "stream=duration,avg_frame_rate,r_frame_rate,nb_frames" in cmd:
+            payload = {
+                "streams": [
+                    {
+                        "duration": "8.20",
+                        "avg_frame_rate": "25/1",
+                        "r_frame_rate": "25/1",
+                        "nb_frames": "205",
+                    }
+                ]
+            }
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(payload))
+        if "remotion" in cmd and "render" in cmd:
+            render_cmds.append(list(cmd))
+            output.write_bytes(b"rendered")
+        return subprocess.CompletedProcess(cmd, 0, stdout="")
+
+    monkeypatch.setattr(tool, "run_command", fake_run_command)
+
+    result = tool._render_remotion(
+        input_path=str(source),
+        output_path=str(output),
+        captions=[{"word": "hello", "startMs": 0, "endMs": 500}],
+        words_per_page=3,
+        font_size=64,
+        highlight_color="#22D3EE",
+    )
+
+    assert result.success, result.error
+    assert len(render_cmds) == 1
+    assert "--fps=25" in render_cmds[0]
+    assert "--frames=0-204" in render_cmds[0]
+    assert result.data["fps"] == 25
+    assert result.data["total_frames"] == 205
+
+    props_path = (
+        composer_root / "public" / "demo-props" / "caption-burn-clip_with_audio.json"
+    )
+    props = json.loads(props_path.read_text(encoding="utf-8"))
+    assert props["durationInFrames"] == 205
+    assert props["fps"] == 25
+    assert props["width"] == 1920
+    assert props["height"] == 1080
+
+
+def test_non_integer_stream_fps_never_seeks_past_last_source_pts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """When stream FPS rounds to render FPS, the last rendered frame stays <= last PTS."""
+    tool = RemotionCaptionBurn()
+
+    def fake_run_command(cmd, *args, **kwargs):
+        if "format=duration" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, stdout="0.45\n")
+        if "stream=width,height" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, stdout="1280x720\n")
+        if "stream=duration,avg_frame_rate,r_frame_rate,nb_frames" in cmd:
+            payload = {
+                "streams": [
+                    {
+                        "duration": "0.3937",
+                        "avg_frame_rate": "254/10",
+                        "r_frame_rate": "254/10",
+                        "nb_frames": "10",
+                    }
+                ]
+            }
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(payload))
+        return subprocess.CompletedProcess(cmd, 0, stdout="")
+
+    monkeypatch.setattr(tool, "run_command", fake_run_command)
+    _, render_fps, total_frames, _, _ = tool._probe_video_render_spec("dummy.mp4")
+    last_source_pts = (10 - 1) / 25.4
+    assert render_fps == 25
+    assert (total_frames - 1) / render_fps <= last_source_pts + 1e-6
+
+
+def test_compositor_no_frame_found_retries_with_concurrency_1(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Multi-worker compositor 'No frame found' errors retry once with --concurrency=1."""
+    from tools.base_tool import ToolCommandError
+
+    composer_root = tmp_path / "remotion-composer"
+    (composer_root / "node_modules").mkdir(parents=True)
+    (composer_root / "package.json").write_text("{}", encoding="utf-8")
+
+    source = tmp_path / "race.mp4"
+    source.write_bytes(b"fake video")
+    output = tmp_path / "out.mp4"
+    attempts: list[list[str]] = []
+
+    tool = RemotionCaptionBurn()
+    monkeypatch.setattr(tool, "_find_remotion_root", lambda: composer_root)
+
+    def fake_run_command(cmd, *args, **kwargs):
+        if "format=duration" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, stdout="2.0\n")
+        if "stream=width,height" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, stdout="1920x1080\n")
+        if "remotion" in cmd and "render" in cmd:
+            attempts.append(list(cmd))
+            if "--concurrency=1" not in cmd:
+                raise ToolCommandError(
+                    1,
+                    list(cmd),
+                    detail="Compositor error: No frame found at position 5546",
+                )
+            output.write_bytes(b"rendered single-threaded")
+        return subprocess.CompletedProcess(cmd, 0, stdout="")
+
+    monkeypatch.setattr(tool, "run_command", fake_run_command)
+
+    result = tool._render_remotion(
+        input_path=str(source),
+        output_path=str(output),
+        captions=[{"word": "hi", "startMs": 0, "endMs": 400}],
+        words_per_page=4,
+        font_size=52,
+        highlight_color="#22D3EE",
+    )
+
+    assert result.success, result.error
+    assert len(attempts) == 2
+    assert "--concurrency=1" not in attempts[0]
+    assert "--concurrency=1" in attempts[1]
