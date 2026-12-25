@@ -163,6 +163,10 @@ def test_exact_model_routes_through_video_selector(monkeypatch):
         ("reference_to_video", {"reference_video_url": "https://example.com/clip.mp4"}),
         ("image_to_video", {"last_image_url": "https://example.com/last.png"}),
         ("image_to_video", {"last_image_path": "last.png"}),
+        ("image_to_video", {"end_image_path": "last.png"}),
+        ("reference_to_video", {"end_image_url": "https://example.com/last.png"}),
+        ("reference_to_video", {"refers": [{"url": "https://example.com/hero.png", "type": "image"}]}),
+        ("reference_to_video", {"video_clips": [{"url": "https://example.com/clip.mp4"}]}),
         ("text_to_video", {"video_url": "https://example.com/clip.mp4"}),
     ],
 )
@@ -172,6 +176,19 @@ def test_unsupported_media_is_rejected_not_dropped(tool_class, operation, media)
         inputs["image_url"] = "https://example.com/first.png"
     with pytest.raises(ValueError, match=f"does not accept {next(iter(media))}"):
         tool_class().build_request(inputs)
+
+
+def test_end_frame_is_rejected_only_where_the_contract_lacks_it():
+    inputs = {
+        "operation": "image_to_video",
+        "prompt": "x",
+        "image_url": "https://example.com/first.png",
+        "end_image_url": "https://example.com/last.png",
+    }
+    with pytest.raises(ValueError, match="does not accept end_image_url"):
+        MuseVideoFal().build_request(inputs)
+    payload = HappyWanFalVideo().build_request(inputs)[3]
+    assert payload["end_image_url"] == "https://example.com/last.png"
 
 
 def test_rejected_reference_never_submits_a_paid_job(monkeypatch):

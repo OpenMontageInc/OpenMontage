@@ -32,7 +32,7 @@ CONTRACTS = json.loads(
 )
 
 
-# Media inputs that video_selector advertises but fal contracts name differently,
+# Media inputs that video_selector or its providers accept but fal contracts name differently,
 # mapped to what to send instead. Dropping one would submit a paid job without
 # the media the caller supplied, so build_request rejects them.
 MEDIA_ALIASES = {
@@ -45,11 +45,14 @@ MEDIA_ALIASES = {
     "reference_audio_paths": "reference_audio_urls",
     "last_image_url": "end_image_url",
     "last_image_path": "end_image_url",
+    "end_image_path": "end_image_url",
     "video_url": "a route that takes a source video",
     "video_path": "a source video URL",
     "image_list": "reference_image_urls",
     "video_list": "reference_video_urls",
     "element_list": "reference_image_urls",
+    "refers": "reference_image_urls, reference_video_urls or reference_audio_urls",
+    "video_clips": "reference_video_urls or video_urls",
 }
 
 
@@ -235,6 +238,7 @@ class FalMedia(BaseTool):
         for key in (
             "image_url",
             "image_urls",
+            "end_image_url",
             "mask_url",
             "reference_image_urls",
             "reference_video_urls",
