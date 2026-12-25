@@ -192,10 +192,18 @@ You have two tools to smooth this:
    social. Enforce in the `transform.crop` field of each cut.
 2. **Flag the piece for a uniform color grade at compose time.** Put
    a `grade_profile` hint in `edit_decisions.metadata`. The compose
-   director will apply a LUT across the whole timeline.
+   director will apply a LUT across the whole timeline. Pick one of
+   these; without a hint the piece gets `neutral`:
+   - `vintage_film`: faded film, warm tint (elegiac, dreamlike)
+   - `cinematic_cool`: cool shadows, more contrast (urgent, wry)
+   - `neutral`: barely there (reverent)
+   - `moody_dark`: desaturated, crushed blacks (wry, documentary-harsh)
 
 Don't try to color-grade individual clips here. That's the compose
-stage. Your job is to flag the need.
+stage. Your job is to flag the need, and to switch off the look the
+renderer would add by itself: set `"tone": "none"` and
+`"filter": "none"` on every video cut. Otherwise each clip is darkened
+and cooled first, and the grade lands on top of that.
 
 ### 7. Enforce Adjacent Diversity One More Time
 
@@ -267,6 +275,8 @@ Canonical shape for this pipeline:
       "out_seconds": 5.2,
       "layer": "primary",
       "transform": { "scale": 1.0, "position": "center" },
+      "tone": "none",
+      "filter": "none",
       "transition_in": "fade_in",
       "transition_out": "cut",
       "transition_duration": 0.8,
@@ -278,6 +288,8 @@ Canonical shape for this pipeline:
       "in_seconds": 2.0,
       "out_seconds": 5.5,
       "layer": "primary",
+      "tone": "none",
+      "filter": "none",
       "transition_in": "cut",
       "transition_out": "cut",
       "reason": "umbrella opening in doorway, hard cut from raindrop → street"
@@ -302,7 +314,7 @@ Canonical shape for this pipeline:
     "shape": "list",
     "total_duration_seconds": 90.0,
     "hold_table_used": { "base": 4.0, "min": 2.5, "max": 7.0 },
-    "grade_profile": "warm_film_100",
+    "grade_profile": "vintage_film",
     "reorder_notes": [],
     "diversity_swaps": [
       { "at": "cut_07-cut_08", "reason": "two wide rooftops-in-rain adjacent, swapped 08 for #2 pick" }
@@ -323,6 +335,8 @@ Canonical shape for this pipeline:
 - Hero slots have the longest holds.
 - No two adjacent cuts share subject AND scale.
 - The transition vocabulary is at most 4 distinct values.
+- Every video cut has `tone` and `filter` set to `"none"`, and
+  `metadata.grade_profile`, if set, is one of the names in step 6.
 - Music config exists (or brief explicitly says no music).
 - At least one `silence_window` entry for pieces >= 60s.
 - Every cut has a one-line `reason` — if you can't write one, the

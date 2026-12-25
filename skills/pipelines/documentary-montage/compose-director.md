@@ -95,7 +95,7 @@ For a pipeline this simple, the cleanest path is:
 ```python
 video_compose.execute({
     "operation": "render",
-    "output_path": "projects/<name>/renders/final.mp4",
+    "output_path": "projects/<name>/renders/body_ungraded.mp4",
     "edit_decisions": edit_decisions_with_renderer_family,
     "asset_manifest": asset_manifest,
 })
@@ -108,20 +108,42 @@ writing the call. Do not invent parameters.
 `edit_decisions_with_renderer_family` means the normal edit artifact
 with `renderer_family = "documentary-montage"` preserved intact.
 
+Every video cut in it carries `"tone": "none"` and `"filter": "none"`.
+Without them `CinematicRenderer` puts its own darker, colder look on
+each clip, and step 3 would grade that look instead of the footage. If
+the edit left them out, set both on the cuts you pass and note it in
+`warnings`.
+
 ### 3. Apply Grade Via LUT, Not Per Clip
 
-Read `edit_decisions.metadata.grade_profile`. Map it to a LUT file:
+Read `edit_decisions.metadata.grade_profile`. It names a `color_grade`
+profile:
 
-| Profile | LUT | Suits |
-|---------|-----|-------|
-| `warm_film_100` | vintage film warmth, slight lift | elegiac, dreamlike |
-| `cool_archive_60` | cool highlights, crushed blacks | urgent, wry |
-| `neutral_doc_20` | barely-there neutral balance | reverent |
-| `bleach_bypass_80` | desaturated, high contrast | wry, documentary-harsh |
+| Profile | Look | Suits |
+|---------|------|-------|
+| `vintage_film` | faded film, warm tint | elegiac, dreamlike |
+| `cinematic_cool` | cool shadows, more contrast | urgent, wry |
+| `neutral` | barely-there neutral balance | reverent |
+| `moody_dark` | desaturated, crushed blacks | wry, documentary-harsh |
 
-If the profile isn't in the styles library, use `neutral_doc_20` and
-note it in `warnings`. Do not try to auto-grade — the LUT is the
-whole point of the register-smoothing pass.
+`video_compose` does not read `grade_profile`. Grade the rendered body
+yourself and save it as the `body.mp4` that step 4b puts the end-tag on:
+
+```python
+color_grade.execute({
+    "input_path": "projects/<name>/renders/body_ungraded.mp4",
+    "output_path": "projects/<name>/renders/body.mp4",
+    "profile": edit_decisions.get("metadata", {}).get("grade_profile", "neutral"),
+    "crf": 18,
+})
+```
+
+Without an end-tag (an explicit opt-out, step 4b) the graded body is
+the finished film: write it to `final.mp4` instead of `body.mp4`.
+
+If the edit names no profile, or one `color_grade` doesn't have, use
+`neutral` and note it in `warnings`. Do not try to auto-grade — the
+LUT is the whole point of the register-smoothing pass.
 
 Apply the LUT at the composition level, not per clip. One LUT, one
 timeline, one consistent look. This is what makes a 1962 Prelinger
@@ -178,8 +200,9 @@ appears on top of live footage rather than cutting to a black card.
 
 **Execution:**
 
-1. Compose the body via FFmpeg (cuts + LUT + music + silence window).
-   Save as `projects/<name>/renders/body.mp4`. Note the body fps.
+1. Compose the body via FFmpeg (cuts + music + silence window) as
+   `body_ungraded.mp4`, then grade it to `body.mp4` (step 3). Note the
+   body fps.
 2. Compute `durationInFrames = round(duration_seconds × body_fps)`.
 3. Render the end-tag with alpha via Remotion CLI:
    ```bash
@@ -223,7 +246,7 @@ this only when `end_tag_plan.mode == "concat"`.
 
 **Execution:**
 
-1. Compose the body as above.
+1. Compose and grade the body as in Path A, step 1.
 2. Render the end-tag as opaque MP4:
    ```bash
    npx remotion render src/index.tsx EndTag \
@@ -320,7 +343,7 @@ Record verifications in `render_report.verification_notes`.
     "pipeline": "documentary-montage",
     "canvas": { "width": 1920, "height": 1080 },
     "letterbox": "2.35:1",
-    "lut": "warm_film_100",
+    "lut": "vintage_film",
     "music_present": true
   }
 }

@@ -152,6 +152,13 @@ class ColorGrade(BaseTool):
         if lut_path and "custom_vf" not in inputs and not Path(lut_path).exists():
             return ToolResult(success=False, error=f"LUT not found: {lut_path}")
 
+        profile = inputs.get("profile")
+        if profile and not lut_path and "custom_vf" not in inputs and profile not in PROFILES:
+            return ToolResult(
+                success=False,
+                error=f"Unknown profile {profile!r}. Available: {', '.join(PROFILES)}",
+            )
+
         vf = self._build_filter(inputs)
         if not vf:
             return ToolResult(success=False, error="No profile, lut_path, or custom_vf specified")
@@ -163,6 +170,9 @@ class ColorGrade(BaseTool):
             "-i", str(input_path),
             "-vf", vf,
             "-c:v", codec, "-crf", str(crf),
+            # curves and colorbalance work in RGB; left alone, x264 then writes
+            # yuv444p, which many players can't open.
+            "-pix_fmt", "yuv420p",
             "-c:a", "copy",
             str(output_path),
         ]

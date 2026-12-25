@@ -98,6 +98,7 @@ class TestBaseBehaviourKept:
         assert cmd[cmd.index("-vf") + 1] == PROFILES["neutral"]["vf"]
         assert "-filter_complex" not in cmd
         assert cmd[cmd.index("-crf") + 1] == "20"
+        assert cmd[cmd.index("-pix_fmt") + 1] == "yuv420p"
 
 
 def _make_clip(path: Path) -> None:
@@ -132,6 +133,22 @@ def test_lut_intensity_render(tmp_path):
         means[inten] = _gray_mean(out)
     # half negative + half original tends toward mid gray
     assert abs(means[0.5] - 128) < abs(means[1.0] - 128)
+
+
+@pytest.mark.skipif(not HAS_FFMPEG, reason="ffmpeg not available")
+@pytest.mark.parametrize("profile", sorted(PROFILES))
+def test_graded_clip_stays_yuv420p(tmp_path, profile):
+    src, out = tmp_path / "src.mp4", tmp_path / "out.mp4"
+    _make_clip(src)
+    r = ColorGrade().execute({"input_path": str(src), "output_path": str(out),
+                              "profile": profile})
+    assert r.success, r.error
+    pix_fmt = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0",
+         "-show_entries", "stream=pix_fmt", "-of", "csv=p=0", str(out)],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    assert pix_fmt == "yuv420p"
 
 
 def _make_solid_clip(path: Path, value: int) -> None:
