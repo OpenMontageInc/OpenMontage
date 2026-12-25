@@ -170,6 +170,9 @@ class ColorGrade(BaseTool):
             "-i", str(input_path),
             "-vf", vf,
             "-c:v", codec, "-crf", str(crf),
+            # curves and colorbalance work in RGB; left alone, x264 then writes
+            # yuv444p, which many players can't open.
+            "-pix_fmt", "yuv420p",
             "-c:a", "copy",
             str(output_path),
         ]

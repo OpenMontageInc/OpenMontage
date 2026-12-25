@@ -6,6 +6,7 @@ the documented grade failed and the mixed-era corpus shipped un-graded.
 """
 
 from pathlib import Path
+import json
 import re
 
 from tools.enhancement.color_grade import PROFILES, ColorGrade
@@ -13,10 +14,14 @@ from tools.enhancement.color_grade import PROFILES, ColorGrade
 SKILLS = Path(__file__).resolve().parents[2] / "skills/pipelines/documentary-montage"
 
 
-def test_compose_director_offers_only_real_profiles():
+def _compose_table():
     text = (SKILLS / "compose-director.md").read_text(encoding="utf-8")
     section = text.split("### 3. ", 1)[1].split("\n### ", 1)[0]
-    offered = re.findall(r"^\| `(\w+)` \|", section, re.M)
+    return re.findall(r"^\| `(\w+)` \|", section, re.M)
+
+
+def test_compose_director_offers_only_real_profiles():
+    offered = _compose_table()
     assert offered, "no profile table found; did the section move?"
     assert set(offered) <= set(PROFILES)
 
@@ -27,6 +32,33 @@ def test_documented_examples_use_real_profiles():
         used = re.findall(r'"(?:grade_profile|profile|lut)": "(\w+)"', text)
         assert used, f"{name} no longer shows a grade example"
         assert set(used) <= set(PROFILES), name
+
+
+def test_edit_director_offers_the_same_profiles():
+    text = (SKILLS / "edit-director.md").read_text(encoding="utf-8")
+    assert re.findall(r"^   - `(\w+)`:", text, re.M) == _compose_table()
+
+
+def test_example_cuts_switch_the_renderer_look_off():
+    """CinematicRenderer darkens and cools every cut that sets no tone/filter."""
+    text = (SKILLS / "edit-director.md").read_text(encoding="utf-8")
+    section = text.split("### 9. ", 1)[1]
+    example = json.loads(re.search(r"```json\n(.*?)```", section, re.S).group(1))
+    assert example["cuts"]
+    for cut in example["cuts"]:
+        assert (cut.get("tone"), cut.get("filter")) == ("none", "none"), cut["id"]
+
+
+def test_grade_reads_what_the_render_writes():
+    text = (SKILLS / "compose-director.md").read_text(encoding="utf-8")
+    render, grade = re.findall(r"```python\n(.*?)```", text, re.S)
+
+    def path(block, key):
+        return re.search(rf'"{key}": "([^"]+)"', block).group(1)
+
+    assert path(grade, "input_path") == path(render, "output_path")
+    assert path(grade, "output_path").endswith("/body.mp4")  # step 4b's input
+    assert '.get("grade_profile", "neutral")' in grade
 
 
 def test_unknown_profile_error_lists_the_real_ones(tmp_path):

@@ -95,7 +95,7 @@ For a pipeline this simple, the cleanest path is:
 ```python
 video_compose.execute({
     "operation": "render",
-    "output_path": "projects/<name>/renders/final.mp4",
+    "output_path": "projects/<name>/renders/body_ungraded.mp4",
     "edit_decisions": edit_decisions_with_renderer_family,
     "asset_manifest": asset_manifest,
 })
@@ -107,6 +107,12 @@ writing the call. Do not invent parameters.
 
 `edit_decisions_with_renderer_family` means the normal edit artifact
 with `renderer_family = "documentary-montage"` preserved intact.
+
+Every video cut in it carries `"tone": "none"` and `"filter": "none"`.
+Without them `CinematicRenderer` puts its own darker, colder look on
+each clip, and step 3 would grade that look instead of the footage. If
+the edit left them out, set both on the cuts you pass and note it in
+`warnings`.
 
 ### 3. Apply Grade Via LUT, Not Per Clip
 
@@ -127,14 +133,17 @@ yourself and save it as the `body.mp4` that step 4b puts the end-tag on:
 color_grade.execute({
     "input_path": "projects/<name>/renders/body_ungraded.mp4",
     "output_path": "projects/<name>/renders/body.mp4",
-    "profile": edit_decisions["metadata"]["grade_profile"],
+    "profile": edit_decisions.get("metadata", {}).get("grade_profile", "neutral"),
     "crf": 18,
 })
 ```
 
-If the profile isn't one `color_grade` has, use `neutral` and
-note it in `warnings`. Do not try to auto-grade — the LUT is the
-whole point of the register-smoothing pass.
+Without an end-tag (an explicit opt-out, step 4b) the graded body is
+the finished film: write it to `final.mp4` instead of `body.mp4`.
+
+If the edit names no profile, or one `color_grade` doesn't have, use
+`neutral` and note it in `warnings`. Do not try to auto-grade — the
+LUT is the whole point of the register-smoothing pass.
 
 Apply the LUT at the composition level, not per clip. One LUT, one
 timeline, one consistent look. This is what makes a 1962 Prelinger
