@@ -19,7 +19,7 @@ def test_public_schema_and_metadata():
     assert tool.input_schema["properties"]["model"]["enum"] == ["muse-video-2"]
     info = tool.get_info()
     assert info["hosting_provider"] == "fal.ai"
-    assert info["model_catalog"]["muse-video-2"]["verified_on"] == "2026-12-17"
+    assert info["model_catalog"]["muse-video-2"]["verified_on"] == "2026-12-25"
     with pytest.raises(Exception):
         tool.estimate_cost({"model": "muse-video-2", "prompt": "x"})
 
@@ -74,6 +74,9 @@ def test_local_first_frame_is_sent_as_data_uri(tmp_path):
 
 def test_contract_limits_are_enforced():
     tool = MuseVideoFal()
+    assert tool.build_request({"prompt": "x" * 32000})[1] == "text_to_video"
+    with pytest.raises(ValidationError):
+        tool.build_request({"prompt": "x" * 32001})
     with pytest.raises(ValidationError):
         tool.build_request({"prompt": "x", "duration": 31})
     with pytest.raises(ValidationError):

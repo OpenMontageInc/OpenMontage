@@ -8379,7 +8379,7 @@
         "prompt": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 10000
+          "maxLength": 32000
         }
       },
       "required": [
@@ -8388,7 +8388,7 @@
       "additionalProperties": false
     },
     "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=meta/muse-video-2/text-to-video",
-    "verified_on": "2026-12-17"
+    "verified_on": "2026-12-25"
   },
   "meta/muse-video-2/image-to-video": {
     "input_schema": {
@@ -8432,7 +8432,7 @@
         "prompt": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 9964
+          "maxLength": 31964
         }
       },
       "required": [
@@ -8442,7 +8442,7 @@
       "additionalProperties": false
     },
     "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=meta/muse-video-2/image-to-video",
-    "verified_on": "2026-12-17"
+    "verified_on": "2026-12-25"
   },
   "meta/muse-video-2/reference-to-video": {
     "input_schema": {
@@ -8484,7 +8484,7 @@
         "prompt": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 10000
+          "maxLength": 32000
         },
         "reference_audio_urls": {
           "type": "array",
@@ -8500,7 +8500,7 @@
       "additionalProperties": false
     },
     "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=meta/muse-video-2/reference-to-video",
-    "verified_on": "2026-12-17"
+    "verified_on": "2026-12-25"
   },
   "meta/muse-video-2/video-to-video": {
     "input_schema": {
@@ -8556,7 +8556,7 @@
         "prompt": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 10000
+          "maxLength": 32000
         },
         "reference_audio_urls": {
           "type": "array",
@@ -8573,6 +8573,6 @@
       "additionalProperties": false
     },
     "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=meta/muse-video-2/video-to-video",
-    "verified_on": "2026-12-17"
+    "verified_on": "2026-12-25"
   }
 }
