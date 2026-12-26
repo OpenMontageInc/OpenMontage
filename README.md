@@ -515,9 +515,13 @@ Clip objects accept `path`, `duration`, `source_in`, and `transition`
 (`media` and `duration_sec` are aliases). `source_in` is the start offset in
 the source video, in seconds, and defaults to 0; the example above keeps
 `interview.mp4` from 0:42 to 0:47. Convert `edit_decisions` cuts with
-`path=source`, `source_in=in_seconds`, and `duration=out_seconds-in_seconds`.
-`speed` is not supported: omit it or pre-render the source. Unrecognised clip
-keys such as `in_seconds`, `out_seconds`, and `source` are rejected.
+`path=source`. Use `source_in_seconds` for `source_in` when the cut has it
+(Explainer/HyperFrames, where `in_seconds` is the output timeline position);
+otherwise use `in_seconds` for Cinematic/FFmpeg edits. Set
+`duration=out_seconds-in_seconds` when `speed` is 1.0. Omitting `speed` is
+only safe when `speed` is 1.0; any `speed` other than 1.0 must be
+pre-rendered. Unrecognised clip keys such as `in_seconds`, `out_seconds`,
+`source`, and `source_in_seconds` are rejected.
 Supported clip transitions are `dissolve`, `crossfade`, `fade_black`,
 `fade_white`, `叠化`, `闪黑`, and `闪白`. Check the result's
 `skipped_transitions` list for any transition that could not be applied

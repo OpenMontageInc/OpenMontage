@@ -32,9 +32,16 @@ def test_tool_metadata():
     assert clip_schema["additionalProperties"] is False
     assert "source_in" in clip_schema["properties"]
     assert "source_in" in tool.input_schema["properties"]["clips"]["description"]
+    source_in_help = clip_schema["properties"]["source_in"]["description"]
     manifest_help = tool.input_schema["properties"]["manifest_path"]["description"]
-    assert "source_in=in_seconds" in manifest_help
-    assert "speed is not supported" in manifest_help
+    clips_help = tool.input_schema["properties"]["clips"]["description"]
+    for text in (source_in_help, manifest_help, clips_help):
+        assert "source_in_seconds" in text
+        assert "Cinematic/FFmpeg" in text
+    assert "source_in=in_seconds" not in manifest_help
+    assert "otherwise use in_seconds" in manifest_help
+    assert "Omitting speed is only safe when speed is 1.0" in manifest_help
+    assert "any speed other than 1.0 must be pre-rendered" in manifest_help
 
 
 def test_missing_optional_sdk_is_unavailable(monkeypatch):
@@ -563,8 +570,9 @@ def test_normalize_clip_item_maps_source_in_and_aliases():
 
 @pytest.mark.parametrize("payload, match", [
     ({"path": "interview.mp4", "duration": 5, "in_seconds": 42}, "Unrecognised clip keys: in_seconds"),
-    ({"path": "interview.mp4", "source": "interview.mp4", "out_seconds": 47}, "Convert edit_decisions cuts"),
-    ({"path": "interview.mp4", "duration": 5, "speed": 1.5}, "Clip speed is not supported"),
+    ({"path": "interview.mp4", "source": "interview.mp4", "out_seconds": 47}, "Use source_in_seconds for source_in when the cut has it"),
+    ({"path": "interview.mp4", "duration": 5, "source_in_seconds": 4}, "Unrecognised clip keys: source_in_seconds"),
+    ({"path": "interview.mp4", "duration": 5, "speed": 1.5}, "any speed other than 1.0 must be pre-rendered"),
     ({"path": "interview.mp4", "source_in": -0.1, "duration": 5}, "source_in must be non-negative"),
     ({"path": "interview.mp4", "duration": 0}, "duration must be greater than 0"),
     ({"duration": 5, "source_in": 42}, "Clip path is required"),
@@ -598,6 +606,48 @@ def test_execute_rejects_edit_decisions_clip_keys(tmp_path, monkeypatch):
     assert "Unrecognised clip keys" in result.error
     assert "in_seconds" in result.error
     assert "out_seconds" in result.error
+    assert "Use source_in_seconds for source_in when the cut has it" in result.error
+    assert "otherwise use in_seconds for Cinematic/FFmpeg edits" in result.error
+    assert "source_in=in_seconds" not in result.error
+    assert not list(draft_root.iterdir())
+
+
+def test_execute_rejects_explainer_source_in_seconds_key(tmp_path, monkeypatch):
+    media = tmp_path / "interview.mp4"
+    media.write_bytes(b"not-a-real-video")
+    draft_root = tmp_path / "drafts"
+    draft_root.mkdir()
+    monkeypatch.setenv("JIANYING_DRAFTS_PATH", str(draft_root))
+    result = JianYingDraftExport().execute({
+        "draft_name": "FromExplainer",
+        "clips": [{
+            "path": str(media),
+            "in_seconds": 30,
+            "out_seconds": 35,
+            "source_in_seconds": 4,
+        }],
+    })
+    assert not result.success
+    assert "Unrecognised clip keys" in result.error
+    assert "source_in_seconds" in result.error
+    assert "Use source_in_seconds for source_in when the cut has it" in result.error
+    assert "Explainer/HyperFrames" in result.error
+    assert not list(draft_root.iterdir())
+
+
+def test_speed_other_than_one_must_be_pre_rendered(tmp_path, monkeypatch):
+    media = tmp_path / "interview.mp4"
+    media.write_bytes(b"not-a-real-video")
+    draft_root = tmp_path / "drafts"
+    draft_root.mkdir()
+    monkeypatch.setenv("JIANYING_DRAFTS_PATH", str(draft_root))
+    result = JianYingDraftExport().execute({
+        "draft_name": "FastCut",
+        "clips": [{"path": str(media), "duration": 8, "speed": 2.0}],
+    })
+    assert not result.success
+    assert "Omitting speed is only safe when speed is 1.0" in result.error
+    assert "any speed other than 1.0 must be pre-rendered" in result.error
     assert not list(draft_root.iterdir())
 
 

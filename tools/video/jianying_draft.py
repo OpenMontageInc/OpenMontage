@@ -58,6 +58,15 @@ CLIP_EDIT_DECISION_KEYS = frozenset({
     "out_seconds",
     "source_in_seconds",
 })
+EDIT_DECISIONS_CONVERSION_HINT = (
+    "Convert edit_decisions cuts to path=source. "
+    "Use source_in_seconds for source_in when the cut has it "
+    "(Explainer/HyperFrames, where in_seconds is the output timeline position); "
+    "otherwise use in_seconds for Cinematic/FFmpeg edits. "
+    "Set duration=out_seconds-in_seconds when speed is 1.0. "
+    "Omitting speed is only safe when speed is 1.0; "
+    "any speed other than 1.0 must be pre-rendered."
+)
 SECONDS_TO_US = 1_000_000
 
 
@@ -82,18 +91,16 @@ def normalize_clip_item(item: Union[str, Path, Dict[str, Any]]) -> Dict[str, Any
 
     if "speed" in item:
         raise ValueError(
-            "Clip speed is not supported. Omit speed, or pre-render the source "
-            "at the desired rate before export."
+            "Clip speed is not supported. Omitting speed is only safe when "
+            "speed is 1.0; any speed other than 1.0 must be pre-rendered "
+            "before export."
         )
 
     unknown = sorted(set(item) - CLIP_OBJECT_KEYS)
     if unknown:
         hint = ""
         if CLIP_EDIT_DECISION_KEYS & set(unknown):
-            hint = (
-                " Convert edit_decisions cuts to path=source, source_in=in_seconds, "
-                "duration=out_seconds-in_seconds."
-            )
+            hint = " " + EDIT_DECISIONS_CONVERSION_HINT
         raise ValueError(
             "Unrecognised clip keys: "
             + ", ".join(unknown)
@@ -608,10 +615,9 @@ class JianYingDraftExport(BaseTool):
                     "height, fps, backup_existing, launch_app. At least one clip, voiceover "
                     "or BGM is required. OpenMontage scene_plan/scenes and "
                     "edit_decisions/cuts artifacts must be converted to this format first. "
-                    "Map each cut to path=source, source_in=in_seconds, "
-                    "duration=out_seconds-in_seconds. speed is not supported: omit it or "
-                    "pre-render the source. Unrecognised clip keys such as in_seconds are "
-                    "rejected."
+                    + EDIT_DECISIONS_CONVERSION_HINT
+                    + " Unrecognised clip keys such as in_seconds and source_in_seconds "
+                    "are rejected."
                 ),
             },
             "clips": {
@@ -651,7 +657,11 @@ class JianYingDraftExport(BaseTool):
                                     "default": 0,
                                     "description": (
                                         "Start offset in the source video, in seconds. "
-                                        "Maps from edit_decisions.cuts[].in_seconds. "
+                                        "When converting edit_decisions, use "
+                                        "source_in_seconds when the cut has it "
+                                        "(Explainer/HyperFrames, where in_seconds is the "
+                                        "output timeline position); otherwise use "
+                                        "in_seconds for Cinematic/FFmpeg edits. "
                                         "Video sources are trimmed in the draft; they do "
                                         "not need to be pre-trimmed. Images must omit this "
                                         "field or set it to 0."
@@ -673,9 +683,10 @@ class JianYingDraftExport(BaseTool):
                 "description": (
                     "List of video/image clip paths or objects. Supported object fields: "
                     "path, duration, source_in, transition (aliases: media, duration_sec). "
-                    "source_in is the source start in seconds and defaults to 0. speed and "
-                    "edit_decisions keys such as in_seconds, out_seconds, and source are "
-                    "rejected."
+                    "source_in is the source start in seconds and defaults to 0. "
+                    + EDIT_DECISIONS_CONVERSION_HINT
+                    + " speed and edit_decisions keys such as in_seconds, out_seconds, "
+                    "source, and source_in_seconds are rejected."
                 ),
             },
             "voiceover": {
