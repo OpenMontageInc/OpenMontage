@@ -1,0 +1,1320 @@
+{
+  "seedance-2.6-spicy/text-to-video": {
+    "input_schema": {
+      "additionalProperties": false,
+      "description": "Uncensored text-to-video input (Seedance 2.6 Spicy).",
+      "type": "object",
+      "required": [
+        "prompt",
+        "duration_seconds"
+      ],
+      "properties": {
+        "prompt": {
+          "minLength": 1,
+          "description": "Text prompt.",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "description": "4\u201330 seconds, or -1 to let the model choose automatically (reserves up to 30s and refunds unused seconds on completion).",
+          "anyOf": [
+            {
+              "minimum": 4,
+              "maximum": 30,
+              "type": "integer"
+            },
+            {
+              "const": -1,
+              "type": "number"
+            }
+          ]
+        },
+        "resolution": {
+          "default": "720p",
+          "description": "Output resolution; omitted = cheapest tier (720p).",
+          "anyOf": [
+            {
+              "const": "720p",
+              "type": "string"
+            },
+            {
+              "const": "1080p",
+              "type": "string"
+            },
+            {
+              "const": "4k",
+              "type": "string"
+            }
+          ]
+        },
+        "ratio": {
+          "default": "16:9",
+          "description": "Output aspect ratio. Omitted = 16:9; use adaptive to let the model choose.",
+          "anyOf": [
+            {
+              "const": "21:9",
+              "type": "string"
+            },
+            {
+              "const": "16:9",
+              "type": "string"
+            },
+            {
+              "const": "4:3",
+              "type": "string"
+            },
+            {
+              "const": "1:1",
+              "type": "string"
+            },
+            {
+              "const": "3:4",
+              "type": "string"
+            },
+            {
+              "const": "9:16",
+              "type": "string"
+            },
+            {
+              "const": "adaptive",
+              "type": "string"
+            }
+          ]
+        },
+        "generate_audio": {
+          "default": true,
+          "description": "Generate a synced audio track (default true). If audio generation is rejected by the upstream provider, the task fails and credits are refunded; pass false to generate a silent video.",
+          "type": "boolean"
+        },
+        "output_format": {
+          "description": "Output container format (Seedance 2.5 and 2.6). Omitted = mp4.",
+          "anyOf": [
+            {
+              "const": "mp4",
+              "type": "string"
+            },
+            {
+              "const": "mov",
+              "type": "string"
+            }
+          ]
+        },
+        "return_last_frame": {
+          "description": "Return the final frame image (JPEG) alongside the generated video in output.assets (role: \"last_frame\").",
+          "type": "boolean"
+        },
+        "seed": {
+          "description": "Random seed (0\u20132147483647). null or omitted = random.",
+          "anyOf": [
+            {
+              "minimum": 0,
+              "maximum": 2147483647,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "verified_on": "2026-12-26"
+  },
+  "seedance-2.6-spicy/image-to-video": {
+    "input_schema": {
+      "additionalProperties": false,
+      "description": "Uncensored image-to-video input (Seedance 2.6 Spicy). Output ratio follows the first frame.",
+      "type": "object",
+      "required": [
+        "image_url",
+        "duration_seconds"
+      ],
+      "properties": {
+        "image_url": {
+          "description": "First-frame image (HTTPS URL or base64).",
+          "type": "string"
+        },
+        "last_frame_url": {
+          "description": "Optional last-frame image for first-to-last-frame interpolation.",
+          "type": "string"
+        },
+        "prompt": {
+          "description": "Optional text prompt to guide the motion.",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "description": "4\u201330 seconds, or -1 to let the model choose automatically (reserves up to 30s and refunds unused seconds on completion).",
+          "anyOf": [
+            {
+              "minimum": 4,
+              "maximum": 30,
+              "type": "integer"
+            },
+            {
+              "const": -1,
+              "type": "number"
+            }
+          ]
+        },
+        "resolution": {
+          "default": "720p",
+          "description": "Output resolution; omitted = cheapest tier (720p).",
+          "anyOf": [
+            {
+              "const": "720p",
+              "type": "string"
+            },
+            {
+              "const": "1080p",
+              "type": "string"
+            },
+            {
+              "const": "4k",
+              "type": "string"
+            }
+          ]
+        },
+        "generate_audio": {
+          "default": true,
+          "description": "Generate a synced audio track (default true). If audio generation is rejected by the upstream provider, the task fails and credits are refunded; pass false to generate a silent video.",
+          "type": "boolean"
+        },
+        "output_format": {
+          "description": "Output container format (Seedance 2.5 and 2.6). Omitted = mp4.",
+          "anyOf": [
+            {
+              "const": "mp4",
+              "type": "string"
+            },
+            {
+              "const": "mov",
+              "type": "string"
+            }
+          ]
+        },
+        "return_last_frame": {
+          "description": "Return the final frame image (JPEG) alongside the generated video in output.assets (role: \"last_frame\").",
+          "type": "boolean"
+        },
+        "seed": {
+          "description": "Random seed (0\u20132147483647). null or omitted = random.",
+          "anyOf": [
+            {
+              "minimum": 0,
+              "maximum": 2147483647,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "verified_on": "2026-12-26"
+  },
+  "seedance-2.6-flash-spicy/text-to-video": {
+    "input_schema": {
+      "additionalProperties": false,
+      "description": "Uncensored text-to-video input (Seedance 2.6 Flash Spicy).",
+      "type": "object",
+      "required": [
+        "prompt",
+        "duration_seconds"
+      ],
+      "properties": {
+        "prompt": {
+          "minLength": 1,
+          "description": "Text prompt.",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "description": "4\u201330 seconds, or -1 to let the model choose automatically (reserves up to 30s and refunds unused seconds on completion).",
+          "anyOf": [
+            {
+              "minimum": 4,
+              "maximum": 30,
+              "type": "integer"
+            },
+            {
+              "const": -1,
+              "type": "number"
+            }
+          ]
+        },
+        "resolution": {
+          "default": "480p",
+          "description": "Output resolution; omitted = cheapest tier (480p).",
+          "anyOf": [
+            {
+              "const": "480p",
+              "type": "string"
+            },
+            {
+              "const": "720p",
+              "type": "string"
+            },
+            {
+              "const": "1080p",
+              "type": "string"
+            }
+          ]
+        },
+        "ratio": {
+          "default": "16:9",
+          "description": "Output aspect ratio. Omitted = 16:9; use adaptive to let the model choose.",
+          "anyOf": [
+            {
+              "const": "21:9",
+              "type": "string"
+            },
+            {
+              "const": "16:9",
+              "type": "string"
+            },
+            {
+              "const": "4:3",
+              "type": "string"
+            },
+            {
+              "const": "1:1",
+              "type": "string"
+            },
+            {
+              "const": "3:4",
+              "type": "string"
+            },
+            {
+              "const": "9:16",
+              "type": "string"
+            },
+            {
+              "const": "adaptive",
+              "type": "string"
+            }
+          ]
+        },
+        "generate_audio": {
+          "default": true,
+          "description": "Generate a synced audio track (default true). If audio generation is rejected by the upstream provider, the task fails and credits are refunded; pass false to generate a silent video.",
+          "type": "boolean"
+        },
+        "output_format": {
+          "description": "Output container format (Seedance 2.5 and 2.6). Omitted = mp4.",
+          "anyOf": [
+            {
+              "const": "mp4",
+              "type": "string"
+            },
+            {
+              "const": "mov",
+              "type": "string"
+            }
+          ]
+        },
+        "return_last_frame": {
+          "description": "Return the final frame image (JPEG) alongside the generated video in output.assets (role: \"last_frame\").",
+          "type": "boolean"
+        },
+        "seed": {
+          "description": "Random seed (0\u20132147483647). null or omitted = random.",
+          "anyOf": [
+            {
+              "minimum": 0,
+              "maximum": 2147483647,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "verified_on": "2026-12-26"
+  },
+  "seedance-2.6-flash-spicy/image-to-video": {
+    "input_schema": {
+      "additionalProperties": false,
+      "description": "Uncensored image-to-video input (Seedance 2.6 Flash Spicy). Output ratio follows the first frame.",
+      "type": "object",
+      "required": [
+        "image_url",
+        "duration_seconds"
+      ],
+      "properties": {
+        "image_url": {
+          "description": "First-frame image (HTTPS URL or base64).",
+          "type": "string"
+        },
+        "last_frame_url": {
+          "description": "Optional last-frame image for first-to-last-frame interpolation.",
+          "type": "string"
+        },
+        "prompt": {
+          "description": "Optional text prompt to guide the motion.",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "description": "4\u201330 seconds, or -1 to let the model choose automatically (reserves up to 30s and refunds unused seconds on completion).",
+          "anyOf": [
+            {
+              "minimum": 4,
+              "maximum": 30,
+              "type": "integer"
+            },
+            {
+              "const": -1,
+              "type": "number"
+            }
+          ]
+        },
+        "resolution": {
+          "default": "480p",
+          "description": "Output resolution; omitted = cheapest tier (480p).",
+          "anyOf": [
+            {
+              "const": "480p",
+              "type": "string"
+            },
+            {
+              "const": "720p",
+              "type": "string"
+            },
+            {
+              "const": "1080p",
+              "type": "string"
+            }
+          ]
+        },
+        "generate_audio": {
+          "default": true,
+          "description": "Generate a synced audio track (default true). If audio generation is rejected by the upstream provider, the task fails and credits are refunded; pass false to generate a silent video.",
+          "type": "boolean"
+        },
+        "output_format": {
+          "description": "Output container format (Seedance 2.5 and 2.6). Omitted = mp4.",
+          "anyOf": [
+            {
+              "const": "mp4",
+              "type": "string"
+            },
+            {
+              "const": "mov",
+              "type": "string"
+            }
+          ]
+        },
+        "return_last_frame": {
+          "description": "Return the final frame image (JPEG) alongside the generated video in output.assets (role: \"last_frame\").",
+          "type": "boolean"
+        },
+        "seed": {
+          "description": "Random seed (0\u20132147483647). null or omitted = random.",
+          "anyOf": [
+            {
+              "minimum": 0,
+              "maximum": 2147483647,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "verified_on": "2026-12-26"
+  },
+  "w3.0-spicy/text-to-video": {
+    "input_schema": {
+      "additionalProperties": false,
+      "description": "Uncensored text-to-video input (W3.0 Spicy).",
+      "type": "object",
+      "required": [
+        "prompt",
+        "duration_seconds",
+        "resolution"
+      ],
+      "properties": {
+        "prompt": {
+          "minLength": 1,
+          "maxLength": 20000,
+          "description": "Text prompt.",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "minimum": 2,
+          "maximum": 30,
+          "description": "2\u201330 seconds.",
+          "type": "integer"
+        },
+        "resolution": {
+          "description": "Required output resolution: 480p, 720p, 1080p.",
+          "anyOf": [
+            {
+              "const": "480p",
+              "type": "string"
+            },
+            {
+              "const": "720p",
+              "type": "string"
+            },
+            {
+              "const": "1080p",
+              "type": "string"
+            }
+          ]
+        },
+        "ratio": {
+          "default": "adaptive",
+          "description": "Output aspect ratio. Omitted = adaptive.",
+          "anyOf": [
+            {
+              "const": "adaptive",
+              "type": "string"
+            },
+            {
+              "const": "16:9",
+              "type": "string"
+            },
+            {
+              "const": "4:3",
+              "type": "string"
+            },
+            {
+              "const": "1:1",
+              "type": "string"
+            },
+            {
+              "const": "3:4",
+              "type": "string"
+            },
+            {
+              "const": "9:16",
+              "type": "string"
+            }
+          ]
+        },
+        "generate_audio": {
+          "default": true,
+          "description": "Generate a synced audio track. Omitted = true.",
+          "type": "boolean"
+        },
+        "prompt_extend": {
+          "description": "Let the model rewrite/expand the prompt. Defaults to false (auto-enabled when file_url or link_url is used).",
+          "type": "boolean"
+        },
+        "seed": {
+          "description": "Random seed (0\u20132147483647). null or omitted = random.",
+          "anyOf": [
+            {
+              "minimum": 0,
+              "maximum": 2147483647,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "verified_on": "2026-12-26"
+  },
+  "w3.0-spicy/image-to-video": {
+    "input_schema": {
+      "additionalProperties": false,
+      "description": "Uncensored image-to-video input (W3.0 Spicy).",
+      "type": "object",
+      "required": [
+        "image_url",
+        "duration_seconds",
+        "resolution"
+      ],
+      "properties": {
+        "image_url": {
+          "description": "Required first-frame image (HTTP/HTTPS URL or base64).",
+          "type": "string"
+        },
+        "last_frame_url": {
+          "description": "Optional last-frame image for first-to-last-frame interpolation.",
+          "type": "string"
+        },
+        "prompt": {
+          "minLength": 1,
+          "maxLength": 20000,
+          "description": "Optional text prompt.",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "minimum": 2,
+          "maximum": 30,
+          "description": "2\u201330 seconds.",
+          "type": "integer"
+        },
+        "resolution": {
+          "description": "Required output resolution: 480p, 720p, 1080p.",
+          "anyOf": [
+            {
+              "const": "480p",
+              "type": "string"
+            },
+            {
+              "const": "720p",
+              "type": "string"
+            },
+            {
+              "const": "1080p",
+              "type": "string"
+            }
+          ]
+        },
+        "ratio": {
+          "default": "adaptive",
+          "description": "Output aspect ratio. Omitted = adaptive.",
+          "anyOf": [
+            {
+              "const": "adaptive",
+              "type": "string"
+            },
+            {
+              "const": "16:9",
+              "type": "string"
+            },
+            {
+              "const": "4:3",
+              "type": "string"
+            },
+            {
+              "const": "1:1",
+              "type": "string"
+            },
+            {
+              "const": "3:4",
+              "type": "string"
+            },
+            {
+              "const": "9:16",
+              "type": "string"
+            }
+          ]
+        },
+        "generate_audio": {
+          "default": true,
+          "description": "Generate a synced audio track. Omitted = true.",
+          "type": "boolean"
+        },
+        "prompt_extend": {
+          "description": "Let the model rewrite/expand the prompt. Defaults to false (auto-enabled when file_url or link_url is used).",
+          "type": "boolean"
+        },
+        "seed": {
+          "description": "Random seed (0\u20132147483647). null or omitted = random.",
+          "anyOf": [
+            {
+              "minimum": 0,
+              "maximum": 2147483647,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "verified_on": "2026-12-26"
+  },
+  "happywan-unrestricted-spicy/text-to-video": {
+    "input_schema": {
+      "additionalProperties": false,
+      "description": "HappyWan text-to-video input (HappyWan Unrestricted Spicy).",
+      "type": "object",
+      "required": [
+        "prompt",
+        "duration_seconds",
+        "resolution"
+      ],
+      "properties": {
+        "prompt": {
+          "minLength": 1,
+          "maxLength": 25000,
+          "description": "Text prompt (up to 25,000 characters).",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "minimum": 2,
+          "maximum": 15,
+          "description": "2\u201315 whole seconds (auto-duration -1 is only used for video-to-video editing).",
+          "type": "integer"
+        },
+        "ratio": {
+          "default": "adaptive",
+          "description": "Output aspect ratio. Defaults to adaptive.",
+          "anyOf": [
+            {
+              "const": "21:9",
+              "type": "string"
+            },
+            {
+              "const": "16:9",
+              "type": "string"
+            },
+            {
+              "const": "4:3",
+              "type": "string"
+            },
+            {
+              "const": "1:1",
+              "type": "string"
+            },
+            {
+              "const": "3:4",
+              "type": "string"
+            },
+            {
+              "const": "9:16",
+              "type": "string"
+            },
+            {
+              "const": "adaptive",
+              "type": "string"
+            }
+          ]
+        },
+        "resolution": {
+          "description": "Required output resolution: 480p, 720p, 1080p.",
+          "anyOf": [
+            {
+              "const": "480p",
+              "type": "string"
+            },
+            {
+              "const": "720p",
+              "type": "string"
+            },
+            {
+              "const": "1080p",
+              "type": "string"
+            }
+          ]
+        },
+        "generate_audio": {
+          "default": true,
+          "description": "Generate synchronized audio (true by default).",
+          "type": "boolean"
+        },
+        "output_format": {
+          "default": "mp4",
+          "description": "Output container format (mp4 or mov). Defaults to mp4.",
+          "anyOf": [
+            {
+              "const": "mp4",
+              "type": "string"
+            },
+            {
+              "const": "mov",
+              "type": "string"
+            }
+          ]
+        },
+        "return_last_frame": {
+          "default": false,
+          "description": "Return a hosted JPEG image asset with role `last_frame` alongside the video.",
+          "type": "boolean"
+        }
+      }
+    },
+    "verified_on": "2026-12-26"
+  },
+  "happywan-unrestricted-spicy/image-to-video": {
+    "input_schema": {
+      "additionalProperties": false,
+      "description": "HappyWan image-to-video input (HappyWan Unrestricted Spicy). Provide image_url, last_frame_url, or both.",
+      "type": "object",
+      "required": [
+        "duration_seconds",
+        "resolution"
+      ],
+      "properties": {
+        "image_url": {
+          "description": "First-frame image (HTTPS URL or base64). Optional if last_frame_url is provided.",
+          "type": "string"
+        },
+        "last_frame_url": {
+          "description": "Last-frame image (HTTPS URL or base64). Can be combined with image_url or passed standalone.",
+          "type": "string"
+        },
+        "prompt": {
+          "minLength": 1,
+          "maxLength": 25000,
+          "description": "Optional text prompt (up to 25,000 characters).",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "minimum": 2,
+          "maximum": 15,
+          "description": "2\u201315 whole seconds (auto-duration -1 is only used for video-to-video editing).",
+          "type": "integer"
+        },
+        "ratio": {
+          "default": "adaptive",
+          "description": "Output aspect ratio. Defaults to adaptive.",
+          "anyOf": [
+            {
+              "const": "21:9",
+              "type": "string"
+            },
+            {
+              "const": "16:9",
+              "type": "string"
+            },
+            {
+              "const": "4:3",
+              "type": "string"
+            },
+            {
+              "const": "1:1",
+              "type": "string"
+            },
+            {
+              "const": "3:4",
+              "type": "string"
+            },
+            {
+              "const": "9:16",
+              "type": "string"
+            },
+            {
+              "const": "adaptive",
+              "type": "string"
+            }
+          ]
+        },
+        "resolution": {
+          "description": "Required output resolution: 480p, 720p, 1080p.",
+          "anyOf": [
+            {
+              "const": "480p",
+              "type": "string"
+            },
+            {
+              "const": "720p",
+              "type": "string"
+            },
+            {
+              "const": "1080p",
+              "type": "string"
+            }
+          ]
+        },
+        "generate_audio": {
+          "default": true,
+          "description": "Generate synchronized audio (true by default).",
+          "type": "boolean"
+        },
+        "output_format": {
+          "default": "mp4",
+          "description": "Output container format (mp4 or mov). Defaults to mp4.",
+          "anyOf": [
+            {
+              "const": "mp4",
+              "type": "string"
+            },
+            {
+              "const": "mov",
+              "type": "string"
+            }
+          ]
+        },
+        "return_last_frame": {
+          "default": false,
+          "description": "Return a hosted JPEG image asset with role `last_frame` alongside the video.",
+          "type": "boolean"
+        }
+      }
+    },
+    "verified_on": "2026-12-26"
+  },
+  "minimax-h3-recast-spicy": {
+    "input_schema": {
+      "additionalProperties": false,
+      "description": "Uncensored video character swap / recast (5\u201316s MP4/MOV driving video + 1\u20133 character images). Preserves background, camera cuts, and audio; billed on ceil(measured_source_seconds).",
+      "type": "object",
+      "required": [
+        "video_url",
+        "reference_image_urls"
+      ],
+      "properties": {
+        "video_url": {
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "Self-contained MP4/MOV driving video, 5\u201316 seconds, up to 25 MB. The server validates and snapshots the video before charging ceil(duration_seconds); no client duration field.",
+          "type": "string"
+        },
+        "reference_image_urls": {
+          "minItems": 1,
+          "maxItems": 3,
+          "description": "1\u20133 HTTPS character reference images. Single character works in normal or planner mode; 2\u20133 characters require mode 'planner' plus ordered <Character1>...<CharacterN> prompt tags.",
+          "type": "array",
+          "items": {
+            "format": "uri",
+            "pattern": "^https://",
+            "description": "HTTPS URL of a character reference image.",
+            "type": "string"
+          }
+        },
+        "mode": {
+          "default": "normal",
+          "description": "Recast mode: normal ($0.02/s, faster, 1 character image only, retains driving outfit silhouette on lower body) or planner ($0.10/s, required for 2\u20133 character images, full-body replacement including clothing/footwear).",
+          "anyOf": [
+            {
+              "const": "normal",
+              "type": "string"
+            },
+            {
+              "const": "planner",
+              "type": "string"
+            }
+          ]
+        },
+        "prompt": {
+          "minLength": 1,
+          "description": "Optional for 1 character image; required when sending 2\u20133 images using ordered <Character1>...<Character2>... descriptions identifying each target in the driving video.",
+          "type": "string"
+        }
+      }
+    },
+    "verified_on": "2026-12-26"
+  },
+  "flashvsr-spicy": {
+    "input_schema": {
+      "additionalProperties": false,
+      "description": "Unrestricted high-concurrency video super-resolution upscaling 1\u201330s MP4/MOV clips to 720p, 1080p, 2k, or 4k with original audio preserved.",
+      "type": "object",
+      "required": [
+        "video_url"
+      ],
+      "properties": {
+        "video_url": {
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "Self-contained MP4/MOV source video, 1\u201330 seconds, up to 100 MB. Billed per ceil(server-measured source second).",
+          "type": "string"
+        },
+        "resolution": {
+          "default": "1080p",
+          "description": "Target output resolution: 720p (24 credits/s), 1080p (36 credits/s), 2k (48 credits/s), or 4k (80 credits/s).",
+          "anyOf": [
+            {
+              "const": "720p",
+              "type": "string"
+            },
+            {
+              "const": "1080p",
+              "type": "string"
+            },
+            {
+              "const": "2k",
+              "type": "string"
+            },
+            {
+              "const": "4k",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    "verified_on": "2026-12-26"
+  },
+  "seedream-5.5-spicy/text-to-image": {
+    "input_schema": {
+      "additionalProperties": false,
+      "description": "Uncensored text-to-image input (Seedream 5.5 Spicy).",
+      "type": "object",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "minLength": 1,
+          "description": "Text prompt.",
+          "type": "string"
+        },
+        "size": {
+          "default": "2K",
+          "description": "Output resolution tier. With aspect_ratio omitted the model picks width/height from the prompt; with aspect_ratio set it fixes the exact dimensions for that tier.",
+          "anyOf": [
+            {
+              "const": "1K",
+              "type": "string"
+            },
+            {
+              "const": "1.5K",
+              "type": "string"
+            },
+            {
+              "const": "2K",
+              "type": "string"
+            },
+            {
+              "const": "4K",
+              "type": "string"
+            }
+          ]
+        },
+        "aspect_ratio": {
+          "description": "Optional output aspect ratio. Omitted = the model infers it from the prompt; set = deterministic dimensions at the chosen size tier.",
+          "anyOf": [
+            {
+              "const": "1:1",
+              "type": "string"
+            },
+            {
+              "const": "4:3",
+              "type": "string"
+            },
+            {
+              "const": "3:4",
+              "type": "string"
+            },
+            {
+              "const": "16:9",
+              "type": "string"
+            },
+            {
+              "const": "9:16",
+              "type": "string"
+            },
+            {
+              "const": "3:2",
+              "type": "string"
+            },
+            {
+              "const": "2:3",
+              "type": "string"
+            },
+            {
+              "const": "21:9",
+              "type": "string"
+            }
+          ]
+        },
+        "output_format": {
+          "default": "png",
+          "description": "Output image format. Defaults to \"png\". Must be \"png\" when `background` is \"transparent\" (jpeg cannot carry transparency and is rejected).",
+          "anyOf": [
+            {
+              "const": "png",
+              "type": "string"
+            },
+            {
+              "const": "jpeg",
+              "type": "string"
+            }
+          ]
+        },
+        "background": {
+          "default": "auto",
+          "description": "Output background mode. \"transparent\" produces native RGBA alpha transparency (requires `output_format: \"png\"`).",
+          "anyOf": [
+            {
+              "const": "auto",
+              "type": "string"
+            },
+            {
+              "const": "transparent",
+              "type": "string"
+            },
+            {
+              "const": "opaque",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    "verified_on": "2026-12-26"
+  },
+  "seedream-5.5-spicy/image-edit": {
+    "input_schema": {
+      "additionalProperties": false,
+      "description": "Uncensored image-edit input (Seedream 5.5 Spicy).",
+      "type": "object",
+      "required": [
+        "image",
+        "prompt"
+      ],
+      "properties": {
+        "image": {
+          "description": "One HTTPS image URL, or an array of 1\u201310 for multi-image blending.",
+          "anyOf": [
+            {
+              "format": "uri",
+              "pattern": "^https://",
+              "description": "HTTPS URL of a single reference image to edit.",
+              "type": "string"
+            },
+            {
+              "minItems": 1,
+              "maxItems": 10,
+              "description": "1\u201310 reference images (HTTPS URLs) to blend into a single edited output.",
+              "type": "array",
+              "items": {
+                "format": "uri",
+                "pattern": "^https://",
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "prompt": {
+          "minLength": 1,
+          "description": "Edit / blend instruction.",
+          "type": "string"
+        },
+        "size": {
+          "default": "2K",
+          "description": "Output resolution tier. With aspect_ratio omitted the model picks width/height from the prompt; with aspect_ratio set it fixes the exact dimensions for that tier.",
+          "anyOf": [
+            {
+              "const": "1K",
+              "type": "string"
+            },
+            {
+              "const": "1.5K",
+              "type": "string"
+            },
+            {
+              "const": "2K",
+              "type": "string"
+            },
+            {
+              "const": "4K",
+              "type": "string"
+            }
+          ]
+        },
+        "aspect_ratio": {
+          "description": "Optional output aspect ratio. Omitted = the model infers it from the prompt; set = deterministic dimensions at the chosen size tier.",
+          "anyOf": [
+            {
+              "const": "1:1",
+              "type": "string"
+            },
+            {
+              "const": "4:3",
+              "type": "string"
+            },
+            {
+              "const": "3:4",
+              "type": "string"
+            },
+            {
+              "const": "16:9",
+              "type": "string"
+            },
+            {
+              "const": "9:16",
+              "type": "string"
+            },
+            {
+              "const": "3:2",
+              "type": "string"
+            },
+            {
+              "const": "2:3",
+              "type": "string"
+            },
+            {
+              "const": "21:9",
+              "type": "string"
+            }
+          ]
+        },
+        "output_format": {
+          "default": "png",
+          "description": "Output image format. Defaults to \"png\". Must be \"png\" when `background` is \"transparent\" (jpeg cannot carry transparency and is rejected).",
+          "anyOf": [
+            {
+              "const": "png",
+              "type": "string"
+            },
+            {
+              "const": "jpeg",
+              "type": "string"
+            }
+          ]
+        },
+        "background": {
+          "default": "auto",
+          "description": "Output background mode. \"transparent\" produces native RGBA alpha transparency (requires `output_format: \"png\"`).",
+          "anyOf": [
+            {
+              "const": "auto",
+              "type": "string"
+            },
+            {
+              "const": "transparent",
+              "type": "string"
+            },
+            {
+              "const": "opaque",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    "verified_on": "2026-12-26"
+  },
+  "qwen-image-3.0-spicy/text-to-image": {
+    "input_schema": {
+      "additionalProperties": false,
+      "description": "Uncensored text-to-image input (Qwen Image 3.0 Spicy).",
+      "type": "object",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "minLength": 1,
+          "description": "Text prompt.",
+          "type": "string"
+        },
+        "size": {
+          "pattern": "^\\d+\\*\\d+$",
+          "default": "1024*1024",
+          "description": "Output dimensions in 'width*height' format (total pixels 512*512 to 2048*2048, aspect ratio 1:8 to 8:1). Default '1024*1024'.",
+          "type": "string"
+        },
+        "n": {
+          "minimum": 1,
+          "maximum": 6,
+          "default": 1,
+          "description": "Number of output images to generate (1\u20136). Default 1.",
+          "type": "integer"
+        },
+        "seed": {
+          "description": "Random seed (0\u20132147483647). null or omitted = random.",
+          "anyOf": [
+            {
+              "minimum": 0,
+              "maximum": 2147483647,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "negative_prompt": {
+          "description": "Optional negative prompt describing elements to avoid.",
+          "type": "string"
+        }
+      }
+    },
+    "verified_on": "2026-12-26"
+  },
+  "qwen-image-3.0-spicy/image-edit": {
+    "input_schema": {
+      "additionalProperties": false,
+      "description": "Uncensored single-image edit input (Qwen Image 3.0 Spicy).",
+      "type": "object",
+      "required": [
+        "image",
+        "prompt"
+      ],
+      "properties": {
+        "image": {
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "HTTPS URL of a single input image to edit (multi-image fields are not supported).",
+          "type": "string"
+        },
+        "prompt": {
+          "minLength": 1,
+          "description": "Edit instruction.",
+          "type": "string"
+        },
+        "size": {
+          "pattern": "^\\d+\\*\\d+$",
+          "default": "1024*1024",
+          "description": "Output dimensions in 'width*height' format (total pixels 512*512 to 2048*2048, aspect ratio 1:8 to 8:1). Default '1024*1024'.",
+          "type": "string"
+        },
+        "n": {
+          "minimum": 1,
+          "maximum": 6,
+          "default": 1,
+          "description": "Number of output images to generate (1\u20136). Default 1.",
+          "type": "integer"
+        },
+        "seed": {
+          "description": "Random seed (0\u20132147483647). null or omitted = random.",
+          "anyOf": [
+            {
+              "minimum": 0,
+              "maximum": 2147483647,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "negative_prompt": {
+          "description": "Optional negative prompt describing elements to avoid.",
+          "type": "string"
+        }
+      }
+    },
+    "verified_on": "2026-12-26"
+  },
+  "z-image-spicy-pro": {
+    "input_schema": {
+      "additionalProperties": false,
+      "description": "Uncensored text-to-image input (Pro tier, 256\u20132560px).",
+      "type": "object",
+      "required": [
+        "prompt"
+      ],
+      "properties": {
+        "prompt": {
+          "minLength": 1,
+          "description": "Text prompt.",
+          "type": "string"
+        },
+        "width": {
+          "minimum": 256,
+          "maximum": 2560,
+          "default": 1024,
+          "description": "256\u20132560px.",
+          "type": "integer"
+        },
+        "height": {
+          "minimum": 256,
+          "maximum": 2560,
+          "default": 1024,
+          "description": "256\u20132560px.",
+          "type": "integer"
+        },
+        "seed": {
+          "description": "Random seed (0\u20132147483647). null or omitted = random.",
+          "anyOf": [
+            {
+              "minimum": 0,
+              "maximum": 2147483647,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "verified_on": "2026-12-26"
+  }
+}

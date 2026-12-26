@@ -1659,8 +1659,8 @@ How many providers cover each capability:
 
 | Capability | Cloud Providers | Local Providers | Free Options |
 |-----------|----------------|-----------------|--------------|
-| **Image Generation** | FLUX, Kling Official, Grok, Google Imagen, GPT Image 2, Recraft | Local Diffusion | Pexels, Pixabay (stock) |
-| **Video Generation** | Grok, Kling Official, fal.ai, Seedance via Volcengine Ark, Runway, Veo, Gemini Omni, Higgsfield, MiniMax, Pika H3 Flex, HeyGen, Tencent Hunyuan, ComfyUI Partner Nodes | WAN, Hunyuan, CogVideo, LTX, ComfyUI WAN, ComfyUI MiniMax H3 | Pexels, Pixabay (stock) |
+| **Image Generation** | FLUX, Kling Official, Grok, Google Imagen, GPT Image 2, Recraft, HotAPI | Local Diffusion | Pexels, Pixabay (stock) |
+| **Video Generation** | Grok, Kling Official, fal.ai, Seedance via Volcengine Ark, Runway, Veo, Gemini Omni, Higgsfield, MiniMax, Pika H3 Flex, HeyGen, Tencent Hunyuan, ComfyUI Partner Nodes, HotAPI | WAN, Hunyuan, CogVideo, LTX, ComfyUI WAN, ComfyUI MiniMax H3 | Pexels, Pixabay (stock) |
 | **Text-to-Speech** | Azure AI Speech, ElevenLabs, fish.audio, Google TTS, Kling Official, OpenAI | Piper | Piper, Google free tier, ElevenLabs free tier, Azure free tier, fish.audio s2.1-pro-free |
 | **Music Generation** | ElevenLabs, Suno, Google Lyria | — | ElevenLabs free tier |
 | **Post-Production** | — | FFmpeg (compose, stitch, trim, mix, enhance, grade) | All free |
@@ -1707,3 +1707,14 @@ migration guidance; Vertex and aggregator routes are handled separately.
 Eleven v4 now uses the dialogue contract and Turbo uses its WebSocket transport.
 New provider availability is credential-based, not a live entitlement check.
 Pricing requires current quotes except the explicitly dated HeyGen free promotion.
+
+## HotAPI (opt-in multi-model video & image gateway)
+
+HotAPI provides a single pay-as-you-go API (`https://api.hotapi.ai`) across video generation, video upscaling, and image generation/editing models. Both tools are strictly opt-in and remain unavailable unless `HOTAPI_API_KEY` is configured.
+
+- **Env var**: `HOTAPI_API_KEY` (optional `HOTAPI_BASE_URL` override for HTTPS or loopback testing)
+- **Tools**:
+  - `hotapi_video` (`video_generation`): `seedance-2.6-spicy` (`text_to_video`, `image_to_video`), `seedance-2.6-flash-spicy` (`text_to_video`, `image_to_video`), `w3.0-spicy` (`text_to_video`, `image_to_video`), `happywan-unrestricted-spicy` (`text_to_video`, `image_to_video`), `minimax-h3-recast-spicy` (`video_to_video`), `flashvsr-spicy` (`video_upscale`)
+  - `hotapi_image` (`image_generation`): `seedream-5.5-spicy` (`text_to_image`, `image_to_image`), `qwen-image-3.0-spicy` (`text_to_image`, `image_to_image`), `z-image-spicy-pro` (`text_to_image`)
+- **Execution & reliability**: Request payloads are validated against checked-in JSON Schemas (`tools/provider_contracts/hotapi_models.json`). Local input images/videos are uploaded via `POST /v1/uploads` before job submission. Submissions include a deterministic `Idempotency-Key`, persist checkpoint metadata via `job_path`, and support resuming pending jobs via `resume_job` without resubmitting.
+- **Billing**: Credits are billed at `1,000 credits = $1.00`. `estimate_cost()` raises `PriceQuoteRequired` (check live rates at `https://api.hotapi.ai/v1/models`). Completed runs report `cost_usd` from `actual_credits_cost` (or `estimated_credits_cost`); failed tasks are refunded by the API and return `cost_usd = 0.0`.
