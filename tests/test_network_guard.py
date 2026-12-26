@@ -10,7 +10,9 @@ import socket
 import pytest
 
 from tools.graphics.atlas_image import AtlasImage
+from tools.graphics.hotapi_image import HotapiImage
 from tools.video.atlas_video import AtlasVideo
+from tools.video.hotapi_video import HotapiVideo
 
 
 class TestGuardBlocksOutbound:
@@ -60,6 +62,25 @@ class TestPaidToolsCannotSpend:
         monkeypatch.setenv("ATLASCLOUD_API_KEY", "sk-looks-real-but-must-not-be-used")
         result = AtlasVideo().execute({
             "prompt": "this must never reach the API",
+            "output_path": str(tmp_path / "nope.mp4"),
+        })
+        assert result.success is False
+        assert result.cost_usd == 0.0
+
+    def test_hotapi_image_fails_instead_of_billing(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("HOTAPI_API_KEY", "hk-looks-real-but-must-not-be-used")
+        result = HotapiImage().execute({
+            "prompt": "this must never reach the API",
+            "output_path": str(tmp_path / "nope.png"),
+        })
+        assert result.success is False
+        assert result.cost_usd == 0.0
+
+    def test_hotapi_video_fails_instead_of_billing(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("HOTAPI_API_KEY", "hk-looks-real-but-must-not-be-used")
+        result = HotapiVideo().execute({
+            "prompt": "this must never reach the API",
+            "duration_seconds": 5,
             "output_path": str(tmp_path / "nope.mp4"),
         })
         assert result.success is False
