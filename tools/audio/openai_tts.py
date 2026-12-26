@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import time
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -36,7 +37,9 @@ class OpenAITTS(BaseTool):
     install_instructions = (
         "Set the OPENAI_API_KEY environment variable:\n"
         "  export OPENAI_API_KEY=your_key_here\n"
-        "Get a key at https://platform.openai.com/"
+        "Get a key at https://platform.openai.com/\n"
+        "OpenAI shuts down its speech models on 2027-01-06; from then on this tool\n"
+        "is unavailable unless OPENAI_BASE_URL points to another server."
     )
     fallback = "piper_tts"
     fallback_tools = ["piper_tts"]
@@ -114,8 +117,32 @@ class OpenAITTS(BaseTool):
     side_effects = ["writes audio file to output_path", "calls OpenAI API"]
     user_visible_verification = ["Listen to generated audio for intelligibility and tone"]
 
+    # The listed replacement (gpt-realtime-2.1-mini) is Realtime API only:
+    # https://developers.openai.com/api/docs/deprecations
+    _SHUTDOWN_DATE = date(2027, 1, 6)
+    _SHUTDOWN_MODELS = frozenset({
+        "tts-1",
+        "tts-1-hd",
+        "gpt-4o-mini-tts",
+        "gpt-4o-mini-tts-2025-03-20",
+        "gpt-4o-mini-tts-2025-12-15",
+    })
+
+    @staticmethod
+    def _today() -> date:
+        return date.today()
+
+    def _is_shut_down(self, model: str) -> bool:
+        return (
+            model in self._SHUTDOWN_MODELS
+            and self._today() >= self._SHUTDOWN_DATE
+            # A custom base URL is another server with its own model lifecycle.
+            and not os.environ.get("OPENAI_BASE_URL")
+        )
+
     def get_status(self) -> ToolStatus:
-        if os.environ.get("OPENAI_API_KEY"):
+        default_model = self.input_schema["properties"]["model"]["default"]
+        if os.environ.get("OPENAI_API_KEY") and not self._is_shut_down(default_model):
             return ToolStatus.AVAILABLE
         return ToolStatus.UNAVAILABLE
 
@@ -129,6 +156,16 @@ class OpenAITTS(BaseTool):
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
         if not os.environ.get("OPENAI_API_KEY"):
             return ToolResult(success=False, error="No OpenAI API key. " + self.install_instructions)
+
+        model = inputs.get("model", "gpt-4o-mini-tts")
+        if self._is_shut_down(model):
+            return ToolResult(
+                success=False,
+                error=(
+                    f"OpenAI shut down {model} on {self._SHUTDOWN_DATE}. "
+                    "Select another TTS provider explicitly."
+                ),
+            )
 
         start = time.time()
         try:
