@@ -77,17 +77,19 @@ EP_STATE:
 
 ### Phase 1: Execute Stages Serially
 
-Run `EXECUTE_STAGE` in this order: `research → proposal → script → scene_plan → assets → edit → compose`. Then run Phase 2 (`FINAL_QA`). Execute `publish` with `EXECUTE_STAGE` only after FINAL_QA approves it. If QA sends work back, rerun the affected stages and QA before publish.
+Run `EXECUTE_STAGE` in this order: `research → proposal → script → scene_plan → assets → edit → compose`. Then run Phase 2 (`FINAL_QA`). Execute `publish` with `EXECUTE_STAGE` only after FINAL_QA approves it. If QA sends work back, rewrite checkpoints for every stage after the send-back target as `in_progress`, then rerun the affected stages and QA before publish.
 
 The manifest (`pipeline_defs/animated-explainer.yaml`) sets `human_approval_default: true` for `proposal`, `script`, `scene_plan`, `assets`, and `publish`. Those gates are binding: `lib/checkpoint.py` rejects a `completed` write for a gated stage unless `human_approved=True`.
 
 **Pre-production stages (research, proposal)** run before any money is spent:
-- **research** gathers raw data via web search — zero cost, no tools
-- **proposal** presents concepts and costs to the user — zero cost, and it is the first **approval gate**
-- The pipeline MUST NOT proceed past proposal without the user's explicit approval and `approval.status == "approved"` or `"approved_with_changes"`. The EP records that decision; it never sets `approval.status` to `approved` on the user's behalf.
+- **research** gathers raw data via web search. Zero cost, no tools.
+- After research passes, write a `completed` checkpoint. `animated-explainer.yaml` sets `checkpoint_required: false` for research, and `skills/meta/checkpoint-protocol.md` allows skipping that stage. This pipeline still writes the checkpoint. `lib/checkpoint.py` treats a missing predecessor as incomplete, so writing `proposal` as `awaiting_human` fails unless `research` is already `completed`.
+- **proposal** presents concepts and costs to the user. Zero cost, and it is the first **approval gate**.
+- Run the production feasibility check before that gate. The pipeline MUST NOT proceed past proposal without the user's explicit approval and `approval.status == "approved"` or `"approved_with_changes"`. The EP records that decision; it never sets `approval.status` to `approved` on the user's behalf.
 - Later gated stages (`script`, `scene_plan`, `assets`, `publish`) pause the same way. An earlier "go ahead" does not cover a later gate.
 
 After proposal approval, extract and store in EP_STATE:
+- If `approval.status` is `approved_with_changes`, apply those modifications to `selected_concept` before proceeding
 - `selected_concept` from `proposal_packet.selected_concept` (drives script, scene, visual decisions)
 - `production_plan` from `proposal_packet.production_plan` (drives tool selection in assets stage)
 - `approved_budget_usd` from `proposal_packet.approval.approved_budget_usd` (overrides default budget)
@@ -117,14 +119,14 @@ EXECUTE_STAGE(stage_name):
        - Store artifact in EP_STATE
        - Update cumulative tracking (budget, durations, etc.)
        - Log: "[stage] PASSED"
-       - Checkpoint per `skills/meta/checkpoint-protocol.md`
        - If the manifest sets `human_approval_default: true` for this stage:
            write `awaiting_human`, present the summary, and END YOUR TURN.
            Wait for the user's explicit approval of this stage.
            Only then re-write the checkpoint as `completed` with `human_approved=True`.
            For `proposal`, also record the user's decision in `approval.status`
            (`approved` or `approved_with_changes`); the EP never approves on the user's behalf.
-       - Otherwise: write `completed` if the stage requires a checkpoint, then continue
+       - Otherwise: write `completed`, then continue.
+         Do this for every non-gated stage, including `research`.
 
      If REVISE:
        - Increment revision_counts[stage_name]
@@ -142,6 +144,8 @@ EXECUTE_STAGE(stage_name):
        - Example: TTS returns 16s audio for a scene planned at 10s
          → Send back to script director: "Rewrite section 3. Max 25 words."
        - Re-execute from target_stage forward (artifacts after target are invalidated)
+       - Rewrite the checkpoint for every stage after `target_stage` as `in_progress`.
+         A later `completed` checkpoint (for example `edit` or `compose` after a send-back to `assets`) makes `get_next_stage` skip the invalidated work on resume.
        - Max 1 send-back per stage pair (prevent infinite loops)
 ```
 
@@ -178,6 +182,7 @@ FINAL_QA:
        - Visual issues → asset director (regenerate) or scene director (replan)
        - Duration issues → script director (rewrite)
        - Sync issues → edit director (re-cut)
+       - Rewrite checkpoints for every stage after the send-back target as `in_progress`
 ```
 
 ## EP-Specific Cross-Stage Checks
@@ -191,25 +196,17 @@ CHECK: Research depth
   - At least 3 angles_discovered with grounded_in references?
   - At least 5 sources cited?
   - If any minimum not met: REVISE research
-  - Note: Do NOT checkpoint with user — research is informational, not a decision point
+  - Write a `completed` research checkpoint. Do not pause for user approval. Research is informational, not a decision point.
 ```
 
 ### After PROPOSAL stage:
 ```
-CHECK: Approval gate (CRITICAL — the entire point of pre-production)
-  - Checkpoint as `awaiting_human` and wait. Only the user's explicit approval
-    changes `approval.status` to `approved` or `approved_with_changes`.
-    The EP records that decision; it never approves on the user's behalf.
-  - If "pending" or "rejected": STOP. Present to user and wait.
-  - If "approved_with_changes": apply modifications to selected_concept before proceeding
-  - After the user approves: re-write the checkpoint as `completed` with `human_approved=True`
-  - Extract: target_duration_seconds, playbook, budget, tool selections
-  - Initialize budget from approved_budget_usd (not default)
-
 CHECK: Production feasibility
   - Does the production plan reference tools that are actually available?
   - Cross-check production_plan.stages[].tools[].available against registry
   - If any required tool is unavailable: alert user, offer alternatives
+  - Run this check before the proposal approval gate in the EXECUTE_STAGE PASS branch.
+    The `awaiting_human` write and the wait for the user live only in that PASS branch.
 ```
 
 ### After SCRIPT stage:
@@ -374,6 +371,7 @@ The EP doesn't replace any director skill — it wraps them. Each director skill
 [EP] Findings: 5 existing videos mapped, 6 data points sourced, 8 audience questions found.
 [EP] Top insight: "1.1.1.1 handles 13.5% of queries — most people assume Google dominates."
 [EP] G1 PASS — 6 data points, 4 angles discovered, 12 sources cited.
+[EP] Checkpoint: research completed.
 [EP] Budget: $0.00 spent (research is free)
 
 [EP] === STAGE 2: proposal ===
@@ -383,6 +381,7 @@ The EP doesn't replace any director skill — it wraps them. Each director skill
 [EP]   C1: "The 200ms Journey" (data_driven, $0.64)
 [EP]   C2: "Your ISP Knows Everything" (contrarian, $0.58)
 [EP]   C3: "The Internet's Phone Book" (analogy, $0.52)
+[EP] Feasibility: production plan tools available.
 [EP] Checkpoint: proposal awaiting_human. End turn; wait for user approval.
 [EP] USER SELECTED: C1 with modification: "focus on recursive resolution, skip DoH"
 [EP] Record proposal completed with human_approved=True and approval.status=approved_with_changes.
