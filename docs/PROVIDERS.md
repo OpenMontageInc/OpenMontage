@@ -1259,6 +1259,9 @@ editing and extending are not implemented in this tool.
   model to use it.
 - Local frames (JPEG, PNG or WebP, up to 20 MiB) are uploaded to loopling and
   kept 7 days from their last use.
+- Media the tool cannot send is refused before the paid call, not dropped:
+  references, source clips, or a frame under another tool's name such as
+  `end_image_url`.
 - The tool waits until the generation ends or reaches the deadline the API gives
   it, usually within an hour. `poll_timeout` shortens the wait, not the
   generation: it still finishes and is charged. Pass the returned `resume_job`
@@ -1268,7 +1271,6 @@ editing and extending are not implemented in this tool.
   returns the first generation instead of starting another.
 - Requests carry `metadata.client = "openmontage"`, so loopling can tell which
   integration a request came from; nothing about the user or their project is in it.
-- An account runs up to 20 generations at once.
 
 #### Pricing
 

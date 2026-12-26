@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import mimetypes
 import os
+import re
 import time
 import uuid
 from contextlib import suppress
@@ -56,13 +57,10 @@ METADATA = {"client": "openmontage"}
 
 FIRST_FRAME_URL_KEYS = ("reference_image_url", "image_url")
 FIRST_FRAME_PATH_KEYS = ("reference_image_path", "image_path")
-# Inputs video_selector or a caller may pass that this tool does not send.
-UNSUPPORTED_INPUTS = (
-    "reference_image_urls", "reference_image_paths", "reference_video_url", "reference_video_path",
-    "reference_video_urls", "reference_video_paths", "reference_audio_urls", "reference_audio_paths",
-    "video_url", "video_path", "video_clips", "refers", "image_list", "video_list", "element_list",
-    "multi_prompt", "negative_prompt",
-)
+# Tools here name media inputs in many ways (end_image_url, refers, video_clips). One this tool does not
+# know is refused before the paid call: dropped, it would be missing from a clip the user pays for.
+MEDIA_KEY = re.compile(r"(^|_)(image|video|audio|clip|mask|element|reference|refer|(key)?frame)s?(_|$)")
+UNSUPPORTED_KEYS = ("multi_prompt", "multi_shot", "negative_prompt")
 UPLOAD_TYPES = {"image/jpeg", "image/png", "image/webp"}
 UPLOAD_MAX_BYTES = 20 * 1024 * 1024
 
@@ -439,11 +437,17 @@ class LooplingVideo(BaseTool):
 
     def _build_request(self, inputs: dict[str, Any]) -> tuple[str, dict[str, Any], dict[str, Path]]:
         """Validate the inputs and return (operation, body, local files to upload). Makes no network call."""
-        unsupported = [key for key in UNSUPPORTED_INPUTS if inputs.get(key)]
+        known = {*self.input_schema["properties"], *FIRST_FRAME_URL_KEYS, *FIRST_FRAME_PATH_KEYS}
+        unsupported = [
+            key for key, value in inputs.items()
+            if value and key not in known
+            # A number or a flag (num_frames, return_last_frame) is a setting, not media.
+            and (key in UNSUPPORTED_KEYS or MEDIA_KEY.search(key) and not isinstance(value, (bool, int, float)))
+        ]
         if unsupported:
             raise ValueError(
-                "loopling_video takes a prompt, a first frame and a last frame; "
-                f"it does not take {', '.join(unsupported)}"
+                "loopling_video takes a prompt, a first frame (reference_image_url or reference_image_path) "
+                f"and a last frame (last_image_url or last_image_path); it does not take {', '.join(unsupported)}"
             )
         named = next((inputs[key] for key in ("model", "model_id", "model_name") if inputs.get(key)), DEFAULT_MODEL)
         model = str(named).removeprefix(PREFIX)

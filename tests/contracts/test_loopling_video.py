@@ -247,12 +247,41 @@ def test_every_model_field_is_honoured(tool, field, value):
     ({"operation": "text_to_video", "reference_image_url": "https://example.com/a.png"}, "does not take frames"),
     ({"operation": "video_edit"}, "operation must be one of"),
     ({"reference_image_url": "file:///etc/passwd"}, "http(s) URL"),
-    ({"reference_image_urls": ["https://example.com/a.png"]}, "does not take reference_image_urls"),
 ])
 def test_bad_input_fails_before_any_request(http, tool, inputs, message):
     result = tool.execute({"prompt": "x", **inputs})
     assert not result.success and message in result.error
     assert http.calls == [] and result.cost_usd == 0.0
+
+
+# Selector inputs that steer the routing or belong to one other provider. A new selector input fails the
+# test below until loopling_video takes it, refuses it, or it is listed here.
+NOT_FOR_THIS_TOOL = {
+    "preferred_tool", "preferred_provider", "preferred_provider_gap", "allowed_providers", "hosting_provider",
+    "target_operation", "api_family", "model_name", "model_variant", "mode", "sound", "shot_type", "watermark",
+    "callback_url", "external_task_id", "workflow_json", "workflow_path", "workflow_name", "workflow_model",
+    "workflow_model_stack", "output_node",
+}
+SELECTOR_INPUTS = set(VideoSelector().input_schema["properties"])
+
+
+@pytest.mark.parametrize("key", [
+    *sorted(SELECTOR_INPUTS - set(LooplingVideo.input_schema["properties"]) - NOT_FOR_THIS_TOOL - {"image_url"}),
+    # Names other video tools here use.
+    "end_image_url", "end_image_path", "first_frame_url", "last_frame_path", "last_frame_image", "image_urls",
+    "video_urls", "reference_images", "reference_tail_image_url", "references", "keyframes", "mask_path",
+])
+def test_an_input_this_tool_cannot_send_is_refused_not_dropped(http, tool, key):
+    result = tool.execute({
+        "prompt": "x", "reference_image_url": "https://example.com/a.png", key: ["https://example.com/b.png"],
+    })
+    assert not result.success and result.error.endswith(f"it does not take {key}")
+    assert http.calls == [] and result.cost_usd == 0.0
+
+
+def test_settings_of_other_tools_do_not_stop_the_call(tool):
+    _, payload, _ = tool._build_request({"prompt": "x", "num_frames": 81, "return_last_frame": True, "sound": "on"})
+    assert payload["duration"] == 5
 
 
 @pytest.mark.parametrize("job", ["x", {"tool": "pika_video", "id": "x"}, {"tool": "loopling_video", "id": "x"}])

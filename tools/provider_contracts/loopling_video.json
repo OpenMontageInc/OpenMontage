@@ -1,7 +1,7 @@
 {
   "source": "https://loopling.ai/v1/models",
-  "verified_on": "2026-12-23",
-  "notes": "usd_per_second is the pay-as-you-go rate per output second. muse-video-2 is $0.0616 until 2027-01-01 00:00 UTC; the later rate is pinned.",
+  "verified_on": "2026-12-26",
+  "notes": "usd_per_second is the pay-as-you-go rate per output second. Two models cost less until 2027-01-01 00:00 UTC (pricing.next_price in the source): kling-4.5 $0.0377 at 480p and $0.1516 at 1080p, muse-video-2 $0.0616. The later rates are pinned.",
   "models": {
     "happywan": {
       "label": "HappyWan",
@@ -25,7 +25,7 @@
     },
     "kling-4.5": {
       "label": "Kling 4.5",
-      "usd_per_second": {"480p": 0.0377, "1080p": 0.1516},
+      "usd_per_second": {"480p": 0.0508, "1080p": 0.1894},
       "aspect_ratios": ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
       "duration": [3, 45],
       "max_prompt_chars": 22000,
@@ -135,7 +135,7 @@
     },
     "seedance-2.6-flash": {
       "label": "Seedance 2.6 Flash",
-      "usd_per_second": {"720p": 0.0781, "1080p": 0.1571},
+      "usd_per_second": {"480p": 0.0384, "720p": 0.0781, "1080p": 0.1571},
       "aspect_ratios": ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16", "adaptive"],
       "duration": [4, 30],
       "max_prompt_chars": 15000,
