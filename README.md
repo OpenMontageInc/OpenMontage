@@ -497,7 +497,10 @@ or auto-discovered folders. The manifest is a JSON object, for example:
 ```json
 {
   "draft_name": "rough-cut",
-  "clips": [{"path": "media/scene.png", "duration": 2.5}],
+  "clips": [
+    {"path": "media/interview.mp4", "source_in": 42, "duration": 5},
+    {"path": "media/scene.png", "duration": 2.5}
+  ],
   "voiceover": "media/narration.wav",
   "bgm": "media/music.wav",
   "bgm_volume": 0.12,
@@ -508,6 +511,13 @@ or auto-discovered folders. The manifest is a JSON object, for example:
 
 The manifest is the JianYing export format, not a raw OpenMontage scene plan
 or edit-decisions artifact. Provide at least one clip, voiceover, or BGM.
+Clip objects accept `path`, `duration`, `source_in`, and `transition`
+(`media` and `duration_sec` are aliases). `source_in` is the start offset in
+the source video, in seconds, and defaults to 0; the example above keeps
+`interview.mp4` from 0:42 to 0:47. Convert `edit_decisions` cuts with
+`path=source`, `source_in=in_seconds`, and `duration=out_seconds-in_seconds`.
+`speed` is not supported: omit it or pre-render the source. Unrecognised clip
+keys such as `in_seconds`, `out_seconds`, and `source` are rejected.
 Supported clip transitions are `dissolve`, `crossfade`, `fade_black`,
 `fade_white`, `叠化`, `闪黑`, and `闪白`. Check the result's
 `skipped_transitions` list for any transition that could not be applied

@@ -11,6 +11,8 @@ from tools.video.jianying_draft import (
     get_default_jianying_exe,
     register_draft_in_root_meta,
     build_jianying_draft,
+    clip_source_range_us,
+    normalize_clip_item,
 )
 from tools.base_tool import ToolTier, ToolStability, ToolResult
 
@@ -26,6 +28,13 @@ def test_tool_metadata():
     assert "voiceover" in tool.input_schema["properties"]
     assert "bgm" in tool.input_schema["properties"]
     assert "srt_path" in tool.input_schema["properties"]
+    clip_schema = tool.input_schema["properties"]["clips"]["items"]["oneOf"][1]
+    assert clip_schema["additionalProperties"] is False
+    assert "source_in" in clip_schema["properties"]
+    assert "source_in" in tool.input_schema["properties"]["clips"]["description"]
+    manifest_help = tool.input_schema["properties"]["manifest_path"]["description"]
+    assert "source_in=in_seconds" in manifest_help
+    assert "speed is not supported" in manifest_help
 
 
 def test_missing_optional_sdk_is_unavailable(monkeypatch):
@@ -533,3 +542,132 @@ def test_cli_exports_five_distinct_sdk_tracks(tmp_path, monkeypatch):
         assert Path(material["path"]) == path.resolve()
     assert tracks["BGM音乐轨"]["segments"][0]["volume"] == 0.12
     assert tracks["音效轨"]["segments"][0]["target_timerange"]["start"] == 500_000
+
+
+def test_normalize_clip_item_maps_source_in_and_aliases():
+    clip = normalize_clip_item({
+        "media": "interview.mp4",
+        "duration_sec": 5,
+        "source_in": 42,
+        "transition": "dissolve",
+    })
+    assert clip == {
+        "path": "interview.mp4",
+        "duration": 5.0,
+        "transition": "dissolve",
+        "source_in": 42.0,
+    }
+    assert clip_source_range_us(42, 5, 60_000_000) == (42_000_000, 5_000_000)
+    assert clip_source_range_us(42, None, 47_000_000) == (42_000_000, 5_000_000)
+
+
+@pytest.mark.parametrize("payload, match", [
+    ({"path": "interview.mp4", "duration": 5, "in_seconds": 42}, "Unrecognised clip keys: in_seconds"),
+    ({"path": "interview.mp4", "source": "interview.mp4", "out_seconds": 47}, "Convert edit_decisions cuts"),
+    ({"path": "interview.mp4", "duration": 5, "speed": 1.5}, "Clip speed is not supported"),
+    ({"path": "interview.mp4", "source_in": -0.1, "duration": 5}, "source_in must be non-negative"),
+    ({"path": "interview.mp4", "duration": 0}, "duration must be greater than 0"),
+    ({"duration": 5, "source_in": 42}, "Clip path is required"),
+])
+def test_invalid_clip_fields_fail_before_export(tmp_path, payload, match):
+    media = tmp_path / "interview.mp4"
+    media.write_bytes(b"not-a-real-video")
+    clip = dict(payload)
+    if "path" in clip:
+        clip["path"] = str(media)
+    if "source" in clip:
+        clip["source"] = str(media)
+    draft_root = tmp_path / "drafts"
+    draft_root.mkdir()
+    with pytest.raises(ValueError, match=match):
+        build_jianying_draft("Rejected", [clip], draft_root=draft_root)
+    assert not list(draft_root.iterdir())
+
+
+def test_execute_rejects_edit_decisions_clip_keys(tmp_path, monkeypatch):
+    media = tmp_path / "interview.mp4"
+    media.write_bytes(b"not-a-real-video")
+    draft_root = tmp_path / "drafts"
+    draft_root.mkdir()
+    monkeypatch.setenv("JIANYING_DRAFTS_PATH", str(draft_root))
+    result = JianYingDraftExport().execute({
+        "draft_name": "FromCuts",
+        "clips": [{"path": str(media), "in_seconds": 42, "out_seconds": 47}],
+    })
+    assert not result.success
+    assert "Unrecognised clip keys" in result.error
+    assert "in_seconds" in result.error
+    assert "out_seconds" in result.error
+    assert not list(draft_root.iterdir())
+
+
+def test_source_in_on_image_is_rejected(tmp_path, clip_image):
+    draft_root = tmp_path / "drafts"
+    draft_root.mkdir()
+    with pytest.raises(ValueError, match="source_in is only valid for video sources"):
+        build_jianying_draft(
+            "Still",
+            [{"path": clip_image, "duration": 2.5, "source_in": 1}],
+            draft_root=draft_root,
+        )
+    assert not list(draft_root.iterdir())
+
+
+def _write_color_video(path, duration_sec=3):
+    import subprocess
+
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-f", "lavfi",
+            "-i", f"color=c=red:s=64x64:d={duration_sec}",
+            "-pix_fmt", "yuv420p", str(path),
+        ],
+        check=True, capture_output=True,
+    )
+    return str(path)
+
+
+def test_nonzero_source_in_sets_source_timerange(tmp_path):
+    pytest.importorskip("pyJianYingDraft")
+    video = _write_color_video(tmp_path / "interview.mp4", duration_sec=50)
+    result = build_jianying_draft(
+        "Offset",
+        [{"path": video, "source_in": 42, "duration": 5}],
+        draft_root=tmp_path,
+        auto_register=False,
+    )
+    assert result["clips_count"] == 1
+    assert result["total_duration_sec"] == 5
+    proj = json.loads((tmp_path / "Offset" / "draft_content.json").read_text())
+    segment = next(t["segments"][0] for t in proj["tracks"] if t["type"] == "video")
+    assert segment["source_timerange"] == {"start": 42_000_000, "duration": 5_000_000}
+    assert segment["target_timerange"] == {"start": 0, "duration": 5_000_000}
+
+
+def test_source_in_without_duration_uses_remainder(tmp_path):
+    pytest.importorskip("pyJianYingDraft")
+    video = _write_color_video(tmp_path / "interview.mp4", duration_sec=3)
+    result = build_jianying_draft(
+        "Remainder",
+        [{"path": video, "source_in": 1}],
+        draft_root=tmp_path,
+        auto_register=False,
+    )
+    assert result["total_duration_sec"] == 2
+    proj = json.loads((tmp_path / "Remainder" / "draft_content.json").read_text())
+    segment = next(t["segments"][0] for t in proj["tracks"] if t["type"] == "video")
+    assert segment["source_timerange"]["start"] == 1_000_000
+    assert segment["source_timerange"]["duration"] == 2_000_000
+
+
+def test_source_range_past_video_end_fails(tmp_path):
+    pytest.importorskip("pyJianYingDraft")
+    video = _write_color_video(tmp_path / "interview.mp4", duration_sec=3)
+    with pytest.raises(ValueError, match="exceeds video duration"):
+        build_jianying_draft(
+            "TooLong",
+            [{"path": video, "source_in": 2, "duration": 2}],
+            draft_root=tmp_path,
+            auto_register=False,
+        )
+    assert not (tmp_path / "TooLong").exists()

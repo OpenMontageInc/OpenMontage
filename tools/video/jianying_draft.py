@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import ntpath
 import os
 import shutil
@@ -43,6 +44,118 @@ TRANSITION_NAMES = {
     "闪黑": "闪黑",
     "闪白": "闪白",
 }
+CLIP_OBJECT_KEYS = frozenset({
+    "path",
+    "media",
+    "duration",
+    "duration_sec",
+    "transition",
+    "source_in",
+})
+CLIP_EDIT_DECISION_KEYS = frozenset({
+    "source",
+    "in_seconds",
+    "out_seconds",
+    "source_in_seconds",
+})
+SECONDS_TO_US = 1_000_000
+
+
+def _finite_number(value: Any, field: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"Clip {field} must be a number")
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError(f"Clip {field} must be a finite number")
+    return number
+
+
+def normalize_clip_item(item: Union[str, Path, Dict[str, Any]]) -> Dict[str, Any]:
+    """Validate one clip and return path, duration, transition, and source_in."""
+    if isinstance(item, (str, Path)):
+        path = str(item)
+        if not path:
+            raise ValueError("Clip path is required")
+        return {"path": path, "duration": None, "transition": None, "source_in": 0.0}
+    if not isinstance(item, dict):
+        raise ValueError("Clip must be a path string or an object")
+
+    if "speed" in item:
+        raise ValueError(
+            "Clip speed is not supported. Omit speed, or pre-render the source "
+            "at the desired rate before export."
+        )
+
+    unknown = sorted(set(item) - CLIP_OBJECT_KEYS)
+    if unknown:
+        hint = ""
+        if CLIP_EDIT_DECISION_KEYS & set(unknown):
+            hint = (
+                " Convert edit_decisions cuts to path=source, source_in=in_seconds, "
+                "duration=out_seconds-in_seconds."
+            )
+        raise ValueError(
+            "Unrecognised clip keys: "
+            + ", ".join(unknown)
+            + "."
+            + hint
+            + " Supported clip fields: path, duration, source_in, transition."
+        )
+
+    path = item.get("path") or item.get("media")
+    if not path:
+        raise ValueError("Clip path is required")
+
+    duration = item.get("duration")
+    if duration is None:
+        duration = item.get("duration_sec")
+    duration_sec = None
+    if duration is not None:
+        duration_sec = _finite_number(duration, "duration")
+        if duration_sec <= 0:
+            raise ValueError("Clip duration must be greater than 0")
+
+    source_in = item.get("source_in", 0)
+    if source_in is None:
+        source_in = 0
+    source_in_sec = _finite_number(source_in, "source_in")
+    if source_in_sec < 0:
+        raise ValueError("Clip source_in must be non-negative")
+
+    return {
+        "path": str(path),
+        "duration": duration_sec,
+        "transition": item.get("transition"),
+        "source_in": source_in_sec,
+    }
+
+
+def clip_source_range_us(
+    source_in_sec: float,
+    duration_sec: Optional[float],
+    material_duration_us: int,
+) -> Tuple[int, int]:
+    """Return (source_start_us, clip_duration_us) for a video clip."""
+    source_in_us = int(source_in_sec * SECONDS_TO_US)
+    if source_in_us > material_duration_us:
+        raise ValueError(
+            f"Clip source_in {source_in_sec}s is beyond the video duration "
+            f"({material_duration_us / SECONDS_TO_US:.3f}s)"
+        )
+    if duration_sec is None:
+        clip_dur_us = material_duration_us - source_in_us
+        if clip_dur_us <= 0:
+            raise ValueError("Clip source_in is at or beyond the end of the video")
+    else:
+        clip_dur_us = int(duration_sec * SECONDS_TO_US)
+        if clip_dur_us <= 0:
+            raise ValueError("Clip duration must be greater than 0")
+    if source_in_us + clip_dur_us > material_duration_us:
+        raise ValueError(
+            f"Clip source range {source_in_sec}s+{clip_dur_us / SECONDS_TO_US:.3f}s "
+            f"exceeds video duration ({material_duration_us / SECONDS_TO_US:.3f}s)"
+        )
+    return source_in_us, clip_dur_us
 
 
 def get_default_jianying_drafts_path() -> Path:
@@ -219,14 +332,12 @@ def build_jianying_draft(
     if not draft_name or draft_name in (".", "..") or ntpath.basename(draft_name) != draft_name or "/" in draft_name:
         raise ValueError("draft_name must be a single folder name")
     for item in clips:
-        if isinstance(item, (str, Path)):
-            path = item
-        elif isinstance(item, dict):
-            path = item.get("path") or item.get("media")
-        else:
-            path = None
+        clip = normalize_clip_item(item)
+        path = clip["path"]
         if not path or not Path(path).is_file():
             raise FileNotFoundError(f"Clip file not found: {path}")
+        if clip["source_in"] and Path(path).suffix.lower() in IMAGE_EXTENSIONS:
+            raise ValueError("Clip source_in is only valid for video sources")
     for label, path in (("voiceover", voiceover), ("bgm", bgm), ("srt", srt_path)):
         if path and not Path(path).is_file():
             raise FileNotFoundError(f"{label} file not found: {path}")
@@ -342,16 +453,11 @@ def _populate_draft(
     skipped_transitions = []
 
     for clip_index, item in enumerate(clips):
-        if isinstance(item, (str, Path)):
-            clip_path = str(Path(item).resolve())
-            duration_sec = None
-            trans_name = None
-        elif isinstance(item, dict):
-            clip_path = str(Path(item.get("path") or item.get("media") or "").resolve())
-            duration_sec = item.get("duration") or item.get("duration_sec")
-            trans_name = item.get("transition")
-        else:
-            continue
+        clip = normalize_clip_item(item)
+        clip_path = str(Path(clip["path"]).resolve())
+        duration_sec = clip["duration"]
+        trans_name = clip["transition"]
+        source_in_sec = clip["source_in"]
 
         if not os.path.isfile(clip_path):
             continue
@@ -362,19 +468,21 @@ def _populate_draft(
         v_mat = pj.VideoMaterial(clip_path)
 
         if is_image:
+            if source_in_sec:
+                raise ValueError("Clip source_in is only valid for video sources")
             clip_dur_sec = float(duration_sec or default_image_duration_sec)
             clip_dur_us = int(clip_dur_sec * 1000000)
             target_tr = pj.Timerange(current_video_time_us, clip_dur_us)
             v_seg = pj.VideoSegment(v_mat, target_tr)
         else:
-            if duration_sec:
-                clip_dur_us = int(float(duration_sec) * 1000000)
-                source_tr = pj.Timerange(0, clip_dur_us)
-                target_tr = pj.Timerange(current_video_time_us, clip_dur_us)
+            source_in_us, clip_dur_us = clip_source_range_us(
+                source_in_sec, duration_sec, v_mat.duration
+            )
+            target_tr = pj.Timerange(current_video_time_us, clip_dur_us)
+            if duration_sec is not None or source_in_us:
+                source_tr = pj.Timerange(source_in_us, clip_dur_us)
                 v_seg = pj.VideoSegment(v_mat, target_tr, source_timerange=source_tr)
             else:
-                clip_dur_us = v_mat.duration
-                target_tr = pj.Timerange(current_video_time_us, clip_dur_us)
                 v_seg = pj.VideoSegment(v_mat, target_tr)
 
         if trans_name:
@@ -495,11 +603,15 @@ class JianYingDraftExport(BaseTool):
                 "type": "string",
                 "description": (
                     "Path to a JianYing export JSON object with top-level keys: "
-                    "draft_name, clips (paths or objects with path, duration, transition), "
-                    "voiceover, bgm, bgm_volume, srt_path, sfx_list, width, height, fps, "
-                    "backup_existing, launch_app. At least one clip, voiceover or BGM is "
-                    "required. OpenMontage scene_plan/scenes and edit_decisions/cuts "
-                    "artifacts must be converted to this format first."
+                    "draft_name, clips (paths or objects with path, duration, source_in, "
+                    "transition), voiceover, bgm, bgm_volume, srt_path, sfx_list, width, "
+                    "height, fps, backup_existing, launch_app. At least one clip, voiceover "
+                    "or BGM is required. OpenMontage scene_plan/scenes and "
+                    "edit_decisions/cuts artifacts must be converted to this format first. "
+                    "Map each cut to path=source, source_in=in_seconds, "
+                    "duration=out_seconds-in_seconds. speed is not supported: omit it or "
+                    "pre-render the source. Unrecognised clip keys such as in_seconds are "
+                    "rejected."
                 ),
             },
             "clips": {
@@ -509,9 +621,42 @@ class JianYingDraftExport(BaseTool):
                         {"type": "string"},
                         {
                             "type": "object",
+                            "additionalProperties": False,
                             "properties": {
-                                "path": {"type": "string"},
-                                "duration": {"type": "number"},
+                                "path": {
+                                    "type": "string",
+                                    "description": "Video or image file path. Alias: media.",
+                                },
+                                "media": {
+                                    "type": "string",
+                                    "description": "Alias for path.",
+                                },
+                                "duration": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0,
+                                    "description": (
+                                        "Clip length on the JianYing timeline, in seconds. "
+                                        "For video this is also the source span starting at "
+                                        "source_in. Alias: duration_sec."
+                                    ),
+                                },
+                                "duration_sec": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0,
+                                    "description": "Alias for duration.",
+                                },
+                                "source_in": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "default": 0,
+                                    "description": (
+                                        "Start offset in the source video, in seconds. "
+                                        "Maps from edit_decisions.cuts[].in_seconds. "
+                                        "Video sources are trimmed in the draft; they do "
+                                        "not need to be pre-trimmed. Images must omit this "
+                                        "field or set it to 0."
+                                    ),
+                                },
                                 "transition": {
                                     "type": "string",
                                     "description": (
@@ -525,7 +670,13 @@ class JianYingDraftExport(BaseTool):
                         },
                     ]
                 },
-                "description": "List of video/image clip paths or objects",
+                "description": (
+                    "List of video/image clip paths or objects. Supported object fields: "
+                    "path, duration, source_in, transition (aliases: media, duration_sec). "
+                    "source_in is the source start in seconds and defaults to 0. speed and "
+                    "edit_decisions keys such as in_seconds, out_seconds, and source are "
+                    "rejected."
+                ),
             },
             "voiceover": {
                 "type": "string",
