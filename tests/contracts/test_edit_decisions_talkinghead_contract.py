@@ -100,10 +100,10 @@ def test_every_overlay_prop_talkinghead_declares_is_accepted():
     validate_artifact("edit_decisions", _edit({**full, "type": "text_card"}))
 
 
-def test_positions_match_the_presets():
+def test_positions_match_the_declared_ones():
     # An unknown position falls back to lower_third without a word.
-    presets = re.search(r"POSITION_STYLES[^=]*= \{(.*?)^\};", TALKING_HEAD, re.S | re.M).group(1)
-    assert set(re.findall(r"^  (\w+): \{", presets, re.M)) == set(PRESENTER_PROPS["position"]["enum"])
+    declared = re.search(r"^  position\?:(.*?);", TALKING_HEAD, re.S | re.M).group(1)
+    assert set(re.findall(r'"(\w+)"', declared)) == set(PRESENTER_PROPS["position"]["enum"])
     with pytest.raises(jsonschema.ValidationError, match="side_panel"):
         validate_artifact("edit_decisions", _edit(_overlay("bar_chart", position="side_panel")))
 
