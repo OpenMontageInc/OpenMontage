@@ -261,7 +261,7 @@ remotion_caption_burn.execute({
 | `callout` | `text`, `callout_type` (info/warning/tip/quote) |
 | `comparison` | `leftLabel`, `rightLabel`, `leftValue`, `rightValue` |
 | `bar_chart` | `chartData` (array of `{label, value}`) |
-| `line_chart` | `chartSeries` (array of `{name, data: number[]}`) |
+| `line_chart` | `chartSeries` (array of `{label, data: [{x, y}]}`, `x` and `y` numeric) |
 | `pie_chart` | `chartData` (array of `{label, value}`) |
 | `kpi_grid` | `chartData` (array of `{label, value}`) |
 | `hero_title` | `text`, `subtitle` (optional) |

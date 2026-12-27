@@ -77,27 +77,29 @@ Create a composition JSON snippet for each overlay. These will be rendered by th
     "out_seconds": 4,
     "backgroundColor": "<theme_background>",
     "accentColor": "<theme_accent>",
-    "icon": "💡"
+    "callout_type": "tip"
   },
   "overlay_timestamp": 22.0,
   "position": "lower_third"
 }
 ```
 
+`in_seconds` / `out_seconds` here are relative to the overlay. In the final `overlays` list they are times in the video, so add `overlay_timestamp` to both (22 and 26 in this example).
+
 **Overlay type → Remotion cut mapping:**
 
 | Scene Plan Overlay | Remotion `type` | Required Props |
 |-------------------|-----------------|----------------|
-| Key term definition | `callout` | `text`, `icon` (optional) |
-| Statistic/number | `stat_card` | `stat` (the number), `text` (label) |
+| Key term definition | `callout` | `text`, `callout_type` (info/warning/tip/quote; sets the icon) |
+| Statistic/number | `stat_card` | `stat` (the number), `subtitle` (label) |
 | Comparison | `comparison` | `leftLabel`, `rightLabel`, `leftValue`, `rightValue` |
 | Data chart | `bar_chart` | `chartData` (array of `{label, value}`) |
 | Pie chart | `pie_chart` | `chartData` (array of `{label, value}`) |
-| Line chart | `line_chart` | `chartSeries` (array of `{name, data: number[]}`) |
-| KPI dashboard | `kpi_grid` | `chartData` (array of `{label, value}`) — keep numbers small with suffix (e.g. "2.4M") |
-| Progress indicator | `progress_bar` | `progress` (0-100), `text` |
+| Line chart | `line_chart` | `chartSeries` (array of `{label, data: [{x, y}]}`, `x` and `y` numeric) |
+| KPI dashboard | `kpi_grid` | `chartData` (array of `{label, value}`, optional `prefix`/`suffix`) — keep numbers small with a suffix (e.g. `value: 2.4, suffix: "M"`) |
+| Progress indicator | `stat_card` | `stat` (e.g. "60%"), `subtitle` (label) — there is no progress bar overlay |
 | Section title | `hero_title` | `text`, `subtitle` (optional) |
-| Callout/quote | `callout` | `text`, `icon` |
+| Callout/quote | `callout` | `text`, `callout_type` |
 | Lower third | `text_card` | `text` |
 
 **Remotion AnimatedBackground:**
@@ -113,19 +115,18 @@ The Explainer composition now includes an `AnimatedBackground` component that re
 | Component | Min Width | 720px Portrait? | Value Type |
 |-----------|-----------|-----------------|------------|
 | comparison | 900px | NO -> use 2x stat_card | string |
-| kpi_grid | 720px | YES | numeric ONLY (no "15+") |
+| kpi_grid | 1920px | NO -> use one stat_card per number | numeric ONLY (no "15+") |
 | bar_chart | 500px | YES | numeric |
 | stat_card | 300px | YES | string OK |
 | callout | 400px | YES | string |
 | hero_title | 400px | YES | string |
 | line_chart | 500px | YES | numeric |
-| progress_bar | 600px | YES | numeric |
 | stat_reveal | 300px | YES | string OK |
 
 Key rules:
 - `comparison` requires 900px+ width. In 720px portrait frames, substitute with two sequential `stat_card` components instead.
 - `kpi_grid` values MUST be purely numeric (e.g., `4.8`, `73`, `2400`). Formatted strings like `"15+"`, `"$4.8B"`, or `"2.4M"` will cause rendering errors. Use `stat_card` for string-formatted numbers instead.
-- Always check the target frame width before choosing a component. Portrait (720px) excludes `comparison`.
+- Always check the target frame width before choosing a component. Portrait excludes `comparison` at 720px and `kpi_grid` at any size.
 
 **Overlay theming rule** -- derive overlay backgrounds, accents, and text colors from the chosen playbook or custom identity. Use dark cards only when the footage/topic calls for it; a bright editorial talk can legitimately use light cards if contrast remains strong.
 
