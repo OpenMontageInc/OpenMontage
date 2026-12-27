@@ -167,7 +167,8 @@ class AudioEnhance(BaseTool):
             preset = PRESETS.get(preset_name)
             if not preset:
                 return ToolResult(success=False, error=f"Unknown preset: {preset_name}")
-            af = preset["af"]
+            # loudnorm outputs 192 kHz, so bring the audio back to 48 kHz
+            af = f"{preset['af']},aresample=48000"
 
         start = time.time()
 
