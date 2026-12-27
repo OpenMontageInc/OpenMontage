@@ -195,6 +195,7 @@ class AutoReframe(BaseTool):
                 input_path, output_path, crop_x, crop_y,
                 target_w, target_h, out_w, out_h,
                 src_fps, codec, crf,
+                timestamps=getattr(self, "_last_face_timestamps", None),
             )
         else:
             # Static crop
@@ -361,6 +362,7 @@ class AutoReframe(BaseTool):
         Returns a single (x, y) if face positions are stable enough,
         or lists of per-frame positions for dynamic cropping.
         """
+        self._last_face_timestamps = None
         if not faces:
             cx = (src_w - crop_w) // 2
             cy = (src_h - crop_h) // 2
@@ -402,6 +404,9 @@ class AutoReframe(BaseTool):
         # Dynamic crop: smooth the trajectory
         smoothed_x = self._smooth_positions(face_centers_x, smoothing_window)
         smoothed_y = self._smooth_positions(face_centers_y, smoothing_window)
+        # Keep the actual sample timestamps so the renderer keys crop updates
+        # to when faces were observed, not an assumed ~5 samples/s grid.
+        self._last_face_timestamps = list(face_timestamps)
 
         # Convert to crop positions (top-left corner), clamped
         crop_xs = []
@@ -460,6 +465,7 @@ class AutoReframe(BaseTool):
         out_w: int, out_h: int,
         fps: float,
         codec: str, crf: int,
+        timestamps: list[float] | None = None,
     ) -> ToolResult:
         """Render with dynamic crop positions that follow the face.
 
@@ -487,13 +493,17 @@ class AutoReframe(BaseTool):
         temp_dir.mkdir(parents=True, exist_ok=True)
         sendcmd_path = temp_dir / "crop_commands.txt"
 
-        # Approximate timestamps from the face tracking sample rate
-        # The face data was sampled at sample_fps intervals
-        sample_interval = 1.0 / (fps / max(1, int(fps / 5)))  # Approximate
+        # Prefer the real face sample timestamps. Only fall back to a
+        # ~5 samples/s grid when they are unavailable or misaligned (e.g. a
+        # direct caller with no tracking timestamps).
+        if timestamps is not None and len(timestamps) == len(crop_xs):
+            sample_times = [float(t) for t in timestamps]
+        else:
+            sample_interval = 1.0 / (fps / max(1, int(fps / 5)))  # Approximate
+            sample_times = [i * sample_interval for i in range(len(crop_xs))]
 
         lines = []
-        for i, (cx, cy) in enumerate(zip(crop_xs, crop_ys)):
-            ts = i * sample_interval
+        for ts, cx, cy in zip(sample_times, crop_xs, crop_ys):
             lines.append(f"{ts:.3f} [enter] crop x {cx};")
             lines.append(f"{ts:.3f} [enter] crop y {cy};")
 

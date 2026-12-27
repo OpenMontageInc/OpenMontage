@@ -185,7 +185,7 @@ class EyeEnhance(BaseTool):
         dark_intensity = inputs.get("dark_circle_intensity", 0.4)
         brighten_intensity = inputs.get("eye_brighten_intensity", 0.3)
         sharpen_intensity = inputs.get("sharpen_intensity", 0.3)
-        codec_fourcc = inputs.get("codec", "libx264")
+        codec = inputs.get("codec", "libx264")
         crf = inputs.get("crf", 18)
 
         mp_face_mesh = mp.solutions.face_mesh
@@ -194,7 +194,6 @@ class EyeEnhance(BaseTool):
         fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
         width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-        total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 
         # Write to temp file, then mux audio via FFmpeg
         temp_video = output_path.parent / f".{output_path.stem}_temp.mp4"
@@ -239,7 +238,7 @@ class EyeEnhance(BaseTool):
             "ffmpeg", "-y",
             "-i", str(temp_video),
             "-i", str(input_path),
-            "-c:v", "libx264", "-crf", str(crf), "-preset", "fast",
+            "-c:v", codec, "-crf", str(crf), "-preset", "fast",
             "-c:a", "aac", "-b:a", "192k",
             "-map", "0:v:0", "-map", "1:a:0?",
             "-shortest",
@@ -431,6 +430,7 @@ class EyeEnhance(BaseTool):
 
         operations = inputs.get("operations", ["dark_circles", "brighten_eyes"])
         dark_intensity = inputs.get("dark_circle_intensity", 0.4)
+        codec = inputs.get("codec", "libx264")
         crf = inputs.get("crf", 18)
 
         face_cascade = cv2.CascadeClassifier(
@@ -507,7 +507,7 @@ class EyeEnhance(BaseTool):
             "ffmpeg", "-y",
             "-i", str(temp_video),
             "-i", str(input_path),
-            "-c:v", "libx264", "-crf", str(crf), "-preset", "fast",
+            "-c:v", codec, "-crf", str(crf), "-preset", "fast",
             "-c:a", "aac", "-b:a", "192k",
             "-map", "0:v:0", "-map", "1:a:0?",
             "-shortest",
@@ -539,6 +539,7 @@ class EyeEnhance(BaseTool):
         self, input_path: Path, output_path: Path, inputs: dict[str, Any]
     ) -> ToolResult:
         """Last resort: FFmpeg-only. Applies general face-area enhancement (not eye-specific)."""
+        codec = inputs.get("codec", "libx264")
         crf = inputs.get("crf", 18)
         intensity = inputs.get("dark_circle_intensity", 0.4)
 
@@ -551,7 +552,7 @@ class EyeEnhance(BaseTool):
             "ffmpeg", "-y",
             "-i", str(input_path),
             "-vf", f"eq=brightness={brightness}:contrast={contrast}",
-            "-c:v", "libx264", "-crf", str(crf), "-preset", "fast",
+            "-c:v", codec, "-crf", str(crf), "-preset", "fast",
             "-c:a", "copy",
             str(output_path),
         ]

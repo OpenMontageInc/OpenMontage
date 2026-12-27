@@ -114,5 +114,7 @@ def read_events(project_dir: Path | str, limit: Optional[int] = None) -> list[di
     except OSError:
         return []
     if limit is not None:
+        if limit <= 0:
+            return []
         return events[-limit:]
     return events

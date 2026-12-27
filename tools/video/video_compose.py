@@ -1412,13 +1412,20 @@ class VideoCompose(BaseTool):
 
             # Motion style from playbook. `pace` is an identity field in the
             # playbook schema; motion carries pacing_rules, not a pace enum.
-            pace = playbook.get("identity", {}).get("pace", "moderate")
-            if pace == "fast":
-                theme["springConfig"] = {"damping": 12, "stiffness": 80, "mass": 1}
-                theme["transitionDuration"] = 0.3
-            elif pace == "slow":
-                theme["springConfig"] = {"damping": 25, "stiffness": 150, "mass": 1}
-                theme["transitionDuration"] = 0.6
+            pace = str(playbook.get("identity", {}).get("pace") or "moderate").lower()
+            # Cover every identity.pace enum value so rapid/deliberate do not
+            # silently collapse to the moderate default.
+            pace_motion = {
+                "rapid": ({"damping": 10, "stiffness": 70, "mass": 1}, 0.25),
+                "fast": ({"damping": 12, "stiffness": 80, "mass": 1}, 0.3),
+                "moderate": ({"damping": 20, "stiffness": 120, "mass": 1}, 0.4),
+                "deliberate": ({"damping": 22, "stiffness": 135, "mass": 1}, 0.5),
+                "slow": ({"damping": 25, "stiffness": 150, "mass": 1}, 0.6),
+            }
+            if pace in pace_motion:
+                spring_config, transition_duration = pace_motion[pace]
+                theme["springConfig"] = spring_config
+                theme["transitionDuration"] = transition_duration
 
         # Fallback: try to extract from edit_decisions metadata
         if not theme and composition_data:
@@ -2878,7 +2885,7 @@ class VideoCompose(BaseTool):
             y = int(ov.get("y", 0))
             start = ov.get("start_seconds", 0)
             end = ov.get("end_seconds")
-            opacity = ov.get("opacity", 1.0)
+            opacity = max(0.0, min(1.0, float(ov.get("opacity", 1.0))))
 
             overlay_input = f"{i + 1}:v"
 
@@ -2888,6 +2895,14 @@ class VideoCompose(BaseTool):
                 h = int(ov["height"])
                 filter_parts.append(f"[{overlay_input}]scale={w}:{h}[ov_scaled_{i}]")
                 overlay_input = f"ov_scaled_{i}"
+
+            # Apply per-overlay opacity when requested (previously read into an
+            # unused variable and silently ignored).
+            if opacity < 1.0:
+                filter_parts.append(
+                    f"[{overlay_input}]format=rgba,colorchannelmixer=aa={opacity}[ov_alpha_{i}]"
+                )
+                overlay_input = f"ov_alpha_{i}"
 
             # Build enable expression for timed overlays
             enable = f"between(t,{start},{end})" if end else f"gte(t,{start})"

@@ -47,6 +47,45 @@ def _first(raw: Any, default: str) -> str:
     return default
 
 
+def _nth(raw: Any, index: int) -> str:
+    """Return the nth string value from a palette list, or "" if absent."""
+    if isinstance(raw, list) and len(raw) > index and raw[index]:
+        return str(raw[index])
+    return ""
+
+
+def _parse_hex(color: str):
+    """Parse #RGB / #RRGGBB (or bare hex) into an RGB triple, else None."""
+    s = str(color).strip().lstrip("#")
+    if len(s) == 3:
+        s = "".join(c * 2 for c in s)
+    if len(s) != 6:
+        return None
+    try:
+        return int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
+    except ValueError:
+        return None
+
+
+def _derive_surface(bg: str, fg: str, default: str, has_bg: bool) -> str:
+    """Derive a surface tint from the playbook's own bg/fg.
+
+    The playbook schema has no surface key, so the old hardcoded dark
+    surface showed up even on light-themed playbooks. Blend the background
+    slightly toward the foreground instead, falling back to the default when
+    the playbook did not supply usable hex colors.
+    """
+    if not has_bg:
+        return default
+    bg_rgb = _parse_hex(bg)
+    fg_rgb = _parse_hex(fg)
+    if bg_rgb is None or fg_rgb is None:
+        return default
+    # 6% toward the foreground: a subtle card/surface layer on light or dark.
+    mixed = tuple(round(b + (f - b) * 0.06) for b, f in zip(bg_rgb, fg_rgb))
+    return "#{:02X}{:02X}{:02X}".format(*mixed)
+
+
 def _font(typo: dict[str, Any], key: str, default: str) -> str:
     """Extract a font family string from a typography block."""
     node = typo.get(key) or {}
@@ -109,13 +148,27 @@ def style_bridge(
         identity = playbook.get("identity", {}) or {}
         motion = playbook.get("motion", {}) or {}
 
+        # Schema palette keys: primary, accent, background, text, muted.
+        # Legacy/custom playbooks may also carry secondary, surface, or
+        # muted_text; prefer any explicit value, then fall back to a sensible
+        # derivation rather than the fixed fallback colors.
+        bg_has_value = bool(_first(palette.get("background"), ""))
         bg = _first(palette.get("background"), css["--color-bg"])
         fg = _first(palette.get("text"), css["--color-fg"])
         accent = _first(palette.get("accent"), css["--color-accent"])
         primary = _first(palette.get("primary"), css["--color-primary"])
-        secondary = _first(palette.get("secondary"), css["--color-secondary"])
-        surface = _first(palette.get("surface"), css["--color-surface"])
-        muted = _first(palette.get("muted_text"), css["--color-muted"])
+        secondary = _first(
+            palette.get("secondary"),
+            _nth(palette.get("accent"), 1) or css["--color-secondary"],
+        )
+        surface = _first(
+            palette.get("surface"),
+            _derive_surface(bg, fg, css["--color-surface"], bg_has_value),
+        )
+        muted = _first(
+            palette.get("muted"),
+            _first(palette.get("muted_text"), css["--color-muted"]),
+        )
 
         # Pace lives under `identity` in the current schema; older/custom
         # playbooks placed it under `motion`. Prefer the schema key, fall back
