@@ -429,14 +429,27 @@ def _merge_decision_log(
             "decisions": [],
         }
 
-    existing_ids = {d["decision_id"] for d in existing.get("decisions", [])}
+    decisions = existing.setdefault("decisions", [])
+    existing_ids = {
+        d.get("decision_id")
+        for d in decisions
+        if isinstance(d, dict) and d.get("decision_id")
+    }
     for decision in new_log.get("decisions", []):
-        if decision.get("decision_id") not in existing_ids:
-            existing["decisions"].append(decision)
+        if not isinstance(decision, dict):
+            continue
+        decision_id = decision.get("decision_id")
+        if decision_id and decision_id in existing_ids:
+            continue
+        decisions.append(decision)
+        if decision_id:
+            existing_ids.add(decision_id)
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
+    tmp_path = path.with_name(f".{path.name}.tmp")
+    with open(tmp_path, "w", encoding="utf-8") as f:
         json.dump(existing, f, indent=2)
+    tmp_path.replace(path)
 
 
 def write_checkpoint(
