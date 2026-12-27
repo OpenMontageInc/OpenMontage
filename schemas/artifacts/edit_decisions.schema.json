@@ -143,7 +143,51 @@
     "overlays": {
       "type": "array",
       "items": {
-        "oneOf": [
+        "if": {
+          "required": ["type"],
+          "properties": {
+            "type": { "enum": ["text_card", "stat_card", "callout", "comparison", "bar_chart", "line_chart", "pie_chart", "kpi_grid"] }
+          }
+        },
+        "then": {
+          "description": "Component overlay only TalkingHead draws (renderer_family presenter; see TalkingHeadOverlay in remotion-composer/src/TalkingHead.tsx)",
+          "type": "object",
+          "required": ["type", "in_seconds", "out_seconds"],
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "type": "string" },
+            "in_seconds": { "type": "number", "minimum": 0 },
+            "out_seconds": { "type": "number", "minimum": 0 },
+            "position": { "type": "string", "enum": ["lower_third", "upper_third", "left_panel", "right_panel", "full_overlay"] },
+            "text": { "type": "string" },
+            "stat": { "type": "string" },
+            "subtitle": { "type": "string" },
+            "callout_type": { "type": "string", "enum": ["info", "warning", "tip", "quote"] },
+            "title": { "type": "string" },
+            "leftLabel": { "type": "string" },
+            "rightLabel": { "type": "string" },
+            "leftValue": { "type": "string" },
+            "rightValue": { "type": "string" },
+            "chartData": { "type": "array" },
+            "chartSeries": { "type": "array" },
+            "chartColors": { "type": "array", "items": { "type": "string" } },
+            "chartAnimation": { "type": "string" },
+            "donut": { "type": "boolean" },
+            "centerLabel": { "type": "string" },
+            "centerValue": { "type": "string" },
+            "showGrid": { "type": "boolean" },
+            "showValues": { "type": "boolean" },
+            "showLegend": { "type": "boolean" },
+            "showMarkers": { "type": "boolean" },
+            "columns": { "type": "integer", "enum": [2, 3, 4] },
+            "backgroundColor": { "type": "string" },
+            "color": { "type": "string" },
+            "accentColor": { "type": "string" },
+            "fontSize": { "type": "number" }
+          },
+          "additionalProperties": false
+        },
+        "else": { "oneOf": [
           {
             "type": "object",
             "required": ["asset_id", "start_seconds", "end_seconds", "position"],
@@ -171,6 +215,7 @@
             "type": "object",
             "required": ["type", "in_seconds", "out_seconds"],
             "properties": {
+              "id": { "type": "string" },
               "type": { "type": "string", "enum": ["section_title", "stat_reveal", "hero_title", "provider_chip"] },
               "in_seconds": { "type": "number", "minimum": 0 },
               "out_seconds": { "type": "number", "minimum": 0 },
@@ -184,7 +229,7 @@
             },
             "additionalProperties": false
           }
-        ]
+        ] }
       }
     },
     "audio": {
@@ -338,6 +383,15 @@
       "additionalProperties": false
     },
     "metadata": { "type": "object" }
+  },
+  "if": { "properties": { "renderer_family": { "const": "presenter" } } },
+  "else": {
+    "$comment": "Only TalkingHead draws the other component overlays; Explainer returns null for them. Reject them here instead of losing them in the render.",
+    "properties": {
+      "overlays": {
+        "items": { "properties": { "type": { "enum": ["section_title", "stat_reveal", "hero_title", "provider_chip"] } } }
+      }
+    }
   },
   "additionalProperties": false
 }
