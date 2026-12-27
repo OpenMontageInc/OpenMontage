@@ -83,6 +83,11 @@ def _probe_video(path: Path, tool_registry: Any) -> dict[str, Any]:
                     "file_size_bytes": int(fmt.get("size", 0)),
                     "bitrate_kbps": round(int(fmt.get("bit_rate", 0)) / 1000, 1),
                 })
+            else:
+                logger.warning("ffprobe failed for %s (exit %d)", path, proc.returncode)
+                result["quality_risks"].append(
+                    f"Could not probe file: ffprobe exited with code {proc.returncode}"
+                )
         except Exception as e:
             logger.warning("ffprobe failed for %s: %s", path, e)
             result["quality_risks"].append(f"Could not probe file: {e}")
@@ -173,6 +178,11 @@ def _probe_audio(path: Path, tool_registry: Any) -> dict[str, Any]:
                     "file_size_bytes": int(fmt.get("size", 0)),
                     "bitrate_kbps": round(int(fmt.get("bit_rate", 0)) / 1000, 1),
                 }
+            else:
+                logger.warning("ffprobe failed for audio %s (exit %d)", path, proc.returncode)
+                result["quality_risks"].append(
+                    f"Could not probe audio: ffprobe exited with code {proc.returncode}"
+                )
         except Exception as e:
             logger.warning("ffprobe failed for audio %s: %s", path, e)
             result["quality_risks"].append(f"Could not probe audio: {e}")
@@ -273,7 +283,6 @@ def review_source_media(
         entry: dict[str, Any] = {
             "path": str(file_path),
             "media_type": media_type,
-            "reviewed": True,
         }
 
         # Probe based on media type
@@ -287,6 +296,16 @@ def review_source_media(
         entry["technical_probe"] = probe_data.get("technical_probe", {})
         entry["quality_risks"] = probe_data.get("quality_risks", [])
         entry["representative_frames"] = probe_data.get("representative_frames", [])
+
+        # Never claim a file was reviewed unless a real probe produced data.
+        # The schema requires reviewed == True, so an unprobeable file must be
+        # skipped rather than emitted with an empty probe and a 0.0s summary.
+        if not entry["technical_probe"]:
+            logger.warning("Skipping unreviewable file (probe failed): %s", file_path)
+            for risk in entry["quality_risks"]:
+                all_implications.append(f"Could not review {file_path.name}: {risk}")
+            continue
+        entry["reviewed"] = True
 
         # Attempt transcription for audio/video
         transcript = _transcribe_if_available(file_path, media_type, tool_registry)
