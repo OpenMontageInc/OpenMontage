@@ -494,31 +494,34 @@ class GreenScreenProcessor(BaseTool):
                 if out_path.exists():
                     processed += 1
             except Exception:
-                # Try with the frame size explicitly to fix scale
+                # Retry with the background as a sized, RGBA-filtered second
+                # input so overlay still composites onto bg_color. The old
+                # fallback never ran cmd_retry at all: it ran a keyed-only
+                # chromakey pass with no background, and _reconstruct_video's
+                # yuv420p output then turned the transparency black while the
+                # run still reported success.
                 try:
+                    out_path.unlink(missing_ok=True)
                     cmd_retry = [
                         "ffmpeg", "-y",
                         "-i", str(frame),
-                        "-vf",
-                        f"chromakey=color=0x00FF00:similarity=0.3:blend=0.08,"
-                        f"split[fg][alpha];"
-                        f"[alpha]alphaextract[a];"
-                        f"color=c={ffmpeg_bg}[bg];"
-                        f"[bg][fg][a]maskedmerge",
+                        "-f", "lavfi", "-i",
+                        f"color=c={ffmpeg_bg}:size={width}x{height}",
+                        "-filter_complex",
+                        (
+                            f"[0:v]chromakey=color=0x00FF00:similarity=0.3:blend=0.08,"
+                            f"format=rgba[fg];"
+                            f"[1:v]format=rgba[bg];"
+                            f"[bg][fg]overlay=0:0:format=auto,format=yuv420p"
+                        ),
                         "-frames:v", "1",
                         str(out_path),
                     ]
-                    # Simpler fallback: just apply chromakey without compositing
-                    cmd_simple = [
-                        "ffmpeg", "-y",
-                        "-i", str(frame),
-                        "-vf", f"chromakey=color=0x00FF00:similarity=0.3:blend=0.08",
-                        str(out_path),
-                    ]
-                    self.run_command(cmd_simple, timeout=30)
+                    self.run_command(cmd_retry, timeout=30)
                     if out_path.exists():
                         processed += 1
                 except Exception:
+                    out_path.unlink(missing_ok=True)
                     continue
 
             if frame_count > 100 and (i + 1) % 50 == 0:
