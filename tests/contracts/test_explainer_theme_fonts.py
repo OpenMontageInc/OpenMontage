@@ -78,3 +78,12 @@ def test_a_font_that_is_not_installed_falls_back_to_the_sans_stack(bundle, tmp_p
     pinned_inter = _still(bundle, tmp_path, "grotesk", CUTS["text_card"], **_font_theme("Space Grotesk"))
     assert _same(missing, pinned_inter), "a missing font skips the sans stack and gets the browser's default"
 
+
+def test_a_cut_with_no_type_or_source_looks_like_a_text_card(bundle, tmp_path) -> None:
+    background = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9'%3E%3Crect width='16' height='9' fill='red'/%3E%3C/svg%3E"
+    cut = {"text": "Large text", "fontSize": 160, "backgroundImage": background}
+    explicit = _still(bundle, tmp_path, "explicit", {"type": "text_card", **cut})
+    fallback = _still(bundle, tmp_path, "fallback", cut)
+    red, _, blue = explicit.getpixel((5, 5))
+    assert red > 2 * blue, "the background image did not load"
+    assert _same(explicit, fallback), "the fallback card drops fontSize or the background"
