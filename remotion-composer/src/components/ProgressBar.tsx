@@ -5,6 +5,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { steppedProgress } from "./progressStep";
 
 type ProgressAnimationStyle = "fill" | "pulse" | "step";
 
@@ -98,14 +99,13 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   } else {
     // step — discrete jumps
     const stepCount = segments ? segments.length : 5;
-    const rawProgress = interpolate(
+    const time = interpolate(
       frame,
       [10, Math.max(30, durationInFrames * 0.6)],
-      [0, clampedProgress / 100],
+      [0, 1],
       { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
     );
-    fillFraction =
-      Math.floor(rawProgress * stepCount) / stepCount;
+    fillFraction = steppedProgress(time, stepCount, clampedProgress) / 100;
   }
 
   // Percentage label spring (appears after fill starts)
