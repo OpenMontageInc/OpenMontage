@@ -5,6 +5,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { valueAxis } from "./valueAxis";
 
 interface BarDatum {
   label: string;
@@ -43,7 +44,8 @@ export const BarChart: React.FC<BarChartProps> = ({
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
 
-  const maxValue = Math.max(...data.map((d) => d.value), 1);
+  const minValue = Math.min(...data.map((d) => d.value), 0);
+  const maxValue = Math.max(...data.map((d) => d.value), minValue < 0 ? 0 : 1);
 
   // Chart layout constants (within 1920x1080 canvas)
   const chartLeft = 140;
@@ -51,7 +53,6 @@ export const BarChart: React.FC<BarChartProps> = ({
   const chartTop = title ? 160 : 80;
   const chartBottom = 920;
   const chartWidth = chartRight - chartLeft;
-  const chartHeight = chartBottom - chartTop;
 
   const barCount = data.length;
   const totalGap = barGap * (barCount + 1);
@@ -63,12 +64,8 @@ export const BarChart: React.FC<BarChartProps> = ({
   const offsetX = chartLeft + (chartWidth - actualTotalWidth) / 2;
 
   // Grid lines
-  const gridLineCount = 5;
-  const gridLines = Array.from({ length: gridLineCount + 1 }, (_, i) => {
-    const value = (maxValue / gridLineCount) * i;
-    const y = chartBottom - (i / gridLineCount) * chartHeight;
-    return { value, y };
-  });
+  const { toY, ticks: gridLines } = valueAxis(minValue, maxValue, chartTop, chartBottom);
+  const zeroY = toY(0);
 
   return (
     <AbsoluteFill
@@ -149,9 +146,9 @@ export const BarChart: React.FC<BarChartProps> = ({
         />
         <line
           x1={chartLeft}
-          y1={chartBottom}
+          y1={zeroY}
           x2={chartRight}
-          y2={chartBottom}
+          y2={zeroY}
           stroke={gridColor}
           strokeWidth={2}
           opacity={interpolate(frame, [0, 8], [0, 1], {
@@ -163,7 +160,7 @@ export const BarChart: React.FC<BarChartProps> = ({
         {data.map((datum, i) => {
           const color = colors[i % colors.length];
           const barX = offsetX + barGap + i * (barWidth + barGap);
-          const barHeightFull = (datum.value / maxValue) * chartHeight;
+          const barHeightFull = Math.abs(zeroY - toY(datum.value));
           const staggerDelay = i * 4;
 
           let barProgress: number;
@@ -211,7 +208,7 @@ export const BarChart: React.FC<BarChartProps> = ({
           }
 
           const animatedHeight = barHeightFull * barProgress;
-          const barY = chartBottom - animatedHeight;
+          const barY = datum.value < 0 ? zeroY : zeroY - animatedHeight;
 
           // Fade out near end
           const fadeOut = interpolate(
@@ -277,14 +274,14 @@ export const BarChart: React.FC<BarChartProps> = ({
 };
 
 function formatNumber(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (Math.abs(n) >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
   if (Number.isInteger(n)) return String(n);
   return n.toFixed(1);
 }
 
 function formatValue(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (Math.abs(n) >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
   return String(n);
 }

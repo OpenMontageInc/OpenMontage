@@ -5,6 +5,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { valueAxis } from "./valueAxis";
 import { formatXTick, pickXTicks } from "./xTicks";
 
 interface DataPoint {
@@ -68,22 +69,15 @@ export const LineChart: React.FC<LineChartProps> = ({
   const allPoints = series.flatMap((s) => s.data);
   const xMin = Math.min(...allPoints.map((p) => p.x));
   const xMax = Math.max(...allPoints.map((p) => p.x));
-  const yMin = 0;
-  const yMax = Math.max(...allPoints.map((p) => p.y)) * 1.1; // 10% headroom
+  // 10% headroom
+  const yMin = Math.min(...allPoints.map((p) => p.y)) * 1.1;
+  const yMax = Math.max(...allPoints.map((p) => p.y)) * 1.1;
 
   const toSvgX = (x: number) =>
     chartLeft + ((x - xMin) / (xMax - xMin || 1)) * chartWidth;
-  const toSvgY = (y: number) =>
-    chartBottom - ((y - yMin) / (yMax - yMin || 1)) * chartHeight;
+  const { toY: toSvgY, ticks: gridLinesY } = valueAxis(yMin, yMax, chartTop, chartBottom);
 
   // Grid
-  const gridLineCountY = 5;
-  const gridLinesY = Array.from({ length: gridLineCountY + 1 }, (_, i) => {
-    const value = (yMax / gridLineCountY) * i;
-    const y = toSvgY(value);
-    return { value, y };
-  });
-
   const gridLinesX = pickXTicks(allPoints.map((p) => p.x)).map((value) => ({
     value,
     x: toSvgX(value),
@@ -198,9 +192,9 @@ export const LineChart: React.FC<LineChartProps> = ({
         />
         <line
           x1={chartLeft}
-          y1={chartBottom}
+          y1={toSvgY(0)}
           x2={chartRight}
-          y2={chartBottom}
+          y2={toSvgY(0)}
           stroke={gridColor}
           strokeWidth={2}
           opacity={interpolate(frame, [0, 8], [0, 1], {
@@ -379,8 +373,8 @@ export const LineChart: React.FC<LineChartProps> = ({
 };
 
 function formatNumber(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (Math.abs(n) >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
   if (Number.isInteger(n)) return String(n);
   return n.toFixed(1);
 }
