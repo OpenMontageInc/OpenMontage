@@ -228,12 +228,15 @@ class ShowcaseCard(BaseTool):
         probe_out = self.run_command(probe_cmd).stdout.strip()
         src_w, src_h = [int(x.strip()) for x in probe_out.split(",")[:2]]
 
-        # Calculate letterbox dimensions — fit source into output width,
-        # center vertically in the frame.
-        scale_factor = out_w / src_w
+        # Calculate letterbox dimensions — fit source inside the card and center it.
+        # pad fails when the source is still larger than the card.
+        scale_factor = min(out_w / src_w, out_h / src_h)
+        scaled_w = int(src_w * scale_factor)
         scaled_h = int(src_h * scale_factor)
         # Ensure even dimensions
-        scaled_h = scaled_h if scaled_h % 2 == 0 else scaled_h + 1
+        scaled_w += scaled_w % 2
+        scaled_h += scaled_h % 2
+        pad_x = (out_w - scaled_w) // 2
         pad_y = (out_h - scaled_h) // 2
 
         with tempfile.TemporaryDirectory(prefix="showcase_card_text_") as text_tmp_dir_str:
@@ -241,8 +244,8 @@ class ShowcaseCard(BaseTool):
 
             # Build filter chain
             filters = [
-                f"scale={out_w}:{scaled_h}",
-                f"pad={out_w}:{out_h}:0:{pad_y}:color={bg_color}",
+                f"scale={scaled_w}:{scaled_h}",
+                f"pad={out_w}:{out_h}:{pad_x}:{pad_y}:color={bg_color}",
             ]
 
             # Title text at top. Text is written verbatim to a file and read
