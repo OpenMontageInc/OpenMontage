@@ -59,7 +59,7 @@ For talking-head, the primary cut is usually the full footage (or trimmed segmen
 ### Step 5: Plan Enhancements
 
 If the scene plan includes overlays:
-- Add overlay cuts for text cards, lower thirds
+- Put text cards, lower thirds and charts in `edit_decisions.overlays`, not in `cuts`: with `renderer_family: presenter`, `cuts` is only the footage
 - Time them to match speech content
 
 ### Step 6: Self-Evaluate

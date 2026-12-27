@@ -1,5 +1,6 @@
 import {
   AbsoluteFill,
+  CalculateMetadataFunction,
   OffthreadVideo,
   Sequence,
   interpolate,
@@ -295,9 +296,19 @@ const PositionedOverlay: React.FC<{ overlay: TalkingHeadOverlay }> = ({
 // Main TalkingHead composition
 // ---------------------------------------------------------------------------
 
+// A range of the presenter footage and where it goes on the timeline.
+export interface TalkingHeadClip {
+  src: string;
+  startSeconds: number;
+  durationSeconds: number;
+  trimBeforeSeconds?: number;
+  playbackRate?: number;
+}
+
 export interface TalkingHeadProps {
   [key: string]: unknown;
   videoSrc: string;
+  clips?: TalkingHeadClip[]; // Played instead of videoSrc; they also set the video's length
   captions: WordCaption[];
   overlays?: TalkingHeadOverlay[];
   wordsPerPage?: number;
@@ -311,8 +322,29 @@ export interface TalkingHeadProps {
   captionProps?: CaptionProps; // extra CaptionOverlay props, applied last
 }
 
+const clipFrames = (clip: TalkingHeadClip, fps: number) => {
+  const from = Math.round(clip.startSeconds * fps);
+  const end = Math.round((clip.startSeconds + clip.durationSeconds) * fps);
+  return { from, durationInFrames: Math.max(1, end - from) };
+};
+
+export const calculateTalkingHeadMetadata: CalculateMetadataFunction<TalkingHeadProps> = ({ props }) => {
+  if (!props.clips?.length) {
+    return {};
+  }
+  const fps = 30;
+  const ends = props.clips.map((clip) => {
+    const { from, durationInFrames } = clipFrames(clip, fps);
+    return from + durationInFrames;
+  });
+  return { fps, durationInFrames: Math.max(...ends) };
+};
+
+const footageStyle: React.CSSProperties = { width: "100%", height: "100%", objectFit: "cover" };
+
 export const TalkingHead: React.FC<TalkingHeadProps> = ({
   videoSrc,
+  clips,
   captions,
   overlays,
   wordsPerPage = 4,
@@ -329,10 +361,20 @@ export const TalkingHead: React.FC<TalkingHeadProps> = ({
   return (
     <AbsoluteFill style={{ backgroundColor: "#000" }}>
       {/* Layer 1: Video background */}
-      <OffthreadVideo
-        src={resolveAsset(videoSrc)}
-        style={{ width: "100%", height: "100%", objectFit: "cover" }}
-      />
+      {clips?.length ? (
+        clips.map((clip, i) => (
+          <Sequence key={`clip-${i}`} {...clipFrames(clip, fps)}>
+            <OffthreadVideo
+              src={resolveAsset(clip.src)}
+              trimBefore={Math.round((clip.trimBeforeSeconds ?? 0) * fps)}
+              playbackRate={clip.playbackRate}
+              style={footageStyle}
+            />
+          </Sequence>
+        ))
+      ) : (
+        <OffthreadVideo src={resolveAsset(videoSrc)} style={footageStyle} />
+      )}
 
       {/* Layer 2: Overlays (charts, stats, callouts, etc.) */}
       {overlays?.map((overlay, i) => {

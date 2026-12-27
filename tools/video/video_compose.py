@@ -870,6 +870,71 @@ class VideoCompose(BaseTool):
 
         return scenes
 
+    @classmethod
+    def _cuts_to_talking_head_clips(cls, cuts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Adapt canonical sequential cuts to TalkingHead's footage clips.
+
+        Cut times select a range of the source, as in ``_compose`` and
+        ``_cuts_to_cinematic_scenes``. ``source_in_seconds`` wins when present.
+
+        Raises ValueError for a cut TalkingHead cannot play, so it is not
+        silently missing from the video.
+        """
+        clips: list[dict[str, Any]] = []
+        unplayable: list[str] = []
+        timeline_cursor = 0.0
+
+        for index, cut in enumerate(cuts):
+            cut_id = str(cut.get("id") or f"cut-{index + 1}")
+            source = str(cut.get("source") or "")
+            source_in = float(cut.get("in_seconds", 0))
+            speed = max(float(cut.get("speed", 1.0)), 0.1)
+            duration = (float(cut.get("out_seconds", source_in)) - source_in) / speed
+            if cut.get("type"):
+                unplayable.append(f"{cut_id} (type {cut['type']!r})")
+            elif cut.get("layer", "primary") != "primary":
+                unplayable.append(f"{cut_id} (layer {cut['layer']!r})")
+            elif not source or cls._is_image(Path(source)):
+                unplayable.append(f"{cut_id} (source {source!r} is not a video)")
+            elif duration <= 0:
+                unplayable.append(f"{cut_id} (out_seconds is not after in_seconds)")
+            else:
+                clips.append({
+                    "src": source,
+                    "startSeconds": timeline_cursor,
+                    "durationSeconds": duration,
+                    "trimBeforeSeconds": float(cut.get("source_in_seconds", source_in)),
+                    "playbackRate": speed,
+                })
+                timeline_cursor += duration
+
+        if unplayable:
+            raise ValueError(
+                "TalkingHead plays video cuts back to back and cannot play: "
+                + ", ".join(unplayable)
+                + ". Put cards and charts in edit_decisions.overlays, or use a "
+                "renderer_family that draws them as scenes."
+            )
+        return clips
+
+    def _footage_size(self, src: str, public_dir: Path) -> tuple[int, int] | None:
+        """Displayed size of a staged video, rounded down to even, or None if unreadable."""
+        path = src if src.startswith(("http://", "https://")) else str(public_dir / src)
+        try:
+            stream = json.loads(self.run_command([
+                "ffprobe", "-v", "error", "-select_streams", "v:0",
+                "-show_entries", "stream=width,height:stream_side_data=rotation",
+                "-of", "json", path,
+            ]).stdout)["streams"][0]
+            width, height = int(stream["width"]), int(stream["height"])
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, IndexError):
+            return None
+        # Phones store portrait footage as landscape plus a rotation.
+        rotation = next((d["rotation"] for d in stream.get("side_data_list", []) if "rotation" in d), 0)
+        if round(float(rotation)) % 180:
+            width, height = height, width
+        return width // 2 * 2, height // 2 * 2
+
     @staticmethod
     def _file_uri_to_raw_path(uri: str) -> str:
         """Convert a ``file:`` URI to a raw filesystem path string.
@@ -2092,6 +2157,14 @@ class VideoCompose(BaseTool):
                     error="CinematicRenderer received cuts but none could be adapted into scenes.",
                 )
 
+        if composition_id == "TalkingHead" and not props.get("videoSrc") and not props.get("clips"):
+            try:
+                props["clips"] = self._cuts_to_talking_head_clips(props.pop("cuts", None) or [])
+            except (TypeError, ValueError) as e:
+                return ToolResult(success=False, error=str(e))
+            if not props["clips"]:
+                return ToolResult(success=False, error="TalkingHead needs at least one video cut.")
+
         requested_public_dir = inputs.get("public_dir")
         cleanup_public_dir = False
         public_dir: Path | None = None
@@ -2158,14 +2231,19 @@ class VideoCompose(BaseTool):
             except ValueError as e:
                 return ToolResult(success=False, error=str(e))
 
-            # Apply media profile dimensions
+            # Apply media profile dimensions, or keep the presenter footage's own
+            size = None
+            if composition_id == "TalkingHead" and props.get("clips"):
+                size = self._footage_size(props["clips"][0]["src"], public_dir or composer_dir / "public")
             if profile_name:
                 try:
                     from lib.media_profiles import get_profile
                     p = get_profile(profile_name)
-                    cmd.extend(["--width", str(p.width), "--height", str(p.height)])
+                    size = (p.width, p.height)
                 except (ImportError, ValueError):
                     pass
+            if size:
+                cmd.extend(["--width", str(size[0]), "--height", str(size[1])])
 
             # Optional creator-facing render timeout. Remotion's `--timeout` (ms)
             # governs headless-browser setup and delayRender(); on slow machines or
@@ -2179,7 +2257,7 @@ class VideoCompose(BaseTool):
                     pass
 
             remotion_timeout_ms = inputs.get("remotion_timeout_ms")
-            scene_count = len(props.get("scenes") or props.get("cuts") or [])
+            scene_count = len(props.get("scenes") or props.get("clips") or props.get("cuts") or [])
             subprocess_timeout = max(600, scene_count * 15)
             if remotion_timeout_ms:
                 try:
