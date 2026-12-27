@@ -95,11 +95,6 @@ export const TerminalScene: React.FC<TerminalSceneProps> = ({
   // Only render lines that have started
   const visibleLines = lines.filter(l => frame >= l.startFrame);
 
-  // Auto-scroll: keep last N lines in view
-  const MAX_VISIBLE = 18;
-  const scrollStart = Math.max(0, visibleLines.length - MAX_VISIBLE);
-  const renderedLines = visibleLines.slice(scrollStart);
-
   // Cursor blinks on most recent command
   const blinkPhase = Math.floor(frame / (fps * 0.55)) % 2 === 0;
 
@@ -128,6 +123,8 @@ export const TerminalScene: React.FC<TerminalSceneProps> = ({
           boxShadow: "0 40px 120px rgba(0,0,0,0.6), 0 0 1px rgba(255,255,255,0.2) inset",
           background: "#12151F",
           position: "relative",
+          display: "flex",
+          flexDirection: "column",
         }}
       >
         {/* Title bar */}
@@ -164,11 +161,18 @@ export const TerminalScene: React.FC<TerminalSceneProps> = ({
             fontSize: 26,
             lineHeight: 1.55,
             color: "#E5E7EB",
-            height: "calc(100% - 46px)",
+            flex: 1,
+            minHeight: 0,
             overflow: "hidden",
+            // Auto-scroll: lines start at the top, and once they fill the window the
+            // oldest ones go out of view.
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "flex-end",
           }}
         >
-          {renderedLines.map((line, idx) => {
+          <div style={{ minHeight: "100%", flexShrink: 0 }}>
+          {visibleLines.map((line, idx) => {
             if (line.isCmd) {
               // Char-by-char typed command
               const progress = interpolate(
@@ -178,7 +182,7 @@ export const TerminalScene: React.FC<TerminalSceneProps> = ({
                 { extrapolateRight: "clamp" }
               );
               const typed = line.text.slice(0, Math.floor(progress));
-              const isLatest = idx === renderedLines.length - 1;
+              const isLatest = idx === visibleLines.length - 1;
               const isActive = frame <= line.endFrame + fps * 0.2;
               return (
                 <div key={`${line.startFrame}-${idx}`} style={{ display: "flex", alignItems: "baseline" }}>
@@ -216,6 +220,7 @@ export const TerminalScene: React.FC<TerminalSceneProps> = ({
               );
             }
           })}
+          </div>
         </div>
 
         {/* Floating command pills */}
