@@ -165,7 +165,9 @@ class VisualQA(BaseTool):
 
         frames = []
         for ts in timestamps:
-            ts_label = f"{ts:.1f}".replace(".", "_")
+            # Up to milliseconds, so that frames around a cut do not share a file.
+            seconds, millis = f"{ts:.3f}".split(".")
+            ts_label = f"{seconds}_{millis.rstrip('0') or '0'}"
             frame_path = str(Path(output_dir) / f"frame_{ts_label}s.jpg")
             cmd = [
                 "ffmpeg", "-y",
