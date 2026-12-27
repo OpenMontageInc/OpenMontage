@@ -127,6 +127,15 @@ Apply the LUT at the composition level, not per clip. One LUT, one
 timeline, one consistent look. This is what makes a 1962 Prelinger
 clip and a 2023 Pexels clip feel like the same film.
 
+`CinematicRenderer` also grades every video cut by default: a CSS
+filter (`contrast(1.06) saturate(0.88) brightness(0.92)`), a `cold`
+colour wash and a vignette. To put the LUT on the clips' own colour,
+every video cut in `edit_decisions.cuts` needs `"tone": "none"` and
+`"filter": "none"`; only the vignette remains. If they are missing, go
+back to edit and re-emit. `tone` also takes `cold`, `steel`, `void` or
+`neutral`, and `filter` any CSS filter. Title cuts and the FFmpeg-only
+path ignore both.
+
 ### 4. Mix The Audio Once, In Compose
 
 The edit artifact already decided volumes, fades, silence windows,
