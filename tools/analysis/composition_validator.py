@@ -14,6 +14,7 @@ produce broken or truncated output.
 from __future__ import annotations
 
 import json
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,19 @@ from tools.base_tool import (
     ToolStatus,
     ToolTier,
 )
+
+
+def _local_asset(assets_root: Path, src: str) -> Path | None:
+    """The file that src names, or None for a remote source.
+
+    Same rules as resolveAsset() in remotion-composer/src/lib/resolveAsset.ts.
+    """
+    if src.startswith(("http://", "https://", "data:")):
+        return None
+    path = re.sub(r"^file://", "", src, flags=re.IGNORECASE)
+    if re.match(r"/[A-Za-z]:[\\/]", path):
+        path = path[1:]
+    return assets_root / path
 
 
 class CompositionValidator(BaseTool):
@@ -184,22 +198,24 @@ class CompositionValidator(BaseTool):
         for cut in cuts:
             source = cut.get("source", "")
             if source:
-                asset_path = assets_root / source
-                if not asset_path.exists():
+                asset_path = _local_asset(assets_root, source)
+                if asset_path and not asset_path.exists():
                     errors.append(f"Missing asset: {source} (looked in {assets_root})")
 
             bg_img = cut.get("backgroundImage", "")
             if bg_img:
-                bg_path = assets_root / bg_img
-                if not bg_path.exists():
+                bg_path = _local_asset(assets_root, bg_img)
+                if bg_path and not bg_path.exists():
                     errors.append(f"Missing background image: {bg_img}")
 
         # --- Check 5: Narration duration vs video duration ---
         narration = audio.get("narration", {})
         narration_src = narration.get("src", "")
         if narration_src:
-            narration_path = assets_root / narration_src
-            if not narration_path.exists():
+            narration_path = _local_asset(assets_root, narration_src)
+            if narration_path is None:
+                info.append(f"Narration is remote, duration not checked: {narration_src[:100]}")
+            elif not narration_path.exists():
                 errors.append(f"Missing narration audio: {narration_src}")
             else:
                 narration_dur = probe_duration(narration_path)
@@ -223,8 +239,10 @@ class CompositionValidator(BaseTool):
         music = audio.get("music", {})
         music_src = music.get("src", "")
         if music_src:
-            music_path = assets_root / music_src
-            if not music_path.exists():
+            music_path = _local_asset(assets_root, music_src)
+            if music_path is None:
+                info.append(f"Music is remote, duration not checked: {music_src[:100]}")
+            elif not music_path.exists():
                 errors.append(f"Missing music audio: {music_src}")
             else:
                 music_dur = probe_duration(music_path)
