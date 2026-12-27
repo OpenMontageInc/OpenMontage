@@ -8,13 +8,36 @@ import pytest
 from tools.analysis.audio_energy import AudioEnergy
 
 
-def analyze(tmp_path, video_duration, loudness, audio_duration):
+def analyze(tmp_path, video_duration, loudness, audio_duration, *, timestamps=None):
     source = tmp_path / "audio.wav"
     source.touch()
     probe = SimpleNamespace(stdout=json.dumps({"format": {"duration": str(audio_duration)}}))
-    meter = SimpleNamespace(stderr="\n".join(f"t: {i + 0.1} M: {value}" for i, value in enumerate(loudness)))
+    if timestamps is None:
+        timestamps = [i + 0.1 for i in range(len(loudness))]
+    meter = SimpleNamespace(stderr="\n".join(
+        f"t: {t} M: {value}" for t, value in zip(timestamps, loudness, strict=True)
+    ))
     with patch("tools.analysis.audio_energy.shutil.which", return_value="ffmpeg"), patch("tools.analysis.audio_energy.subprocess.run", side_effect=[probe, meter]):
         return AudioEnergy().execute({"input_path": str(source), "video_duration_seconds": video_duration})
+
+
+def test_profile_averages_non_silent_readings_and_keeps_empty_seconds(tmp_path):
+    result = analyze(tmp_path, 1, [-50, -120, -10, -45, -120.7], 4,
+                     timestamps=[0.1, 0.2, 0.999, 1.0, 3.5])
+    assert result.success, result.error
+    assert result.data["energy_profile"] == [
+        {"time_seconds": 0, "loudness_lufs": -30.0, "active": True},
+        {"time_seconds": 1, "loudness_lufs": -45.0, "active": False},
+        {"time_seconds": 2, "loudness_lufs": -120.0, "active": False},
+        {"time_seconds": 3, "loudness_lufs": -120.0, "active": False},
+    ]
+
+
+def test_silence_is_distinct_from_missing_meter_output(tmp_path):
+    result = analyze(tmp_path, 1, [-120, -120.7], 2)
+    assert result.success, result.error
+    assert result.data["analysis"]["total_seconds"] == 2
+    assert result.data["analysis"]["active_seconds"] == 0
 
 
 def test_subsecond_video_uses_one_analysis_bucket(tmp_path):
