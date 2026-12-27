@@ -133,14 +133,17 @@ class Corpus:
         self._id_to_row = {}
         if self.index_path.is_file():
             with open(self.index_path, encoding="utf-8") as f:
-                for i, line in enumerate(f):
+                for line in f:
                     line = line.strip()
                     if not line:
                         continue
                     data = json.loads(line)
                     rec = ClipRecord(**data)
+                    # Row index must match the record's position in
+                    # self.records (and the embedding rows), not the raw
+                    # JSONL line number: blank lines shift every later ID.
+                    self._id_to_row[rec.clip_id] = len(self.records)
                     self.records.append(rec)
-                    self._id_to_row[rec.clip_id] = i
 
         if self.embed_path.is_file():
             self.clip_embeddings = np.load(self.embed_path)
