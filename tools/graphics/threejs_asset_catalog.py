@@ -64,8 +64,40 @@ def _sha256(path: Path) -> str:
 
 def _download(url: str, destination: Path) -> None:
     request = urllib.request.Request(url, headers={"User-Agent": "OpenMontage/threejs-asset-catalog"})
-    with urllib.request.urlopen(request, timeout=120) as response, destination.open("wb") as output:
-        shutil.copyfileobj(response, output)
+    partial = destination.with_name(f".{destination.name}.part")
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response, partial.open("wb") as output:
+            shutil.copyfileobj(response, output)
+        partial.replace(destination)
+    except Exception:
+        partial.unlink(missing_ok=True)
+        raise
+
+
+def _extract_archive(archive: Path, extract_root: Path) -> None:
+    """Validate and extract an archive, replacing extract_root atomically.
+
+    A killed first install used to leave a partial 'source/' directory behind,
+    and the old 'if not extract_root.exists()' check then skipped extraction
+    forever, building the manifest from an incomplete tree. Extract into a
+    sibling temp directory, verify the zip, then swap it into place.
+    """
+    staging = extract_root.with_name(f".{extract_root.name}.extract")
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True)
+    try:
+        with zipfile.ZipFile(archive) as package:
+            bad = package.testzip()
+            if bad is not None:
+                raise zipfile.BadZipFile(f"Corrupt archive member: {bad}")
+            package.extractall(staging)
+    except Exception:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    if extract_root.exists():
+        shutil.rmtree(extract_root)
+    staging.rename(extract_root)
 
 
 class ThreeJSAssetCatalog(BaseTool):
@@ -135,13 +167,21 @@ class ThreeJSAssetCatalog(BaseTool):
         source = CATALOGS[catalog_id]
         root.mkdir(parents=True, exist_ok=True)
         archive = root / f"{catalog_id}.zip"
-        if not archive.exists():
+        archive_preexisted = archive.exists()
+        if not archive_preexisted:
             _download(source["download_url"], archive)
         extract_root = root / "source"
-        if not extract_root.exists():
-            extract_root.mkdir(parents=True)
-            with zipfile.ZipFile(archive) as package:
-                package.extractall(extract_root)
+        # Reinstate an incomplete install (no manifest) and repair a cached
+        # archive that fails validation by downloading it once more.
+        if not extract_root.exists() or not manifest_path.exists():
+            try:
+                _extract_archive(archive, extract_root)
+            except zipfile.BadZipFile:
+                if not archive_preexisted:
+                    raise
+                archive.unlink(missing_ok=True)
+                _download(source["download_url"], archive)
+                _extract_archive(archive, extract_root)
 
         models = sorted(
             path for path in extract_root.rglob("*")
