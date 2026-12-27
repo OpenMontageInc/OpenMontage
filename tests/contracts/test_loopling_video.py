@@ -76,7 +76,7 @@ def generation(status, **extra):
     if status in {"queued", "running"}:
         body = {"estimated_seconds": 138, "deadline_at": "2026-12-23T08:30:00Z", **body}
     if status == "succeeded":
-        body = {"usd_payg_charged": 0.88, "video": {
+        body = {"usd_payg_charged": 0.87, "video": {
             "url": CLIP_URL, "duration_seconds": 5, "resolution": "720p", "aspect_ratio": "16:9"}, **body}
     return FakeResponse(202 if status == "queued" else 200, body)
 
@@ -188,7 +188,7 @@ def test_text_to_video(http, tool, tmp_path):
     })
     assert result.success, result.error
     assert Path(result.artifacts[0]).read_bytes() == MP4
-    assert result.cost_usd == 0.88 and result.data["cost_status"] == "settled"
+    assert result.cost_usd == 0.87 and result.data["cost_status"] == "settled"
     assert (result.model, result.seed) == ("loopling/seedance-2.5", 7)
 
     (post,) = http.posts()
@@ -310,9 +310,9 @@ def test_only_images_of_a_sane_size_are_uploaded(http, tool, tmp_path, monkeypat
 def test_estimates_round_up_to_the_cent_without_a_request(http, tool, tmp_path):
     frame = tmp_path / "a.png"
     frame.write_bytes(b"png")
-    assert tool.estimate_cost({"prompt": "x"}) == 0.89  # 5 s x $0.1779
+    assert tool.estimate_cost({"prompt": "x"}) == 0.88  # 5 s x $0.1745
     assert tool.estimate_cost({"prompt": "x", "model": "happywan", "resolution": "480p", "duration": 2}) == 0.08
-    assert tool.estimate_cost({"prompt": "x", "reference_image_path": str(frame)}) == 0.89
+    assert tool.estimate_cost({"prompt": "x", "reference_image_path": str(frame)}) == 0.88
     assert tool.estimate_cost({"prompt": "x", "resume_job": {"id": "a", "estimated_cost_usd": 0.4}}) == 0.4
     assert http.calls == []
 
@@ -344,7 +344,7 @@ def test_a_generation_left_running_has_an_unknown_cost(http, tool, answer):
     assert not result.success and result.cost_usd is None
 
 
-@pytest.mark.parametrize("charged", [0.88, None])
+@pytest.mark.parametrize("charged", [0.87, None])
 def test_a_failed_download_reports_what_the_clip_cost(http, tool, tmp_path, charged):
     http.add("GET", JOB_URL, generation("succeeded", usd_payg_charged=charged))
     http.add("GET", CLIP_URL, FakeResponse(503))
@@ -360,8 +360,8 @@ def test_a_charge_is_reported_once_across_a_resume(http, tool, tmp_path, source)
     failed = tool.execute({"prompt": "x", "job_path": str(job_path), "output_path": str(tmp_path / "clip.mp4")})
     job = failed.data["resume_job"] if source == "result" else json.loads(job_path.read_text())
     resumed = tool.execute({"prompt": "x", "resume_job": job, "output_path": str(tmp_path / "clip.mp4")})
-    assert (failed.cost_usd, resumed.success, resumed.cost_usd) == (0.88, True, None)
-    assert (resumed.data["cost_status"], resumed.data["charged_usd"]) == ("already_reported", 0.88)
+    assert (failed.cost_usd, resumed.success, resumed.cost_usd) == (0.87, True, None)
+    assert (resumed.data["cost_status"], resumed.data["charged_usd"]) == ("already_reported", 0.87)
 
 
 def test_a_bad_wait_on_a_resumed_job_does_not_call_it_free(http, tool):
@@ -393,7 +393,7 @@ def test_timeout_returns_a_job_that_resumes_without_a_second_submission(http, to
     resumed = tool.execute({
         "prompt": "x", "resume_job": result.data["resume_job"], "output_path": str(tmp_path / "clip.mp4"),
     })
-    assert resumed.success and resumed.cost_usd == 0.88
+    assert resumed.success and resumed.cost_usd == 0.87
     assert len(http.posts()) == 1
 
 
@@ -426,7 +426,7 @@ def test_a_refused_resume_keeps_the_unconfirmed_job(http, tool):
 @pytest.mark.parametrize("answer,retryable,expected", [
     (refusal(400, "invalid_duration", "duration must be 4 to 30."), False, "duration must be 4 to 30."),
     (refusal(401, "invalid_api_key", "This key was revoked."), False, "This key was revoked."),
-    (refusal(402, "insufficient_ink", "Needs $0.89.", top_up_url="https://loopling.ai/developers/billing?add=30"),
+    (refusal(402, "insufficient_ink", "Needs $0.88.", top_up_url="https://loopling.ai/developers/billing?add=30"),
      False, "https://loopling.ai/developers/billing?add=30"),
     (refusal(429, "rate_limited", "Too many requests.", {"Retry-After": "12"}), True, "Too many requests."),
     (refusal(503, "provider_unavailable", "Try again in a few minutes.", {"Retry-After": "12"}), True, "Try again"),

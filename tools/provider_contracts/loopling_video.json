@@ -1,7 +1,7 @@
 {
   "source": "https://loopling.ai/v1/models",
-  "verified_on": "2026-12-26",
-  "notes": "usd_per_second is the pay-as-you-go rate per output second. Two models cost less until 2027-01-01 00:00 UTC (pricing.next_price in the source): kling-4.5 $0.0377 at 480p and $0.1516 at 1080p, muse-video-2 $0.0616. The later rates are pinned.",
+  "verified_on": "2026-12-27",
+  "notes": "usd_per_second is the pay-as-you-go rate per output second. muse-video-2 costs $0.0616 until 2027-01-01 00:00 UTC (pricing.next_price in the source); the later rate is pinned.",
   "models": {
     "happywan": {
       "label": "HappyWan",
@@ -15,7 +15,7 @@
     },
     "kling-4.0": {
       "label": "Kling 4.0",
-      "usd_per_second": {"720p": 0.1208, "1080p": 0.1809},
+      "usd_per_second": {"720p": 0.0905, "1080p": 0.1355},
       "aspect_ratios": ["21:9", "16:9", "1:1", "9:16", "adaptive"],
       "duration": [4, 30],
       "max_prompt_chars": 11000,
@@ -25,7 +25,7 @@
     },
     "kling-4.5": {
       "label": "Kling 4.5",
-      "usd_per_second": {"480p": 0.0508, "1080p": 0.1894},
+      "usd_per_second": {"480p": 0.0295, "1080p": 0.1398},
       "aspect_ratios": ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
       "duration": [3, 45],
       "max_prompt_chars": 22000,
@@ -45,7 +45,7 @@
     },
     "muse-video-2": {
       "label": "Muse Video 2",
-      "usd_per_second": {"720p": 0.084},
+      "usd_per_second": {"720p": 0.08},
       "aspect_ratios": ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
       "duration": [4, 30],
       "max_prompt_chars": 10000,
@@ -65,7 +65,7 @@
     },
     "pixverse-v7": {
       "label": "PixVerse V7",
-      "usd_per_second": {"480p": 0.0273, "720p": 0.0547, "1080p": 0.1095, "2k": 0.2053},
+      "usd_per_second": {"480p": 0.027, "720p": 0.054, "1080p": 0.108, "2k": 0.2025},
       "aspect_ratios": ["21:9", "16:9", "3:2", "4:3", "1:1", "3:4", "2:3", "9:16", "adaptive"],
       "duration": [4, 60],
       "max_prompt_chars": 20000,
@@ -85,7 +85,7 @@
     },
     "seedance-2.0-fast": {
       "label": "Seedance 2.0 Fast",
-      "usd_per_second": {"480p": 0.0433, "720p": 0.0931},
+      "usd_per_second": {"480p": 0.0375, "720p": 0.081},
       "aspect_ratios": ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16", "adaptive"],
       "duration": [4, 15],
       "max_prompt_chars": 15000,
@@ -105,7 +105,7 @@
     },
     "seedance-2.5": {
       "label": "Seedance 2.5",
-      "usd_per_second": {"480p": 0.0791, "720p": 0.1779, "1080p": 0.4378, "4k": 0.7035},
+      "usd_per_second": {"480p": 0.0775, "720p": 0.1745, "1080p": 0.415, "4k": 0.7035},
       "aspect_ratios": ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16", "adaptive"],
       "duration": [4, 30],
       "max_prompt_chars": 15000,
@@ -125,7 +125,7 @@
     },
     "seedance-2.6": {
       "label": "Seedance 2.6",
-      "usd_per_second": {"720p": 0.1945, "1080p": 0.479, "4k": 0.7783},
+      "usd_per_second": {"720p": 0.169, "1080p": 0.479, "4k": 0.7783},
       "aspect_ratios": ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16", "adaptive"],
       "duration": [4, 30],
       "max_prompt_chars": 15000,

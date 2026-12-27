@@ -151,7 +151,7 @@ class LooplingVideo(BaseTool):
     ]
     side_effects = [
         "submits a paid loopling generation",
-        "uploads local frame images to loopling (kept 7 days from their last use)",
+        "uploads local frame images to loopling (kept until you delete them)",
         "writes an MP4 and an optional job checkpoint",
     ]
     user_visible_verification = ["Watch the clip with sound for motion, prompt adherence and frame fidelity"]

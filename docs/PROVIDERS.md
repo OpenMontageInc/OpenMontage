@@ -1258,7 +1258,7 @@ editing and extending are not implemented in this tool.
 - In `video_selector`, pass `preferred_tool=loopling_video` or a `loopling/<id>`
   model to use it.
 - Local frames (JPEG, PNG or WebP, up to 20 MiB) are uploaded to loopling and
-  kept 7 days from their last use.
+  kept there until you delete them.
 - Media the tool cannot send is refused before the paid call, not dropped:
   references, source clips, or a frame under another tool's name such as
   `end_image_url`.
