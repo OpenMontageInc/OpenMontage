@@ -22,6 +22,7 @@ CUTS = {
     "text_card": {"type": "text_card", "text": "Theme heading font"},
     "stat_card": {"type": "stat_card", "stat": "73%"},
     "hero_title": {"type": "hero_title", "text": "Main Title"},
+    "no type or source": {"text": "Theme heading font"},
 }
 
 

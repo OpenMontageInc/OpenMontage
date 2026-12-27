@@ -809,7 +809,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig; captionSafeBottom?
   }
 
   // No source, no type — render as text card with cut id as fallback
-  return <TextCard text={cut.text || cut.id} color={textColor} backgroundColor={bgColor} />;
+  return <TextCard text={cut.text || cut.id} color={textColor} backgroundColor={bgColor} fontFamily={headingFont} />;
 };
 
 // ---------------------------------------------------------------------------
