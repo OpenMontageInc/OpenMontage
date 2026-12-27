@@ -1079,6 +1079,8 @@ Google TTS offers 700+ voices across 50+ languages. Voice names follow the patte
 | tts-1-hd | $30.00 |
 | gpt-4o-mini-tts | $12.00 |
 
+> **Note:** OpenAI shuts down all three models on 2027-01-06 ([deprecations](https://developers.openai.com/api/docs/deprecations)). The listed replacement, `gpt-realtime-2.1-mini`, does not work on `/v1/audio/speech`, so `openai_tts` reports unavailable from that date and `tts_selector` picks another provider. Setups with `OPENAI_BASE_URL` set are not affected.
+
 #### Image Pricing
 
 | Model | Size | Quality | Price per image |
