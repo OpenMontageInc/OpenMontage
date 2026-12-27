@@ -157,10 +157,10 @@ const PageRenderer: React.FC<{
                     // previous behavior; for CJK it prevents mid-word breaks.
                     display: "inline-block",
                     whiteSpace: "nowrap",
-                    color: isActive ? highlightColor : isPast ? color : `${color}99`,
+                    color: isActive ? highlightColor : isPast ? color : `color-mix(in srgb, ${color} 60%, transparent)`,
                     transition: "none", // CSS transitions forbidden in Remotion
                     textShadow: isActive
-                      ? `0 0 20px ${highlightColor}66, 0 2px 4px rgba(0,0,0,0.5)`
+                      ? `0 0 20px color-mix(in srgb, ${highlightColor} 40%, transparent), 0 2px 4px rgba(0,0,0,0.5)`
                       : "0 2px 4px rgba(0,0,0,0.5)",
                     ...look.wordStyle,
                     ...(!isActive && !isPast ? look.inactiveWordStyle : {}),
