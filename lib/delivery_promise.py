@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, asdict
 from enum import Enum
 from typing import Any
+from urllib.parse import urlsplit
 
 
 class PromiseType(Enum):
@@ -143,6 +144,8 @@ class DeliveryPromise:
             is_motion = False
             is_slide = False
 
+            if source.startswith(("http://", "https://")):
+                source = urlsplit(source).path
             if source:
                 ext = source.rsplit(".", 1)[-1].lower() if "." in source else ""
                 if ext in ("mp4", "mov", "webm", "avi", "mkv"):

@@ -19,6 +19,18 @@ def test_classify_from_brief_explicit_motion_override_survives_reclassification(
     assert promise.motion_required is True
 
 
+def test_remote_clips_with_a_query_count_as_motion() -> None:
+    promise = classify_from_brief("cinematic", {})
+    result = promise.validate_cuts([
+        {"source": "https://cdn.example.com/clip.mp4?token=abc"},
+        {"source": "https://cdn.example.com/clip.webm#t=2"},
+        {"source": "assets/take #2.mp4"},
+    ])
+
+    assert result["valid"], result["violations"]
+    assert result["motion_ratio"] == 1.0
+
+
 def test_classify_from_brief_avatar_defaults_stay_motion_required_without_footage() -> None:
     promise = classify_from_brief("talking-head", {})
 
