@@ -7,6 +7,7 @@ depend on the machine. Skipped when Remotion is not installed.
 """
 from __future__ import annotations
 
+import base64
 import json
 import shutil
 import subprocess
@@ -35,6 +36,14 @@ def bundle(tmp_path_factory) -> Path:
         ["npx", "remotion", "bundle", "src/index.tsx", f"--out-dir={out}", "--log=error"],
         cwd=COMPOSER, check=True, capture_output=True,
     )
+    # A missing font falls back to Inter, which each machine may or may not have. Pin the name to a
+    # bundled file, so reaching Inter in the stack draws the same frame everywhere.
+    font = base64.b64encode((COMPOSER / "src/fonts/SpaceGrotesk-latin.woff2").read_bytes()).decode()
+    index = out / "index.html"
+    index.write_text(index.read_text(encoding="utf-8").replace("</head>", (
+        "<style>@font-face { font-family: Inter; font-weight: 700; "
+        f"src: url(data:font/woff2;base64,{font}) format('woff2'); }}</style></head>"
+    ), 1), encoding="utf-8")
     return out
 
 
@@ -66,6 +75,6 @@ def test_the_theme_heading_font_reaches_the_component(bundle, tmp_path, name) ->
 
 def test_a_font_that_is_not_installed_falls_back_to_the_sans_stack(bundle, tmp_path) -> None:
     missing = _still(bundle, tmp_path, "missing", CUTS["text_card"], **_font_theme("No Such Font"))
-    inter = _still(bundle, tmp_path, "inter", CUTS["text_card"], **_font_theme("Inter"))
-    assert _same(missing, inter), "a missing font falls through to the browser's default serif"
+    pinned_inter = _still(bundle, tmp_path, "grotesk", CUTS["text_card"], **_font_theme("Space Grotesk"))
+    assert _same(missing, pinned_inter), "a missing font skips the sans stack and gets the browser's default"
 
