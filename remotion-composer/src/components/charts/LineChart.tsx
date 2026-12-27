@@ -249,7 +249,6 @@ export const LineChart: React.FC<LineChartProps> = ({
         {series.map((s, seriesIdx) => {
           const color = s.color || colors[seriesIdx % colors.length];
           const sorted = [...s.data].sort((a, b) => a.x - b.x);
-          if (sorted.length < 2) return null;
 
           const pathD = sorted
             .map((p, i) => {
