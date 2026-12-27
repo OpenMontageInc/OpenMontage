@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
-from lib.scoring import _tokenize_text, score_provider
+from lib.scoring import _is_stock_like_provider, _tokenize_text, score_provider
 from tools.base_tool import ToolStatus
+from tools.video.kling_video import KlingVideo
+from tools.video.minimax_video import MiniMaxVideo
+from tools.video.pexels_video import PexelsVideo
 
 
 class _FakeVideoTool:
@@ -30,6 +33,13 @@ class _FakeVideoTool:
 
     def estimate_cost(self, inputs: dict[str, object]) -> float:
         return 0.0
+
+
+def test_generators_that_mention_footage_are_not_stock() -> None:
+    assert not _is_stock_like_provider(KlingVideo().get_info())
+    assert not _is_stock_like_provider(MiniMaxVideo().get_info())
+    assert _is_stock_like_provider(PexelsVideo().get_info())
+    assert _is_stock_like_provider({"provider": "other", "best_for": ["free stock video"]})
 
 
 def test_tokenize_text_strips_trailing_punctuation() -> None:

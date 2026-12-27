@@ -374,7 +374,8 @@ def _is_stock_like_provider(info: dict[str, Any]) -> bool:
     words = set()
     for desc in info.get("best_for", []):
         words.update(_tokenize_text(str(desc)))
-    return bool(words & {"stock", "footage", "b-roll", "library"})
+    # Not "footage" or "b-roll": generators such as Kling advertise those too.
+    return bool(words & {"stock", "library"})
 
 
 def score_provider(tool, task_context: dict[str, Any]) -> ProviderScore:
