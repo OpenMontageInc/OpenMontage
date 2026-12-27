@@ -74,7 +74,7 @@ Based on your content analysis, propose **on-screen graphics** that will appear 
 | **Statistic/number** | `stat_card` | When the speaker mentions a number or percentage — animate it on screen |
 | **Comparison** | `comparison` | When the speaker compares two things (A vs B) — show side-by-side |
 | **Data chart** | `bar_chart` / `pie_chart` / `line_chart` | When the speaker references data or rankings |
-| **KPI dashboard** | `kpi_grid` | When multiple numbers are mentioned together — only as `full_overlay` on a 1920x1080 video; anywhere else its cards are cut off |
+| **KPI dashboard** | `kpi_grid` | When multiple numbers are mentioned together |
 | **Progress indicator** | `stat_card` | When the speaker describes a process or percentage — show "60%" or "Step 3 of 5" |
 | **Section title** | `hero_title` | At major topic transitions — show the new section title |
 | **Callout/quote** | `callout` | When the speaker makes a key point worth emphasizing |
@@ -85,7 +85,7 @@ Based on your content analysis, propose **on-screen graphics** that will appear 
 | Component | Min Width | 720px Portrait? | Value Type |
 |-----------|-----------|-----------------|------------|
 | comparison | 900px | NO -> use 2x stat_card | string |
-| kpi_grid | 1920px | NO -> use one stat_card per number | numeric ONLY (no "15+") |
+| kpi_grid | 720px | YES | numeric ONLY (no "15+") |
 | bar_chart | 500px | YES | numeric |
 | stat_card | 300px | YES | string OK |
 | callout | 400px | YES | string |
@@ -200,7 +200,7 @@ For each approved overlay from Step 3, create an overlay scene entry:
 **Overlay position options:**
 - `lower_third` — bottom 30% of frame (safest, doesn't occlude face)
 - `upper_third` — top 30% of frame (good for titles)
-- `left_panel` / `right_panel` — left or right 45% (for a stat, speaker shifts to other side; too narrow for charts and long text)
+- `left_panel` / `right_panel` — left or right 45% (speaker shifts to other side)
 - `full_overlay` — brief full-screen graphic (1-2s max, for dramatic emphasis)
 
 ### Step 7: Plan Reframing & Cuts

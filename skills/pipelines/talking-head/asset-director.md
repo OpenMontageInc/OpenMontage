@@ -115,7 +115,7 @@ The Explainer composition now includes an `AnimatedBackground` component that re
 | Component | Min Width | 720px Portrait? | Value Type |
 |-----------|-----------|-----------------|------------|
 | comparison | 900px | NO -> use 2x stat_card | string |
-| kpi_grid | 1920px | NO -> use one stat_card per number | numeric ONLY (no "15+") |
+| kpi_grid | 720px | YES | numeric ONLY (no "15+") |
 | bar_chart | 500px | YES | numeric |
 | stat_card | 300px | YES | string OK |
 | callout | 400px | YES | string |
@@ -126,7 +126,7 @@ The Explainer composition now includes an `AnimatedBackground` component that re
 Key rules:
 - `comparison` requires 900px+ width. In 720px portrait frames, substitute with two sequential `stat_card` components instead.
 - `kpi_grid` values MUST be purely numeric (e.g., `4.8`, `73`, `2400`). Formatted strings like `"15+"`, `"$4.8B"`, or `"2.4M"` will cause rendering errors. Use `stat_card` for string-formatted numbers instead.
-- Always check the target frame width before choosing a component. Portrait excludes `comparison` at 720px and `kpi_grid` at any size.
+- Always check the target frame width before choosing a component. Portrait (720px) excludes `comparison`.
 
 **Overlay theming rule** -- derive overlay backgrounds, accents, and text colors from the chosen playbook or custom identity. Use dark cards only when the footage/topic calls for it; a bright editorial talk can legitimately use light cards if contrast remains strong.
 
