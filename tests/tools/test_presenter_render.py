@@ -175,8 +175,7 @@ def test_a_presenter_edit_renders(tmp_path) -> None:
         return max((red, "red"), (green, "green"), (blue, "blue"))[1]
 
     def title(seconds: float) -> bool:
-        panel = frame(seconds).crop((40, 80, 600, 360)).convert("L")
-        low, high = panel.getextrema()
+        low, high = frame(seconds).crop((10, 10, 630, 350)).convert("L").getextrema()
         return high - low > 60
 
     assert [footage(t) for t in (0.5, 1.25, 1.75)] == ["blue", "red", "green"]
