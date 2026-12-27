@@ -165,7 +165,7 @@ class FrameSampler(BaseTool):
         cmd = [
             "ffmpeg", "-y",
             "-i", str(input_path),
-            "-vf", f"fps=1/{interval}",
+            "-vf", self._sampling_filter(interval),
         ]
         if fmt == "jpg":
             cmd.extend(["-qscale:v", str(quality)])
@@ -174,6 +174,13 @@ class FrameSampler(BaseTool):
         self.run_command(cmd)
 
         return self._collect_frames(output_dir, fmt, interval)
+
+    @staticmethod
+    def _sampling_filter(interval: float) -> str:
+        """One frame per interval, taken at 0, interval, 2 * interval and so on."""
+        # The default round=near takes the frame half an interval after the timestamp
+        # that _collect_frames() reports.
+        return f"fps=1/{interval}:start_time=0:round=up"
 
     def _extract_count(
         self,
@@ -194,7 +201,7 @@ class FrameSampler(BaseTool):
         cmd = [
             "ffmpeg", "-y",
             "-i", str(input_path),
-            "-vf", f"fps=1/{interval}",
+            "-vf", self._sampling_filter(interval),
             "-frames:v", str(count),
         ]
         if fmt == "jpg":
