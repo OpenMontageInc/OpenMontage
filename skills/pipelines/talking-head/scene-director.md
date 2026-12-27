@@ -75,7 +75,7 @@ Based on your content analysis, propose **on-screen graphics** that will appear 
 | **Comparison** | `comparison` | When the speaker compares two things (A vs B) — show side-by-side |
 | **Data chart** | `bar_chart` / `pie_chart` / `line_chart` | When the speaker references data or rankings |
 | **KPI dashboard** | `kpi_grid` | When multiple numbers are mentioned together |
-| **Progress indicator** | `progress_bar` | When the speaker describes a process or percentage |
+| **Progress indicator** | `stat_card` | When the speaker describes a process or percentage — show "60%" or "Step 3 of 5" |
 | **Section title** | `hero_title` | At major topic transitions — show the new section title |
 | **Callout/quote** | `callout` | When the speaker makes a key point worth emphasizing |
 | **Lower third** | `text_card` | Speaker identification at the start |
@@ -91,7 +91,6 @@ Based on your content analysis, propose **on-screen graphics** that will appear 
 | callout | 400px | YES | string |
 | hero_title | 400px | YES | string |
 | line_chart | 500px | YES | numeric |
-| progress_bar | 600px | YES | numeric |
 | stat_reveal | 300px | YES | string OK |
 
 When a component's minimum width exceeds the available space (e.g., `comparison` at 900px won't fit in a 720px portrait frame), substitute with the recommended alternative. For `comparison`, use two `stat_card` components shown sequentially instead.
@@ -121,7 +120,7 @@ Format your proposal clearly:
 
 | Time | Type | Content | Why |
 |------|------|---------|-----|
-| 0:05 | lower_third | "Speaker Name — Title" | Speaker intro |
+| 0:05 | text_card | "Speaker Name — Title" | Speaker intro |
 | 0:22 | text_card | "Agentic AI: software that acts autonomously" | Key term definition |
 | 0:45 | comparison | Traditional Software vs Agentic Software | Speaker is comparing the two |
 | 1:10 | stat_card | "73% of developers..." | Statistic mentioned |
@@ -190,10 +189,9 @@ For each approved overlay from Step 3, create an overlay scene entry:
   "start_seconds": 22.0,
   "duration_seconds": 4.0,
   "content": {
-    "text": "Agentic AI",
-    "subtext": "Software that acts autonomously toward goals",
+    "text": "Agentic AI: software that acts autonomously toward goals",
     "backgroundColor": "<theme_background>",
-    "accentColor": "<theme_accent>"
+    "color": "<theme_text>"
   },
   "position": "lower_third"
 }
@@ -202,7 +200,7 @@ For each approved overlay from Step 3, create an overlay scene entry:
 **Overlay position options:**
 - `lower_third` — bottom 30% of frame (safest, doesn't occlude face)
 - `upper_third` — top 30% of frame (good for titles)
-- `side_panel` — left or right 40% (for charts/comparisons, speaker shifts to other side)
+- `left_panel` / `right_panel` — left or right side: 45% of a portrait frame, 25% of a landscape one (speaker shifts to other side)
 - `full_overlay` — brief full-screen graphic (1-2s max, for dramatic emphasis)
 
 ### Step 7: Plan Reframing & Cuts
