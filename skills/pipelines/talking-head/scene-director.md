@@ -200,7 +200,7 @@ For each approved overlay from Step 3, create an overlay scene entry:
 **Overlay position options:**
 - `lower_third` — bottom 30% of frame (safest, doesn't occlude face)
 - `upper_third` — top 30% of frame (good for titles)
-- `left_panel` / `right_panel` — left or right 45% (speaker shifts to other side)
+- `left_panel` / `right_panel` — left or right side: 45% of a portrait frame, 25% of a landscape one (speaker shifts to other side)
 - `full_overlay` — brief full-screen graphic (1-2s max, for dramatic emphasis)
 
 ### Step 7: Plan Reframing & Cuts

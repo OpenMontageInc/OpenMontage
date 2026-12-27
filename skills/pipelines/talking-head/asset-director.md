@@ -76,6 +76,7 @@ Create a composition JSON snippet for each overlay. These will be rendered by th
     "in_seconds": 0,
     "out_seconds": 4,
     "backgroundColor": "<theme_background>",
+    "color": "<theme_text>",
     "accentColor": "<theme_accent>",
     "callout_type": "tip"
   },

@@ -58,3 +58,11 @@ def test_every_overlay_position_exists(guide, end) -> None:
 ])
 def test_the_examples_only_use_props_talking_head_reads(guide, start, key) -> None:
     assert set(json.loads(_section(guide, start, "```"))[key]) <= PROPS
+
+
+@pytest.mark.parametrize("guide", ["asset-director.md", "scene-director.md", "compose-director.md"])
+def test_an_example_with_its_own_card_color_sets_the_text_color(guide) -> None:
+    """With the default text color, a card in the theme's background can be unreadable."""
+    text = (GUIDES / guide).read_text(encoding="utf-8")
+    cards = [block for block in re.findall(r"\{[^{}]*\}", text) if '"backgroundColor"' in block and '"text"' in block]
+    assert cards and all('"color"' in card for card in cards)

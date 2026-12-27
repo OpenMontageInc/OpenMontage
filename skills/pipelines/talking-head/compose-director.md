@@ -214,6 +214,7 @@ remotion_caption_burn.execute({
             "out_seconds": 26.0,
             "position": "lower_third",
             "backgroundColor": "<theme_background>",
+            "color": "<theme_text>",
             "accentColor": "<theme_accent>"
         },
         {
@@ -248,8 +249,8 @@ remotion_caption_burn.execute({
 **Overlay position options:**
 - `lower_third` → bottom area, above captions (default — safest for most overlays)
 - `upper_third` → top area (good for stats while speaker is center/lower)
-- `left_panel` → left 45% of frame (side-by-side with speaker)
-- `right_panel` → right 45% of frame
+- `left_panel` → left side: 45% of a portrait frame, 25% of a landscape one (side-by-side with speaker)
+- `right_panel` → right side, same width
 - `full_overlay` → full frame with dark backdrop (use sparingly, 1-2s max)
 
 **Overlay type → required props** (same as asset-director mapping):
