@@ -162,6 +162,7 @@ export const TerminalScene: React.FC<TerminalSceneProps> = ({
           style={{
             padding: "32px 40px",
             fontSize: 26,
+            whiteSpace: "pre-wrap",
             lineHeight: 1.55,
             color: "#E5E7EB",
             height: "calc(100% - 46px)",
