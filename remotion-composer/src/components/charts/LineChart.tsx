@@ -23,6 +23,9 @@ type LineAnimationStyle = "draw" | "fade-in";
 interface LineChartProps {
   series: Series[];
   title?: string;
+  /** Size of the area the chart is laid out in. A low one gets tighter margins. */
+  frameWidth?: number;
+  frameHeight?: number;
   colors?: string[];
   fontFamily?: string;
   textColor?: string;
@@ -40,6 +43,8 @@ interface LineChartProps {
 export const LineChart: React.FC<LineChartProps> = ({
   series,
   title,
+  frameWidth = 1920,
+  frameHeight = 1080,
   colors = ["#2563EB", "#F59E0B", "#10B981", "#EC4899", "#06B6D4", "#8B5CF6"],
   fontFamily = "Inter, system-ui, sans-serif",
   textColor = "#1F2937",
@@ -57,10 +62,12 @@ export const LineChart: React.FC<LineChartProps> = ({
   const { fps, durationInFrames } = useVideoConfig();
 
   // Chart layout
+  const compact = frameHeight < 700;
   const chartLeft = 160;
-  const chartRight = 1760;
-  const chartTop = title ? 160 : 100;
-  const chartBottom = showLegend ? 880 : 940;
+  const chartRight = frameWidth - 160;
+  const chartTop = compact ? (title ? 90 : 30) : title ? 160 : 100;
+  const legendY = frameHeight - (compact ? 20 : 120);
+  const chartBottom = showLegend ? legendY - 80 : frameHeight - (compact ? 60 : 140);
   const chartWidth = chartRight - chartLeft;
   const chartHeight = chartBottom - chartTop;
 
@@ -107,14 +114,14 @@ export const LineChart: React.FC<LineChartProps> = ({
       }}
     >
       <svg
-        viewBox="0 0 1920 1080"
+        viewBox={`0 0 ${frameWidth} ${frameHeight}`}
         style={{ width: "100%", height: "100%" }}
       >
         {/* Title */}
         {title && (
           <text
-            x={960}
-            y={80}
+            x={frameWidth / 2}
+            y={compact ? 45 : 80}
             textAnchor="middle"
             fill={textColor}
             fontFamily={fontFamily}
@@ -347,12 +354,12 @@ export const LineChart: React.FC<LineChartProps> = ({
           >
             {series.map((s, i) => {
               const color = s.color || colors[i % colors.length];
-              const legendX = 960 - (series.length * 160) / 2 + i * 160;
+              const legendX = frameWidth / 2 - (series.length * 160) / 2 + i * 160;
               return (
                 <g key={`legend-${i}`}>
                   <rect
                     x={legendX}
-                    y={960}
+                    y={legendY}
                     width={24}
                     height={4}
                     rx={2}
@@ -360,7 +367,7 @@ export const LineChart: React.FC<LineChartProps> = ({
                   />
                   <text
                     x={legendX + 32}
-                    y={966}
+                    y={legendY + 6}
                     fill={textColor}
                     fontFamily={fontFamily}
                     fontSize={20}

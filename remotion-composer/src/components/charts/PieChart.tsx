@@ -17,6 +17,9 @@ type PieAnimationStyle = "spin" | "expand" | "sequential";
 interface PieChartProps {
   data: PieDatum[];
   title?: string;
+  /** Size of the area the chart is laid out in. A low one gets tighter margins. */
+  frameWidth?: number;
+  frameHeight?: number;
   colors?: string[];
   fontFamily?: string;
   textColor?: string;
@@ -31,6 +34,8 @@ interface PieChartProps {
 export const PieChart: React.FC<PieChartProps> = ({
   data,
   title,
+  frameWidth = 1920,
+  frameHeight = 1080,
   colors = ["#2563EB", "#F59E0B", "#10B981", "#EC4899", "#06B6D4", "#8B5CF6"],
   fontFamily = "Inter, system-ui, sans-serif",
   textColor = "#1F2937",
@@ -47,10 +52,16 @@ export const PieChart: React.FC<PieChartProps> = ({
   const total = data.reduce((sum, d) => sum + d.value, 0) || 1;
 
   // Layout
-  const cx = showLegend ? 760 : 960;
-  const cy = title ? 540 : 500;
-  const outerRadius = 300;
+  const compact = frameHeight < 700;
+  const top = compact ? (title ? 80 : 10) : title ? 120 : 40;
+  const cx = frameWidth / 2 - (showLegend ? 200 : 0);
+  const cy = compact ? (top + frameHeight) / 2 : frameHeight / 2 - (title ? 0 : 40);
+  // In a small area, leave room for the title above and the 312px legend on the right.
+  const outerRadius = Math.min(300, cy - top, (showLegend ? Math.min(cx, frameWidth / 2 - 252) : cx) - 20);
   const innerRadius = donut ? outerRadius * 0.55 : 0;
+  const centerFontSize = outerRadius < 300
+    ? Math.min(56, innerRadius * 0.6, (innerRadius * 2.6) / (centerValue?.length || 1))
+    : 56;
 
   // Build slice angles
   const slices: {
@@ -98,14 +109,14 @@ export const PieChart: React.FC<PieChartProps> = ({
       }}
     >
       <svg
-        viewBox="0 0 1920 1080"
+        viewBox={`0 0 ${frameWidth} ${frameHeight}`}
         style={{ width: "100%", height: "100%" }}
       >
         {/* Title */}
         {title && (
           <text
-            x={960}
-            y={80}
+            x={frameWidth / 2}
+            y={compact ? 45 : 80}
             textAnchor="middle"
             fill={textColor}
             fontFamily={fontFamily}
@@ -223,7 +234,7 @@ export const PieChart: React.FC<PieChartProps> = ({
                   fill={textColor}
                   fontFamily={fontFamily}
                   fontWeight={800}
-                  fontSize={56}
+                  fontSize={centerFontSize}
                 >
                   {centerValue}
                 </text>
@@ -231,13 +242,13 @@ export const PieChart: React.FC<PieChartProps> = ({
               {centerLabel && (
                 <text
                   x={cx}
-                  y={centerValue ? cy + 36 : cy + 10}
+                  y={centerValue ? cy + Math.min(36, innerRadius * 0.4) : cy + 10}
                   textAnchor="middle"
                   dominantBaseline="middle"
                   fill={textColor}
                   fontFamily={fontFamily}
                   fontWeight={400}
-                  fontSize={24}
+                  fontSize={Math.min(24, innerRadius * 0.3)}
                   opacity={0.7}
                 >
                   {centerLabel}
@@ -251,8 +262,9 @@ export const PieChart: React.FC<PieChartProps> = ({
         {showLegend && (
           <g opacity={fadeOut}>
             {slices.map((slice, i) => {
-              const legendY = cy - (slices.length * 44) / 2 + i * 44;
-              const legendX = showLegend ? 1200 : cx + outerRadius + 80;
+              const legendTop = compact ? top + 20 : 0;
+              const legendY = Math.max(legendTop, cy - (slices.length * 44) / 2) + i * 44;
+              const legendX = cx + outerRadius + 140;
               const legendOpacity = spring({
                 frame: frame - 15 - i * 3,
                 fps,

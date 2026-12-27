@@ -19,6 +19,7 @@ import { KPIGrid } from "./components/charts/KPIGrid";
 import { HeroTitle } from "./components/HeroTitle";
 import { SectionTitle } from "./components/SectionTitle";
 import { StatReveal } from "./components/StatReveal";
+import { OverlayLayoutInput, Size, overlayLayout, readableTextColor } from "./talkingHeadLayout";
 
 // ---------------------------------------------------------------------------
 // Overlay types for talking-head video
@@ -65,62 +66,29 @@ export interface TalkingHeadOverlay {
 }
 
 // ---------------------------------------------------------------------------
-// Position presets for 9:16 (1080x1920) frame
-// ---------------------------------------------------------------------------
-
-const POSITION_STYLES: Record<string, React.CSSProperties> = {
-  lower_third: {
-    position: "absolute",
-    bottom: 320, // Above caption area (~1600px)
-    left: 40,
-    right: 40,
-    height: 480,
-  },
-  upper_third: {
-    position: "absolute",
-    top: 80,
-    left: 40,
-    right: 40,
-    height: 480,
-  },
-  left_panel: {
-    position: "absolute",
-    top: 200,
-    left: 40,
-    width: 480,
-    bottom: 400,
-  },
-  right_panel: {
-    position: "absolute",
-    top: 200,
-    right: 40,
-    width: 480,
-    bottom: 400,
-  },
-  full_overlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-};
-
-// ---------------------------------------------------------------------------
 // Overlay component dispatcher — maps overlay type to Remotion component
 // ---------------------------------------------------------------------------
 
-const OverlayContent: React.FC<{ overlay: TalkingHeadOverlay }> = ({
-  overlay,
-}) => {
-  const bgColor = overlay.backgroundColor || "#0F172A";
+const DEFAULT_CARD_COLOR = "#0F172A";
+
+const OverlayContent: React.FC<{
+  overlay: TalkingHeadOverlay;
+  /** Size the content is laid out in. */
+  area: Size;
+  kpiColumns: number;
+}> = ({ overlay, area, kpiColumns }) => {
+  const bgColor = overlay.backgroundColor || DEFAULT_CARD_COLOR;
+  // The components' own text colors suit one kind of card only.
+  const textColor = overlay.color || readableTextColor(bgColor);
+  // Charts draw inside a 40px padding.
+  const chartFrame = { frameWidth: area.width - 80, frameHeight: area.height - 80 };
 
   if (overlay.type === "text_card" && overlay.text) {
     return (
       <TextCard
         text={overlay.text}
         fontSize={overlay.fontSize}
-        color={overlay.color}
+        color={textColor}
         backgroundColor={bgColor}
       />
     );
@@ -130,6 +98,7 @@ const OverlayContent: React.FC<{ overlay: TalkingHeadOverlay }> = ({
       <StatCard
         stat={overlay.stat}
         subtitle={overlay.subtitle}
+        color={textColor}
         accentColor={overlay.accentColor}
         backgroundColor={bgColor}
       />
@@ -143,7 +112,7 @@ const OverlayContent: React.FC<{ overlay: TalkingHeadOverlay }> = ({
         title={overlay.title}
         borderColor={overlay.accentColor}
         backgroundColor={overlay.backgroundColor}
-        textColor={overlay.color}
+        textColor={overlay.backgroundColor ? textColor : overlay.color}
         containerBackgroundColor={bgColor}
       />
     );
@@ -161,7 +130,7 @@ const OverlayContent: React.FC<{ overlay: TalkingHeadOverlay }> = ({
         rightValue={overlay.rightValue || ""}
         title={overlay.title}
         backgroundColor={bgColor}
-        textColor={overlay.color}
+        titleColor={textColor}
       />
     );
   }
@@ -174,6 +143,8 @@ const OverlayContent: React.FC<{ overlay: TalkingHeadOverlay }> = ({
         animationStyle={(overlay.chartAnimation as any) || "grow-up"}
         showValues={overlay.showValues}
         backgroundColor={bgColor}
+        textColor={textColor}
+        {...chartFrame}
       />
     );
   }
@@ -188,6 +159,8 @@ const OverlayContent: React.FC<{ overlay: TalkingHeadOverlay }> = ({
         showMarkers={overlay.showMarkers}
         showLegend={overlay.showLegend}
         backgroundColor={bgColor}
+        textColor={textColor}
+        {...chartFrame}
       />
     );
   }
@@ -203,6 +176,8 @@ const OverlayContent: React.FC<{ overlay: TalkingHeadOverlay }> = ({
         centerValue={overlay.centerValue}
         showLegend={overlay.showLegend}
         backgroundColor={bgColor}
+        textColor={textColor}
+        {...chartFrame}
       />
     );
   }
@@ -211,10 +186,13 @@ const OverlayContent: React.FC<{ overlay: TalkingHeadOverlay }> = ({
       <KPIGrid
         metrics={overlay.chartData}
         title={overlay.title}
-        columns={overlay.columns}
+        columns={kpiColumns as 2 | 3 | 4 /* or 1 in a narrow panel */}
         colors={overlay.chartColors}
         animationStyle={(overlay.chartAnimation as any) || "count-up"}
         backgroundColor={bgColor}
+        titleColor={textColor}
+        frameWidth={area.width}
+        frameHeight={area.height}
       />
     );
   }
@@ -248,11 +226,15 @@ const OverlayContent: React.FC<{ overlay: TalkingHeadOverlay }> = ({
 // Positioned overlay wrapper — handles position + fade in/out
 // ---------------------------------------------------------------------------
 
-const PositionedOverlay: React.FC<{ overlay: TalkingHeadOverlay }> = ({
-  overlay,
-}) => {
+// Floating text: a panel shadow around it would frame nothing.
+const CARDLESS_TYPES = new Set(["section_title", "stat_reveal"]);
+
+const PositionedOverlay: React.FC<{
+  overlay: TalkingHeadOverlay;
+  captions: OverlayLayoutInput["captions"];
+}> = ({ overlay, captions }) => {
   const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
+  const { durationInFrames, width, height } = useVideoConfig();
 
   // Fade in over 8 frames (~0.27s), fade out over 8 frames
   const fadeIn = interpolate(frame, [0, 8], [0, 1], {
@@ -267,18 +249,22 @@ const PositionedOverlay: React.FC<{ overlay: TalkingHeadOverlay }> = ({
   );
   const opacity = fadeIn * fadeOut;
 
-  const position = overlay.position || "lower_third";
-  const posStyle = POSITION_STYLES[position] || POSITION_STYLES.lower_third;
-  const isFullOverlay = position === "full_overlay";
+  const isFullOverlay = overlay.position === "full_overlay";
+  const { box, reserved, area, scale, columns } = overlayLayout({
+    overlay,
+    frame: { width, height },
+    captions,
+  });
 
   return (
     <div
       style={{
-        ...posStyle,
+        position: "absolute",
+        ...box,
         opacity,
         overflow: "hidden",
         borderRadius: isFullOverlay ? 0 : 16,
-        boxShadow: isFullOverlay
+        boxShadow: isFullOverlay || CARDLESS_TYPES.has(overlay.type)
           ? "none"
           : "0 8px 32px rgba(0, 0, 0, 0.4)",
       }}
@@ -286,7 +272,15 @@ const PositionedOverlay: React.FC<{ overlay: TalkingHeadOverlay }> = ({
       {isFullOverlay && (
         <AbsoluteFill style={{ background: "rgba(0, 0, 0, 0.7)" }} />
       )}
-      <OverlayContent overlay={overlay} />
+      {reserved > 0 && (
+        // The card continues behind the captions.
+        <AbsoluteFill
+          style={{ top: box.height - reserved, height: reserved, background: overlay.backgroundColor || DEFAULT_CARD_COLOR }}
+        />
+      )}
+      <div style={{ position: "absolute", ...area, transform: `scale(${scale})`, transformOrigin: "0 0" }}>
+        <OverlayContent overlay={overlay} area={area} kpiColumns={columns} />
+      </div>
     </div>
   );
 };
@@ -325,6 +319,10 @@ export const TalkingHead: React.FC<TalkingHeadProps> = ({
   captionProps,
 }) => {
   const { fps } = useVideoConfig();
+  // One line of captions with its padding.
+  const captionBox = captions?.length
+    ? { bottom: captionProps?.bottomOffset ?? 80, height: (captionProps?.fontSize ?? fontSize) * 1.4 + 28 }
+    : undefined;
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#000" }}>
@@ -346,7 +344,7 @@ export const TalkingHead: React.FC<TalkingHeadProps> = ({
             from={from}
             durationInFrames={duration}
           >
-            <PositionedOverlay overlay={overlay} />
+            <PositionedOverlay overlay={overlay} captions={captionBox} />
           </Sequence>
         );
       })}

@@ -21,6 +21,8 @@ interface ComparisonCardProps {
   backgroundColor?: string;
   cardBackgroundColor?: string;
   textColor?: string;
+  /** Title color, for a background that differs from the card's. Defaults to textColor. */
+  titleColor?: string;
   fontFamily?: string;
   titleFontSize?: number;
   labelFontSize?: number;
@@ -40,6 +42,7 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
   backgroundColor = "#FFFFFF",
   cardBackgroundColor = "#F3F4F6",
   textColor = "#1F2937",
+  titleColor = textColor,
   fontFamily = "Inter, system-ui, sans-serif",
   titleFontSize = 44,
   labelFontSize = 28,
@@ -156,7 +159,7 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
               fontFamily,
               fontWeight: 700,
               fontSize: titleFontSize,
-              color: textColor,
+              color: titleColor,
               textAlign: "center",
               opacity: titleOpacity,
               letterSpacing: "-0.02em",

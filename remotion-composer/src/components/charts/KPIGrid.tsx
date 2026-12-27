@@ -26,6 +26,8 @@ interface KPIGridProps {
   colors?: string[];
   fontFamily?: string;
   textColor?: string;
+  /** Title color, for a background that differs from the cards'. Defaults to textColor. */
+  titleColor?: string;
   backgroundColor?: string;
   cardBackgroundColor?: string;
   positiveColor?: string;
@@ -33,7 +35,7 @@ interface KPIGridProps {
   animationStyle?: KPIAnimationStyle;
   /** Pixels to keep free at the bottom of the frame, e.g. for burned captions. */
   bottomInset?: number;
-  /** Size of the area the grid fills. Hosts that place it in a smaller panel keep the default. */
+  /** Size of the area the grid fills. */
   frameWidth?: number;
   frameHeight?: number;
 }
@@ -45,6 +47,7 @@ export const KPIGrid: React.FC<KPIGridProps> = ({
   colors = ["#2563EB", "#F59E0B", "#10B981", "#EC4899"],
   fontFamily = "Inter, system-ui, sans-serif",
   textColor = "#1F2937",
+  titleColor = textColor,
   backgroundColor = "#FFFFFF",
   cardBackgroundColor = "#F9FAFB",
   positiveColor = "#10B981",
@@ -94,7 +97,7 @@ export const KPIGrid: React.FC<KPIGridProps> = ({
             textAlign: "center",
             fontSize: 48,
             fontWeight: 700,
-            color: textColor,
+            color: titleColor,
             fontFamily,
             opacity:
               spring({ frame, fps, config: { damping: 20 } }) * fadeOut,
