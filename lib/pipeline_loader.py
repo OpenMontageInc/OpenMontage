@@ -56,6 +56,14 @@ def load_pipeline(name: str, defs_dir: Optional[Path] = None) -> dict[str, Any]:
     Returns:
         Validated pipeline manifest dict.
     """
+    if (
+        not isinstance(name, str)
+        or not name
+        or name in (".", "..")
+        or any(sep in name for sep in ("/", "\\", "\x00"))
+        or ".." in name
+    ):
+        raise ValueError(f"Invalid pipeline name: {name!r}")
     defs_dir = defs_dir or PIPELINE_DEFS_DIR
     path = defs_dir / f"{name}.yaml"
     if not path.exists():
