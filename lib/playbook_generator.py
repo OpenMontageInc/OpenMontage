@@ -29,8 +29,22 @@ def _load_playbook_schema() -> dict:
         return json.load(f)
 
 
+def _validate_playbook_name(name: str) -> str:
+    """Reject names that could escape the styles directory."""
+    if (
+        not isinstance(name, str)
+        or not name
+        or name in (".", "..")
+        or ".." in name
+        or any(sep in name for sep in ("/", "\\", "\x00", ":"))
+    ):
+        raise ValueError(f"Invalid playbook name: {name!r}")
+    return name
+
+
 def load_existing_playbook(name: str) -> dict[str, Any]:
     """Load an existing playbook YAML by name."""
+    _validate_playbook_name(name)
     path = STYLES_DIR / f"{name}.yaml"
     if not path.exists():
         # Check custom directory
@@ -214,7 +228,10 @@ def save_playbook(
     jsonschema.validate(instance=playbook, schema=schema)
 
     name = project_name or playbook["identity"]["name"]
-    filename = name.lower().replace(" ", "-").replace("_", "-")
+    _validate_playbook_name(name)
+    filename = _validate_playbook_name(
+        name.lower().replace(" ", "-").replace("_", "-")
+    )
 
     CUSTOM_STYLES_DIR.mkdir(parents=True, exist_ok=True)
     path = CUSTOM_STYLES_DIR / f"{filename}.yaml"
