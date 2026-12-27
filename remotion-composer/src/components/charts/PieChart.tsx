@@ -5,6 +5,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { describeArc } from "./arc";
 
 interface PieDatum {
   label: string;
@@ -120,6 +121,9 @@ export const PieChart: React.FC<PieChartProps> = ({
         {/* Pie/donut slices */}
         <g opacity={fadeOut}>
           {slices.map((slice, i) => {
+            // The outline of an empty slice would be a line across the others.
+            if (slice.percentage === 0) return null;
+
             let sliceProgress: number;
             let sliceOpacity: number;
 
@@ -300,53 +304,3 @@ export const PieChart: React.FC<PieChartProps> = ({
     </AbsoluteFill>
   );
 };
-
-/**
- * Build an SVG arc path for a pie/donut slice.
- */
-function describeArc(
-  cx: number,
-  cy: number,
-  outerR: number,
-  innerR: number,
-  startAngle: number,
-  endAngle: number
-): string {
-  const outerStart = polarToCartesian(cx, cy, outerR, startAngle);
-  const outerEnd = polarToCartesian(cx, cy, outerR, endAngle);
-  const largeArc = endAngle - startAngle > Math.PI ? 1 : 0;
-
-  if (innerR <= 0) {
-    // Full pie slice
-    return [
-      `M ${cx} ${cy}`,
-      `L ${outerStart.x} ${outerStart.y}`,
-      `A ${outerR} ${outerR} 0 ${largeArc} 1 ${outerEnd.x} ${outerEnd.y}`,
-      "Z",
-    ].join(" ");
-  }
-
-  // Donut slice
-  const innerStart = polarToCartesian(cx, cy, innerR, startAngle);
-  const innerEnd = polarToCartesian(cx, cy, innerR, endAngle);
-
-  return [
-    `M ${outerStart.x} ${outerStart.y}`,
-    `A ${outerR} ${outerR} 0 ${largeArc} 1 ${outerEnd.x} ${outerEnd.y}`,
-    `L ${innerEnd.x} ${innerEnd.y}`,
-    `A ${innerR} ${innerR} 0 ${largeArc} 0 ${innerStart.x} ${innerStart.y}`,
-    "Z",
-  ].join(" ");
-}
-
-function polarToCartesian(
-  cx: number,
-  cy: number,
-  r: number,
-  angle: number
-): { x: number; y: number } {
-  return {
-    x: cx + r * Math.cos(angle),
-    y: cy + r * Math.sin(angle),
-  };
-}
