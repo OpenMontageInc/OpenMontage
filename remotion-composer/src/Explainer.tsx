@@ -758,6 +758,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig; captionSafeBottom?
           color={cut.progressColor || accent}
           animationStyle={(cut.progressAnimation as any) || "fill"}
           segments={cut.progressSegments} backgroundColor={cut.backgroundColor || theme.surfaceColor}
+          textColor={textColor}
         />
       </AbsoluteFill>
     );
