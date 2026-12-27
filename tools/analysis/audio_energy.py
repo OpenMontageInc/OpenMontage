@@ -164,16 +164,19 @@ class AudioEnergy(BaseTool):
         # ------------------------------------------------------------------
         # Pattern: t: 0.0999773  TARGET:-23 LUFS    M:-120.7 S:-120.7 ...
         pattern = re.compile(r"t:\s*([\d.]+)\s+.*?M:\s*(-?[\d.]+)")
-        raw_points: list[tuple[float, float]] = []
+        points_by_second: dict[int, list[float]] = {}
+        last_second = None
 
         for line in stderr.split("\n"):
             match = pattern.search(line)
             if match:
-                t = float(match.group(1))
+                # Keep silent seconds, including the last one, in the profile.
+                last_second = int(float(match.group(1)))
                 m_lufs = float(match.group(2))
-                raw_points.append((t, m_lufs))
+                if m_lufs > -120:
+                    points_by_second.setdefault(last_second, []).append(m_lufs)
 
-        if not raw_points:
+        if last_second is None:
             return ToolResult(
                 success=False,
                 error="Failed to parse ebur128 output — no loudness data found",
@@ -182,15 +185,10 @@ class AudioEnergy(BaseTool):
         # ------------------------------------------------------------------
         # Step 4: Downsample to 1-second intervals (average per second)
         # ------------------------------------------------------------------
-        max_sec = int(raw_points[-1][0]) + 1
         energy_profile: list[dict[str, Any]] = []
 
-        for sec in range(max_sec):
-            # Collect all 100ms points within this second
-            points_in_sec = [
-                m for t, m in raw_points
-                if sec <= t < sec + 1 and m > -120  # -120 = silence marker
-            ]
+        for sec in range(last_second + 1):
+            points_in_sec = points_by_second.get(sec)
 
             if points_in_sec:
                 avg_lufs = sum(points_in_sec) / len(points_in_sec)
