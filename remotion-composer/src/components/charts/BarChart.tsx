@@ -16,6 +16,9 @@ type BarAnimationStyle = "grow-up" | "slide-in" | "pop";
 interface BarChartProps {
   data: BarDatum[];
   title?: string;
+  /** Size of the area the chart is laid out in. A low one gets tighter margins. */
+  frameWidth?: number;
+  frameHeight?: number;
   colors?: string[];
   fontFamily?: string;
   textColor?: string;
@@ -30,6 +33,8 @@ interface BarChartProps {
 export const BarChart: React.FC<BarChartProps> = ({
   data,
   title,
+  frameWidth = 1920,
+  frameHeight = 1080,
   colors = ["#2563EB", "#F59E0B", "#10B981", "#EC4899", "#06B6D4", "#8B5CF6"],
   fontFamily = "Inter, system-ui, sans-serif",
   textColor = "#1F2937",
@@ -45,11 +50,12 @@ export const BarChart: React.FC<BarChartProps> = ({
 
   const maxValue = Math.max(...data.map((d) => d.value), 1);
 
-  // Chart layout constants (within 1920x1080 canvas)
+  // Chart layout
+  const compact = frameHeight < 700;
   const chartLeft = 140;
-  const chartRight = 1780;
-  const chartTop = title ? 160 : 80;
-  const chartBottom = 920;
+  const chartRight = frameWidth - 140;
+  const chartTop = compact ? (title ? 110 : 40) : title ? 160 : 80;
+  const chartBottom = frameHeight - (compact ? 60 : 160);
   const chartWidth = chartRight - chartLeft;
   const chartHeight = chartBottom - chartTop;
 
@@ -80,14 +86,14 @@ export const BarChart: React.FC<BarChartProps> = ({
       }}
     >
       <svg
-        viewBox="0 0 1920 1080"
+        viewBox={`0 0 ${frameWidth} ${frameHeight}`}
         style={{ width: "100%", height: "100%" }}
       >
         {/* Title */}
         {title && (
           <text
-            x={960}
-            y={80}
+            x={frameWidth / 2}
+            y={compact ? 45 : 80}
             textAnchor="middle"
             fill={textColor}
             fontFamily={fontFamily}
