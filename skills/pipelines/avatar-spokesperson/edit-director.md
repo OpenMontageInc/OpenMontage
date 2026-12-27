@@ -20,6 +20,18 @@ Use overlays only where they help:
 - CTA reinforcement,
 - subtitles.
 
+With `renderer_family: presenter`, `cuts` is only the presenter footage: a card or a still there stops the render. Cards go in `edit_decisions.overlays`, timed on the final video:
+
+- `section_title`: a proof point or product name (`text`, `subtitle`)
+- `stat_reveal`: a price or figure (`text`, with its label in `subtitle`)
+- `hero_title`: the CTA (`text`, `subtitle`; `"position": "full_overlay"` fills the frame)
+
+For a CTA hold, let the overlay end after the last cut: the presenter's last frame stays under it.
+
+This render does not draw `subtitles.source`. Burn it into the rendered file with `video_compose` operation `burn_subtitles`.
+
+On the no-avatar path there is no presenter footage: images and cards are the cuts, with an `explainer-*` family instead of `presenter`.
+
 ### 3. Respect Spoken Rhythm
 
 Keep pauses where they help emphasis. Do not trim so tightly that the avatar feels rushed or robotic.

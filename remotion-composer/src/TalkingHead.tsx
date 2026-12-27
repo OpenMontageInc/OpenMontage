@@ -1,6 +1,7 @@
 import {
   AbsoluteFill,
   CalculateMetadataFunction,
+  Freeze,
   OffthreadVideo,
   Sequence,
   interpolate,
@@ -308,7 +309,7 @@ export interface TalkingHeadClip {
 export interface TalkingHeadProps {
   [key: string]: unknown;
   videoSrc: string;
-  clips?: TalkingHeadClip[]; // Played instead of videoSrc; they also set the video's length
+  clips?: TalkingHeadClip[]; // Played instead of videoSrc; with the overlays they set the video's length
   captions: WordCaption[];
   overlays?: TalkingHeadOverlay[];
   wordsPerPage?: number;
@@ -328,19 +329,62 @@ const clipFrames = (clip: TalkingHeadClip, fps: number) => {
   return { from, durationInFrames: Math.max(1, end - from) };
 };
 
+const footageEnd = (clips: TalkingHeadClip[], fps: number) =>
+  Math.max(...clips.map((clip) => {
+    const { from, durationInFrames } = clipFrames(clip, fps);
+    return from + durationInFrames;
+  }));
+
 export const calculateTalkingHeadMetadata: CalculateMetadataFunction<TalkingHeadProps> = ({ props }) => {
   if (!props.clips?.length) {
     return {};
   }
   const fps = 30;
-  const ends = props.clips.map((clip) => {
-    const { from, durationInFrames } = clipFrames(clip, fps);
-    return from + durationInFrames;
-  });
-  return { fps, durationInFrames: Math.max(...ends) };
+  // A closing card can outlast the footage.
+  const overlayEnds = (props.overlays ?? []).map((overlay) => Math.round(overlay.out_seconds * fps));
+  return { fps, durationInFrames: Math.max(footageEnd(props.clips, fps), ...overlayEnds) };
 };
 
 const footageStyle: React.CSSProperties = { width: "100%", height: "100%", objectFit: "cover" };
+
+const ClipFootage: React.FC<{ clip: TalkingHeadClip; muted?: boolean }> = ({ clip, muted }) => {
+  const { fps } = useVideoConfig();
+  return (
+    <OffthreadVideo
+      src={resolveAsset(clip.src)}
+      trimBefore={Math.round((clip.trimBeforeSeconds ?? 0) * fps)}
+      playbackRate={clip.playbackRate}
+      muted={muted}
+      style={footageStyle}
+    />
+  );
+};
+
+/** The clips, then the last frame held for as long as an overlay outlasts them. */
+const ClipsTrack: React.FC<{ clips: TalkingHeadClip[] }> = ({ clips }) => {
+  const { fps, durationInFrames } = useVideoConfig();
+  const end = footageEnd(clips, fps);
+  const last = clips.find((clip) => {
+    const { from, durationInFrames: length } = clipFrames(clip, fps);
+    return from + length === end;
+  })!;
+  return (
+    <>
+      {clips.map((clip, i) => (
+        <Sequence key={`clip-${i}`} {...clipFrames(clip, fps)}>
+          <ClipFootage clip={clip} />
+        </Sequence>
+      ))}
+      {durationInFrames > end && (
+        <Sequence from={end}>
+          <Freeze frame={clipFrames(last, fps).durationInFrames - 1}>
+            <ClipFootage clip={last} muted />
+          </Freeze>
+        </Sequence>
+      )}
+    </>
+  );
+};
 
 export const TalkingHead: React.FC<TalkingHeadProps> = ({
   videoSrc,
@@ -362,16 +406,7 @@ export const TalkingHead: React.FC<TalkingHeadProps> = ({
     <AbsoluteFill style={{ backgroundColor: "#000" }}>
       {/* Layer 1: Video background */}
       {clips?.length ? (
-        clips.map((clip, i) => (
-          <Sequence key={`clip-${i}`} {...clipFrames(clip, fps)}>
-            <OffthreadVideo
-              src={resolveAsset(clip.src)}
-              trimBefore={Math.round((clip.trimBeforeSeconds ?? 0) * fps)}
-              playbackRate={clip.playbackRate}
-              style={footageStyle}
-            />
-          </Sequence>
-        ))
+        <ClipsTrack clips={clips} />
       ) : (
         <OffthreadVideo src={resolveAsset(videoSrc)} style={footageStyle} />
       )}

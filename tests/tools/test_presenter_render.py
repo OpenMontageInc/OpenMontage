@@ -6,6 +6,7 @@ so it looked for a video with an empty name and every presenter render failed.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -96,6 +97,31 @@ def test_a_cut_it_cannot_play_is_an_error_not_a_gap(remotion_call, cut, tmp_path
     assert not remotion_call
 
 
+def test_an_asset_overlay_is_an_error_that_names_it(remotion_call, tmp_path) -> None:
+    logo = {"asset_id": "logo", "start_seconds": 0, "end_seconds": 1, "position": {"x": 0, "y": 0}}
+    edit = _edit([_cut("a", 0, 2)], overlays=[logo])
+    validate_artifact("edit_decisions", edit)
+    result = VideoCompose()._remotion_render({"edit_decisions": edit, "output_path": str(tmp_path / "out.mp4")})
+
+    assert not result.success and "logo" in result.error
+    assert not remotion_call
+
+
+def test_the_overlays_the_error_and_the_guides_name_validate() -> None:
+    """They send cards to edit_decisions.overlays, so the edit checkpoint must accept those types."""
+    with pytest.raises(ValueError) as error:
+        VideoCompose._cuts_to_talking_head_clips([_cut("card", 0, 2, type="text_card")])
+    skills = Path(__file__).resolve().parents[2] / "skills" / "pipelines"
+    named = set(re.findall(r"section_title|stat_reveal|hero_title|text_card|stat_card", str(error.value).split("overlays")[1]))
+
+    assert named == {"section_title", "stat_reveal", "hero_title"}
+    for type_ in named:
+        overlay = {"type": type_, "text": "Hi", "in_seconds": 1, "out_seconds": 2}
+        validate_artifact("edit_decisions", _edit([_cut("a", 0, 2)], overlays=[overlay]))
+        for pipeline in ("talking-head", "avatar-spokesperson"):
+            assert f"`{type_}`" in (skills / pipeline / "edit-director.md").read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize("profile, rotate, expected", [
     (None, 0, ["640", "360"]),
     (None, 90, ["360", "640"]),
@@ -115,12 +141,52 @@ def test_frame_size(remotion_call, tmp_path, profile, rotate, expected) -> None:
     assert "cuts" not in remotion_call["props"]
 
 
-def test_the_time_limit_grows_with_the_number_of_cuts(remotion_call, tmp_path) -> None:
-    cuts = [_cut(str(i), i, i + 1) for i in range(120)]
+@pytest.mark.parametrize("profile, probes", [("tiktok", 0), (None, 1)])
+def test_the_footage_is_probed_only_when_its_size_is_used(remotion_call, monkeypatch, tmp_path, profile, probes) -> None:
+    calls: list = []
+    stubbed = VideoCompose.run_command
+
+    def run(self, command, **kwargs):
+        if command[0] != "ffprobe":
+            return stubbed(self, command, **kwargs)
+        calls.append(kwargs.get("timeout"))
+        raise subprocess.TimeoutExpired(command, kwargs.get("timeout") or 0)
+
+    monkeypatch.setattr(VideoCompose, "run_command", run)
+    result = VideoCompose()._remotion_render({
+        "edit_decisions": _edit([_cut("a", 0, 3, "https://example.com/host.mp4")]),
+        "output_path": str(tmp_path / "out.mp4"), "profile": profile,
+    })
+
+    assert result.success, result.error  # an unreadable size falls back to the composition's own
+    assert len(calls) == probes and all(calls), "every probe needs a time limit"
+
+
+@pytest.mark.parametrize("cuts", [
+    [_cut(str(i), i, i + 1) for i in range(120)],
+    [_cut("one take", 0, 120)],
+    [_cut("double speed", 0, 240, speed=2)],
+], ids=["many cuts", "one long cut", "speed"])
+def test_the_time_limit_grows_with_the_length(remotion_call, tmp_path, cuts) -> None:
     result = VideoCompose()._remotion_render({"edit_decisions": _edit(cuts), "output_path": str(tmp_path / "out.mp4")})
 
     assert result.success, result.error
     assert remotion_call["timeout"] == 120 * 15
+
+
+@pytest.mark.parametrize("extra, warned", [
+    ({"subtitles": {"enabled": True, "source": "subs.srt"}}, True),
+    ({"subtitles": {"enabled": False, "source": "subs.srt"}}, False),
+    ({"subtitles": {"enabled": True}, "captions": [{"word": "Hi", "startMs": 0, "endMs": 500}]}, False),
+    ({}, False),
+], ids=["enabled", "disabled", "word captions are drawn", "none"])
+def test_subtitles_it_does_not_draw_are_a_warning(remotion_call, tmp_path, extra, warned) -> None:
+    result = VideoCompose()._remotion_render({
+        "edit_decisions": _edit([_cut("a", 0, 3)], **extra), "output_path": str(tmp_path / "out.mp4"),
+    })
+
+    assert result.success, result.error
+    assert any("burn_subtitles" in warning for warning in result.data["warnings"]) == warned
 
 
 def test_props_that_already_name_the_video_are_left_alone(remotion_call, tmp_path) -> None:
@@ -132,15 +198,17 @@ def test_props_that_already_name_the_video_are_left_alone(remotion_call, tmp_pat
 
 
 def test_a_presenter_edit_renders(tmp_path) -> None:
-    """Real render: the footage's last second, then its first two at double speed under a title."""
+    """Real render: the footage's last second, then its first two at double speed, under a title that ends 1 s later."""
     if not (shutil.which("npx") and (COMPOSER / "node_modules").exists()):
         pytest.skip("Remotion is not installed")
     Image = pytest.importorskip("PIL.Image")
     _footage(tmp_path / "host.mp4")
     edit = _edit(
         [_cut("end", 2, 3, "host"), _cut("start", 0, 2, "host", speed=2)],
-        overlays=[{"type": "section_title", "text": "TITLE", "in_seconds": 1, "out_seconds": 2, "position": "upper_third"}],
+        overlays=[{"type": "section_title", "text": "TITLE", "in_seconds": 1, "out_seconds": 3, "position": "upper_third"}],
+        subtitles={"enabled": True, "source": str(tmp_path / "subs.srt")},
     )
+    (tmp_path / "subs.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nHi\n")
     validate_artifact("edit_decisions", edit)
     output = tmp_path / "out.mp4"
     asset = {"id": "host", "type": "video", "path": str(tmp_path / "host.mp4"), "source_tool": "camera", "scene_id": "s"}
@@ -155,12 +223,20 @@ def test_a_presenter_edit_renders(tmp_path) -> None:
         ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_streams", "-of", "json", str(output)],
         check=True, capture_output=True, text=True,
     ).stdout)["streams"][0]
-    assert (video["width"], video["height"], video["nb_frames"]) == (640, 360, "60")
-    volume = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-i", str(output), "-af", "volumedetect", "-f", "null", "-"],
-        check=True, capture_output=True, text=True,
-    ).stderr
-    assert float(volume.split("mean_volume:")[1].split("dB")[0]) > -40, "the presenter's voice is missing"
+    assert (video["width"], video["height"], video["nb_frames"]) == (640, 360, "90")
+    review = result.data["final_review"]
+    assert not review["checks"]["subtitle_check"]["subtitles_present"]
+    assert result.data["warnings"][0] in review["issues_found"]
+
+    def volume(start: float, end: float) -> float:
+        log = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-i", str(output), "-af", f"atrim={start}:{end},volumedetect", "-f", "null", "-"],
+            check=True, capture_output=True, text=True,
+        ).stderr
+        return float(log.split("mean_volume:")[1].split("dB")[0])
+
+    assert volume(0, 1.9) > -40, "the presenter's voice is missing"
+    assert volume(2.1, 2.9) < -60, "the held frame has sound"
 
     def frame(seconds: float):
         png = tmp_path / "frame.png"
@@ -178,5 +254,5 @@ def test_a_presenter_edit_renders(tmp_path) -> None:
         low, high = frame(seconds).crop((10, 10, 630, 350)).convert("L").getextrema()
         return high - low > 60
 
-    assert [footage(t) for t in (0.5, 1.25, 1.75)] == ["blue", "red", "green"]
-    assert [title(t) for t in (0.5, 1.4)] == [False, True]
+    assert [footage(t) for t in (0.5, 1.25, 1.75, 2.1, 2.9)] == ["blue", "red", "green", "green", "green"]
+    assert [title(t) for t in (0.5, 1.4, 2.5)] == [False, True, True]

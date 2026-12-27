@@ -912,8 +912,8 @@ class VideoCompose(BaseTool):
             raise ValueError(
                 "TalkingHead plays video cuts back to back and cannot play: "
                 + ", ".join(unplayable)
-                + ". Put cards and charts in edit_decisions.overlays, or use a "
-                "renderer_family that draws them as scenes."
+                + ". Put cards in edit_decisions.overlays (section_title, stat_reveal "
+                "or hero_title), or use a renderer_family that draws them as scenes."
             )
         return clips
 
@@ -925,7 +925,7 @@ class VideoCompose(BaseTool):
                 "ffprobe", "-v", "error", "-select_streams", "v:0",
                 "-show_entries", "stream=width,height:stream_side_data=rotation",
                 "-of", "json", path,
-            ]).stdout)["streams"][0]
+            ], timeout=30).stdout)["streams"][0]
             width, height = int(stream["width"]), int(stream["height"])
         except (OSError, subprocess.SubprocessError, ValueError, KeyError, IndexError):
             return None
@@ -1869,6 +1869,8 @@ class VideoCompose(BaseTool):
                 script_text=inputs.get("script_text") or self._read_text_file(
                     inputs.get("script_path")
                 ),
+                subtitles_drawn=self._SUBTITLES_NOT_DRAWN
+                not in (render_result.data or {}).get("warnings", []),
             )
 
             # Attach final_review to the ToolResult data so the compose-director
@@ -2083,6 +2085,11 @@ class VideoCompose(BaseTool):
 
         return render_result
 
+    _SUBTITLES_NOT_DRAWN = (
+        "Subtitles are enabled but are not in this video: TalkingHead does not draw "
+        "subtitles.source. Add them to the rendered file with operation 'burn_subtitles'."
+    )
+
     def _remotion_render(self, inputs: dict[str, Any]) -> ToolResult:
         """Render via Remotion (requires Node.js + npx).
 
@@ -2155,6 +2162,20 @@ class VideoCompose(BaseTool):
                 return ToolResult(
                     success=False,
                     error="CinematicRenderer received cuts but none could be adapted into scenes.",
+                )
+
+        warnings: list[str] = []
+        if composition_id == "TalkingHead":
+            if (props.get("subtitles") or {}).get("enabled") and not props.get("captions"):
+                warnings.append(self._SUBTITLES_NOT_DRAWN)
+            assets = [str(o["asset_id"]) for o in props.get("overlays") or [] if "asset_id" in o]
+            if assets:
+                return ToolResult(
+                    success=False,
+                    error=(
+                        f"TalkingHead does not draw asset overlays ({', '.join(assets)}). Remove them and "
+                        "composite them on the rendered file with operation 'overlay'."
+                    ),
                 )
 
         if composition_id == "TalkingHead" and not props.get("videoSrc") and not props.get("clips"):
@@ -2233,8 +2254,6 @@ class VideoCompose(BaseTool):
 
             # Apply media profile dimensions, or keep the presenter footage's own
             size = None
-            if composition_id == "TalkingHead" and props.get("clips"):
-                size = self._footage_size(props["clips"][0]["src"], public_dir or composer_dir / "public")
             if profile_name:
                 try:
                     from lib.media_profiles import get_profile
@@ -2242,6 +2261,8 @@ class VideoCompose(BaseTool):
                     size = (p.width, p.height)
                 except (ImportError, ValueError):
                     pass
+            if not size and composition_id == "TalkingHead" and props.get("clips"):
+                size = self._footage_size(props["clips"][0]["src"], public_dir or composer_dir / "public")
             if size:
                 cmd.extend(["--width", str(size[0]), "--height", str(size[1])])
 
@@ -2257,8 +2278,10 @@ class VideoCompose(BaseTool):
                     pass
 
             remotion_timeout_ms = inputs.get("remotion_timeout_ms")
-            scene_count = len(props.get("scenes") or props.get("clips") or props.get("cuts") or [])
-            subprocess_timeout = max(600, scene_count * 15)
+            scene_count = len(props.get("scenes") or props.get("cuts") or [])
+            # One presenter clip can be minutes long, so its seconds count, not the clip.
+            footage_seconds = sum(clip.get("durationSeconds", 0) for clip in props.get("clips") or [])
+            subprocess_timeout = max(600, scene_count * 15, round(footage_seconds * 15))
             if remotion_timeout_ms:
                 try:
                     ms = int(remotion_timeout_ms)
@@ -2308,6 +2331,7 @@ class VideoCompose(BaseTool):
             success=True,
             data={
                 "operation": "remotion_render",
+                "warnings": warnings,
                 "output": str(output_path),
                 "profile": profile_name,
                 "staged_media_count": staged_count,
@@ -2473,6 +2497,7 @@ class VideoCompose(BaseTool):
         proposal_packet: dict[str, Any] | None = None,
         narration_transcript_path: str | Path | None = None,
         script_text: str | None = None,
+        subtitles_drawn: bool = True,
     ) -> dict[str, Any]:
         """Run post-render self-review and produce a final_review artifact.
 
@@ -2486,6 +2511,8 @@ class VideoCompose(BaseTool):
         actually flip. Without it, we fall back to
         `edit_decisions.metadata.proposal_render_runtime` (which the edit
         director can set explicitly to opt into swap detection).
+
+        ``subtitles_drawn=False`` means the renderer already said it left them out.
 
         Returns a dict conforming to final_review.schema.json.
         """
@@ -2807,7 +2834,9 @@ class VideoCompose(BaseTool):
                             and not subtitle_check["subtitles_present"]):
                         # Check if subtitle_path was used (burned in)
                         sub_source = ed_subs.get("source")
-                        if sub_source and Path(sub_source).exists():
+                        if not subtitles_drawn:
+                            subtitle_check["issues"].append(self._SUBTITLES_NOT_DRAWN)
+                        elif sub_source and Path(sub_source).exists():
                             # Burned-in subtitles are not detectable as streams
                             subtitle_check["subtitles_present"] = True
                             subtitle_check["coverage_ratio"] = 1.0
