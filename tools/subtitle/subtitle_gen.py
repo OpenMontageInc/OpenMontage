@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import time
 from html import escape
 from pathlib import Path
@@ -23,6 +24,20 @@ from tools.base_tool import (
     ToolStability,
     ToolTier,
 )
+
+
+_SRT_DIGITS = str.maketrans(
+    "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789"
+)
+
+
+def _plain_srt(text: str) -> str:
+    """Strip only recognized dialogue markup after cue segmentation."""
+    def ruby_body(match: re.Match) -> str:
+        return re.sub(r"<(rt|rp)\s*>.*?</\1\s*>", "", match[1], flags=re.I | re.S | re.ASCII)
+
+    text = re.sub(r"<ruby\s*>(.*?)</ruby\s*>", ruby_body, text, flags=re.I | re.S | re.ASCII)
+    return re.sub(r"</?[biu]\s*>", "", text, flags=re.I | re.ASCII).translate(_SRT_DIGITS)
 
 
 class SubtitleGen(BaseTool):
@@ -307,7 +322,7 @@ class SubtitleGen(BaseTool):
                     lines.append(
                         f"{self._ts_srt(word_info['start'])} --> {self._ts_srt(word_info['end'])}"
                     )
-                    lines.append(word_info["word"])
+                    lines.append(_plain_srt(word_info["word"]))
                     lines.append("")
                     idx += 1
         elif highlight_style == "karaoke":
@@ -317,7 +332,7 @@ class SubtitleGen(BaseTool):
                 if not words:
                     lines.append(str(cue["index"]))
                     lines.append(f"{self._ts_srt(cue['start'])} --> {self._ts_srt(cue['end'])}")
-                    lines.append(cue["text"])
+                    lines.append(_plain_srt(cue["text"]))
                     lines.append("")
                     continue
                 for wi, word_info in enumerate(words):
@@ -328,16 +343,16 @@ class SubtitleGen(BaseTool):
                     parts = []
                     for wj, w in enumerate(words):
                         if wj == wi:
-                            parts.append(f"<b>{w['word']}</b>")
+                            parts.append(f"<b>{_plain_srt(w['word'])}</b>")
                         else:
-                            parts.append(w["word"])
+                            parts.append(_plain_srt(w["word"]))
                     lines.append(self._join_tokens([w["word"] for w in words], parts))
                     lines.append("")
         else:
             for cue in cues:
                 lines.append(str(cue["index"]))
                 lines.append(f"{self._ts_srt(cue['start'])} --> {self._ts_srt(cue['end'])}")
-                lines.append(cue["text"])
+                lines.append(_plain_srt(cue["text"]))
                 lines.append("")
         return "\n".join(lines)
 
