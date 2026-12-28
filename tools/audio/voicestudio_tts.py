@@ -36,7 +36,6 @@ from tools.base_tool import (
     ToolStatus,
     ToolTier,
 )
-from tools.tool_registry import register_tool
 
 
 DEFAULT_BASE_URL = "http://127.0.0.1:3900/elevenlabs"
@@ -47,11 +46,10 @@ HEALTH_TIMEOUT = 2.0
 STT_TIMEOUT = 120
 
 
-@register_tool
 class VoiceStudioTTS(BaseTool):
     name = "voicestudio_tts"
     version = "0.1.0"
-    tier = ToolTier.LOCAL
+    tier = ToolTier.VOICE
     capability = "tts"
     provider = "voicestudio"
     stability = ToolStability.EXPERIMENTAL
