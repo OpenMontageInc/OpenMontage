@@ -190,8 +190,55 @@ def _probe_audio(path: Path, tool_registry: Any) -> dict[str, Any]:
     return result
 
 
+def _svg_dimensions(root: Any) -> Optional[str]:
+    """Return a "WxH" resolution from an SVG root's width/height or viewBox."""
+    def _num(value: Optional[str]) -> Optional[str]:
+        if not value:
+            return None
+        value = value.strip()
+        for unit in ("px", "pt", "pc", "mm", "cm", "in"):
+            if value.lower().endswith(unit):
+                value = value[: -len(unit)].strip()
+                break
+        return value or None
+
+    width = _num(root.get("width"))
+    height = _num(root.get("height"))
+    if width and height:
+        return f"{width}x{height}"
+    view_box = root.get("viewBox")
+    if view_box:
+        parts = view_box.replace(",", " ").split()
+        if len(parts) == 4 and parts[2] and parts[3]:
+            return f"{parts[2]}x{parts[3]}"
+    return None
+
+
+def _probe_svg(path: Path) -> dict[str, Any]:
+    """Probe an SVG from its root element (Pillow cannot open SVG)."""
+    result: dict[str, Any] = {"technical_probe": {}, "quality_risks": []}
+    try:
+        from xml.etree import ElementTree
+        root = ElementTree.parse(path).getroot()
+        if root.tag.rsplit("}", 1)[-1].lower() != "svg":
+            raise ValueError("root element is not <svg>")
+        probe: dict[str, Any] = {
+            "file_size_bytes": path.stat().st_size,
+            "codec": "SVG",
+        }
+        dims = _svg_dimensions(root)
+        if dims:
+            probe["resolution"] = dims
+        result["technical_probe"] = probe
+    except Exception as e:
+        result["quality_risks"].append(f"Could not probe image: {e}")
+    return result
+
+
 def _probe_image(path: Path) -> dict[str, Any]:
     """Probe an image file for basic metadata."""
+    if path.suffix.lower() == ".svg":
+        return _probe_svg(path)
     result: dict[str, Any] = {"technical_probe": {}, "quality_risks": []}
 
     try:
@@ -269,6 +316,7 @@ def review_source_media(
     reviewed_files: list[dict[str, Any]] = []
     all_implications: list[str] = []
     summaries: list[str] = []
+    failed_files: list[str] = []
 
     for file_path in files:
         media_type = detect_media_type(file_path)
@@ -302,6 +350,11 @@ def review_source_media(
         # skipped rather than emitted with an empty probe and a 0.0s summary.
         if not entry["technical_probe"]:
             logger.warning("Skipping unreviewable file (probe failed): %s", file_path)
+            failed_files.append(file_path.name)
+            if not entry["quality_risks"]:
+                all_implications.append(
+                    f"Could not review {file_path.name}: probe produced no data"
+                )
             for risk in entry["quality_risks"]:
                 all_implications.append(f"Could not review {file_path.name}: {risk}")
             continue
@@ -341,8 +394,17 @@ def review_source_media(
 
     # Build overall summary
     if not reviewed_files:
-        summary = "No user-supplied media files could be reviewed."
-        all_implications.append("No source media available — production is fully generated.")
+        if failed_files:
+            # Files were supplied and probed, but every probe failed. Do not
+            # claim there was no source media — that would steer a footage-led
+            # plan into a fully generated one. Name what failed instead.
+            summary = (
+                "Could not review user-supplied media files (probe failed): "
+                + ", ".join(failed_files)
+            )
+        else:
+            summary = "No user-supplied media files could be reviewed."
+            all_implications.append("No source media available — production is fully generated.")
     else:
         summary = "; ".join(summaries)
 

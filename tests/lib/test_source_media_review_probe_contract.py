@@ -41,6 +41,56 @@ def test_unprobeable_files_are_not_reported_as_reviewed(tmp_path, monkeypatch):
     validate_artifact("source_media_review", art)
     assert any("Could not review fake.mp4" in implication
                for implication in art["planning_implications"])
+    assert any("Could not review fake.mp3" in implication
+               for implication in art["planning_implications"])
+    # A failed probe does not mean no source media was supplied.
+    assert "No source media available — production is fully generated." not in art[
+        "planning_implications"
+    ]
+    assert "fake.mp4" in art["summary"]
+    assert "fake.mp3" in art["summary"]
+
+
+def test_no_supplied_files_keeps_fully_generated_implication():
+    art = smr.review_source_media([], {}, tool_registry=_NoTools())
+
+    assert art["files"] == []
+    validate_artifact("source_media_review", art)
+    assert "No source media available — production is fully generated." in art[
+        "planning_implications"
+    ]
+
+
+def test_svg_is_probed_from_root_dimensions(tmp_path):
+    svg = tmp_path / "logo.svg"
+    svg.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"></svg>',
+        encoding="utf-8",
+    )
+
+    art = smr.review_source_media([svg], {}, tool_registry=_NoTools())
+
+    assert len(art["files"]) == 1
+    entry = art["files"][0]
+    assert entry["reviewed"] is True
+    assert entry["media_type"] == "image"
+    assert entry["technical_probe"]["file_size_bytes"] == svg.stat().st_size
+    assert entry["technical_probe"]["resolution"] == "800x600"
+    validate_artifact("source_media_review", art)
+
+
+def test_svg_viewbox_provides_resolution(tmp_path):
+    svg = tmp_path / "icon.svg"
+    svg.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 768"></svg>',
+        encoding="utf-8",
+    )
+
+    art = smr.review_source_media([svg], {}, tool_registry=_NoTools())
+
+    assert len(art["files"]) == 1
+    assert art["files"][0]["technical_probe"]["resolution"] == "1024x768"
+    validate_artifact("source_media_review", art)
 
 
 def test_nonzero_ffprobe_exit_records_a_quality_risk(tmp_path, monkeypatch):
