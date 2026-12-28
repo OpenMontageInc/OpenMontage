@@ -3232,6 +3232,210 @@
     "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=elevenlabs/tts/eleven-v4",
     "verified_on": "2026-10-03"
   },
+  "mureka/v9.6/generate/song": {
+    "input_schema": {
+      "properties": {
+        "melody_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "num_outputs": {
+          "default": 1,
+          "maximum": 3,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "lyrics": {
+          "anyOf": [
+            {
+              "maxLength": 5000,
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reference_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vocal_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prompt": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "minimum": 120,
+              "type": "integer",
+              "maximum": 300
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "enable_safety_checker": {
+          "default": true,
+          "type": "boolean"
+        },
+        "gender": {
+          "anyOf": [
+            {
+              "enum": [
+                "female",
+                "male"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "styles": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "pop",
+                  "rock",
+                  "jazz",
+                  "r&b",
+                  "edm",
+                  "ambient",
+                  "folk",
+                  "latin",
+                  "k-pop",
+                  "j-pop",
+                  "house",
+                  "gospel",
+                  "lo-fi"
+                ],
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output_format": {
+          "enum": [
+            "mp3",
+            "wav",
+            "flac"
+          ],
+          "default": "mp3",
+          "type": "string"
+        }
+      },
+      "type": "object",
+      "additionalProperties": false
+    },
+    "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=mureka/v9.6/generate/song",
+    "verified_on": "2026-12-28"
+  },
+  "mureka/v9.6/generate/instrumental": {
+    "input_schema": {
+      "properties": {
+        "duration": {
+          "anyOf": [
+            {
+              "minimum": 120,
+              "type": "integer",
+              "maximum": 300
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "num_outputs": {
+          "default": 1,
+          "maximum": 3,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "enable_safety_checker": {
+          "default": true,
+          "type": "boolean"
+        },
+        "instrumental_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prompt": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output_format": {
+          "enum": [
+            "mp3",
+            "wav",
+            "flac"
+          ],
+          "default": "mp3",
+          "type": "string"
+        }
+      },
+      "type": "object",
+      "additionalProperties": false
+    },
+    "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=mureka/v9.6/generate/instrumental",
+    "verified_on": "2026-12-28"
+  },
   "fal-ai/nano-banana-pro": {
     "input_schema": {
       "x-fal-order-properties": [

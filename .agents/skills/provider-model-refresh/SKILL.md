@@ -32,6 +32,7 @@ model must fail rather than silently substitute a different model.
 | Eleven v4 / v4 Turbo | elevenlabs_tts | fal_elevenlabs_tts (v4 only) |
 | Gemini 3.8 Flash / Flash-Lite TTS | gemini_tts | — |
 | Lyria 3.5 | google_music | — |
+| Mureka V9.6 (song / instrumental) | — | fal_mureka_music |
 | Sonic 3.6 | cartesia_tts | — |
 | Inworld TTS-2 / Flash | inworld_tts | — |
 | Qwen Image 2.1 | qwen_image_21 (local) | — |
@@ -117,6 +118,14 @@ speaker's voice and turn text separately. Its current adapter outputs WAV.
 Cartesia uses API version 2026-08-14 and WAV. Inworld uses a portal-issued
 Base64 credential with Basic auth, MP3, and at most 2,000 UTF-16 code units.
 Lyria duration is a prompt target, not guaranteed exact timing.
+Mureka V9.6 (`fal_mureka_music`, `FAL_KEY`) makes full songs with vocals
+(`mode="song"`, from `lyrics` or from a `prompt` plus optional `styles`) or
+instrumentals (`mode="instrumental"`, `prompt` only). `duration_seconds` is a
+120–300 s target; omit it to let the model choose, then trim to the cut. It
+returns 1–3 tracks per request (`num_outputs`, each billed) as mp3, wav or flac.
+fal bills $0.15 per track, except $0.50 for a song from a prompt alone, so
+supplying lyrics is cheaper. For exact short durations use
+`fal_elevenlabs_music` instead.
 
 ## Avatar V
 
