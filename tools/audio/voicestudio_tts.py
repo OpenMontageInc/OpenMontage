@@ -4,26 +4,29 @@ Requires VoiceStudio (https://github.com/debpalash/VoiceStudio) running locally.
 Its backend exposes an ElevenLabs-compatible API at http://127.0.0.1:3900/elevenlabs.
 
 No API key is required for loopback requests. Set VOICESTUDIO_URL to override
-the base URL (e.g. for a remote instance that requires OMNIVOICE_API_KEY).
+the base URL (e.g. for a remote instance that requires OMNIVOICE_API_KEY). With a
+non-loopback URL the script text, audio and key leave this machine, so the tool
+stops reporting itself as local/offline.
 
-with_timestamps support (two-pass, fully local):
-  Pass 1 — TTS:  POST /elevenlabs/v1/text-to-speech/{voice_id}  → audio bytes
-  Pass 2 — STT:  POST /elevenlabs/v1/speech-to-text             → word timings
-The result is assembled into the same .alignment.json sidecar and word_timestamps
-structure that elevenlabs_tts produces, so downstream pipeline steps see no
-difference.
+with_timestamps uses VoiceStudio's /with-timestamps endpoint, which times the
+characters of the input text and returns the same alignment object as ElevenLabs.
 """
 
 from __future__ import annotations
 
+import base64
+import ipaddress
 import json
 import os
 import time
+import wave
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
+from urllib.parse import urlsplit
 
 import requests
 
+from tools.audio.elevenlabs_tts import ElevenLabsTTS
 from tools.base_tool import (
     BaseTool,
     Determinism,
@@ -40,10 +43,13 @@ from tools.base_tool import (
 
 DEFAULT_BASE_URL = "http://127.0.0.1:3900/elevenlabs"
 DEFAULT_VOICE_ID = "default"
-DEFAULT_MODEL_ID = "eleven_multilingual_v2"
 DEFAULT_OUTPUT_FORMAT = "mp3_44100_128"
+# Reported when no engine was named: VoiceStudio uses whichever engine is active
+# in the app and does not say which one it was.
+ACTIVE_ENGINE = "voicestudio-active-engine"
 HEALTH_TIMEOUT = 2.0
-STT_TIMEOUT = 120
+TTS_TIMEOUT = 120
+TIMESTAMPS_TIMEOUT = 240  # synthesis plus speech recognition
 
 
 class VoiceStudioTTS(BaseTool):
@@ -55,22 +61,11 @@ class VoiceStudioTTS(BaseTool):
     stability = ToolStability.EXPERIMENTAL
     execution_mode = ExecutionMode.SYNC
     determinism = Determinism.STOCHASTIC
-    runtime = ToolRuntime.LOCAL
 
     fallback_tools = ["openai_tts", "piper_tts"]
+    agent_skills = ["text-to-speech"]
 
     capabilities = ["text_to_speech", "voice_cloning", "word_timestamps"]
-    supports = {
-        "voice_cloning": True,
-        "multilingual": True,
-        "offline": True,
-        "native_audio": True,
-    }
-    best_for = [
-        "privacy-sensitive or offline production",
-        "zero-cost local TTS",
-        "voice cloning without cloud keys",
-    ]
     not_good_for = [
         "machines without VoiceStudio installed",
     ]
@@ -79,7 +74,9 @@ class VoiceStudioTTS(BaseTool):
         "Install and run VoiceStudio: https://github.com/debpalash/VoiceStudio\n"
         "Optionally set VOICESTUDIO_URL to override the default base URL "
         "(http://127.0.0.1:3900/elevenlabs).\n"
-        "For non-loopback instances set OMNIVOICE_API_KEY."
+        "For non-loopback instances set OMNIVOICE_API_KEY. The script text, audio "
+        "and key are then sent to that host: use an https:// URL, and do not treat "
+        "it as offline or private."
     )
 
     input_schema = {
@@ -101,11 +98,10 @@ class VoiceStudioTTS(BaseTool):
             "model_id": {
                 "type": "string",
                 "description": (
-                    "ElevenLabs model ID (e.g. 'eleven_multilingual_v2') or a "
-                    "VoiceStudio engine ID (e.g. 'voxcpm2'). Eleven-prefixed IDs "
-                    "use whichever engine is active in the VoiceStudio app."
+                    "VoiceStudio engine ID (e.g. 'voxcpm2'). Omit it to use "
+                    "whichever engine is active in the VoiceStudio app; "
+                    "'eleven_*' IDs do the same."
                 ),
-                "default": DEFAULT_MODEL_ID,
             },
             "output_format": {
                 "type": "string",
@@ -118,11 +114,14 @@ class VoiceStudioTTS(BaseTool):
                     "wav_44100",
                 ],
                 "default": DEFAULT_OUTPUT_FORMAT,
+                "description": "pcm_* audio is written in a WAV container.",
             },
             "speed": {
                 "type": "number",
                 "default": 1.0,
-                "description": "Playback speed multiplier.",
+                "minimum": 0.25,
+                "maximum": 4.0,
+                "description": "Speaking speed multiplier.",
             },
             "language_code": {
                 "type": "string",
@@ -140,23 +139,76 @@ class VoiceStudioTTS(BaseTool):
                 "type": "boolean",
                 "default": False,
                 "description": (
-                    "Return word-level timings (word_timestamps) and write a "
-                    "<output>.alignment.json sidecar. Uses a fully local two-pass "
-                    "approach: TTS → audio, then VoiceStudio STT → word timings. "
-                    "No ElevenLabs API key required."
+                    "Return word-level timings of the input text "
+                    "(data.word_timestamps) and write <output>.alignment.json. "
+                    "data.alignment_method is 'recognized' when VoiceStudio timed "
+                    "the audio with speech recognition, or 'estimated' when no "
+                    "recognition model is installed and timings are approximate."
                 ),
             },
         },
     }
 
-    resource_profile = ResourceProfile(
-        cpu_cores=2, ram_mb=1024, vram_mb=0, disk_mb=100, network_required=False
-    )
     retry_policy = RetryPolicy(max_retries=1)
-    side_effects = ["writes audio file to output_path", "calls local VoiceStudio API"]
+    # No idempotency_key_fields: the default voice and active engine can change
+    # inside VoiceStudio, so equal inputs do not guarantee equal audio.
+    user_visible_verification = ["Listen to generated audio for natural speech quality"]
+
+    @property
+    def runtime(self) -> ToolRuntime:
+        return ToolRuntime.LOCAL if self._is_loopback() else ToolRuntime.API
+
+    @property
+    def supports(self) -> dict[str, bool]:
+        return {
+            "voice_cloning": True,
+            "multilingual": True,
+            "offline": self._is_loopback(),
+            "native_audio": True,
+            "timestamps": True,
+        }
+
+    @property
+    def best_for(self) -> list[str]:
+        if not self._is_loopback():
+            return ["zero-cost self-hosted TTS", "voice cloning on your own server"]
+        return [
+            "privacy-sensitive or offline production",
+            "zero-cost local TTS",
+            "voice cloning without cloud keys",
+        ]
+
+    @property
+    def resource_profile(self) -> ResourceProfile:
+        return ResourceProfile(
+            cpu_cores=2,
+            ram_mb=1024,
+            vram_mb=0,
+            disk_mb=100,
+            network_required=not self._is_loopback(),
+        )
+
+    @property
+    def side_effects(self) -> list[str]:
+        call = (
+            "calls local VoiceStudio API"
+            if self._is_loopback()
+            else "sends script text to the remote VoiceStudio host in VOICESTUDIO_URL"
+        )
+        return ["writes audio file to output_path", call]
 
     def _base_url(self) -> str:
-        return os.environ.get("VOICESTUDIO_URL", DEFAULT_BASE_URL).rstrip("/")
+        return (os.environ.get("VOICESTUDIO_URL") or DEFAULT_BASE_URL).rstrip("/")
+
+    def _is_loopback(self) -> bool:
+        """Whether requests stay on this machine."""
+        host = urlsplit(self._base_url()).hostname or ""
+        if host == "localhost":
+            return True
+        try:
+            return ipaddress.ip_address(host).is_loopback
+        except ValueError:
+            return False
 
     def _headers(self) -> dict[str, str]:
         h = {"Content-Type": "application/json"}
@@ -198,56 +250,54 @@ class VoiceStudioTTS(BaseTool):
         if len(text) > 4096:
             raise ValueError("text exceeds VoiceStudio's 4096-character limit")
 
-        voice_id = inputs.get("voice_id", DEFAULT_VOICE_ID)
-        model_id = inputs.get("model_id", DEFAULT_MODEL_ID)
-        output_format = inputs.get("output_format", DEFAULT_OUTPUT_FORMAT)
+        voice_id = inputs.get("voice_id") or DEFAULT_VOICE_ID
+        model_id = inputs.get("model_id")
+        output_format = inputs.get("output_format") or DEFAULT_OUTPUT_FORMAT
         with_timestamps = bool(inputs.get("with_timestamps", False))
 
-        # --- Pass 1: TTS ---
-        tts_url = f"{self._base_url()}/v1/text-to-speech/{voice_id}"
-        payload: dict[str, Any] = {"text": text, "model_id": model_id}
-        for field in ("speed", "language_code", "seed"):
+        payload: dict[str, Any] = {"text": text}
+        if model_id:
+            payload["model_id"] = model_id
+        for field in ("language_code", "seed"):
             if field in inputs:
                 payload[field] = inputs[field]
+        if "speed" in inputs:
+            # VoiceStudio, like ElevenLabs, only reads speed from voice_settings.
+            payload["voice_settings"] = {"speed": inputs["speed"]}
 
-        try:
-            resp = requests.post(
-                tts_url,
-                json=payload,
-                headers=self._headers(),
-                params={"output_format": output_format},
-                timeout=120,
-            )
-        except requests.exceptions.ConnectionError as exc:
-            raise ConnectionError(
-                f"VoiceStudio not reachable at {self._base_url()}: {exc}"
-            ) from exc
+        resp = self._post_speech(voice_id, payload, output_format, with_timestamps)
 
-        if not resp.ok:
-            try:
-                detail = resp.json().get("detail", {})
-            except Exception:
-                detail = resp.text
-            raise RuntimeError(
-                f"VoiceStudio TTS returned {resp.status_code}: {detail}"
-            )
+        alignment = None
+        if with_timestamps:
+            body = resp.json()
+            audio_bytes = base64.b64decode(body.get("audio_base64") or "")
+            alignment = body.get("alignment") or body.get("normalized_alignment")
+            if not alignment or not alignment.get("characters"):
+                raise ValueError(
+                    "VoiceStudio returned no alignment for a with_timestamps request"
+                )
+        else:
+            audio_bytes = resp.content
+        if not audio_bytes:
+            raise ValueError("VoiceStudio returned empty audio")
 
-        audio_bytes = resp.content
-
-        # --- Write audio file ---
-        ext = "mp3" if output_format.startswith("mp3") else output_format.split("_")[0]
-        output_path = Path(inputs.get("output_path", f"tts_output.{ext}"))
+        ext = "mp3" if output_format.startswith("mp3") else "wav"
+        output_path = Path(inputs.get("output_path") or f"tts_output.{ext}")
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_bytes(audio_bytes)
+        if output_format.startswith("pcm_"):
+            # Headerless 16-bit mono samples; ffmpeg and Remotion need a container.
+            with wave.open(str(output_path), "wb") as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(int(output_format.split("_")[1]))
+                wav.writeframes(audio_bytes)
+        else:
+            output_path.write_bytes(audio_bytes)
 
         artifacts = [str(output_path)]
         extra: dict[str, Any] = {}
-
-        # --- Pass 2: STT for word timestamps (fully local, no ElevenLabs) ---
-        if with_timestamps:
-            words, alignment = self._transcribe_for_timestamps(
-                audio_bytes, output_format, inputs.get("language_code")
-            )
+        if alignment:
+            words = ElevenLabsTTS.words_from_alignment(alignment)
             alignment_path = output_path.with_name(output_path.name + ".alignment.json")
             alignment_path.write_text(
                 json.dumps(
@@ -260,14 +310,21 @@ class VoiceStudioTTS(BaseTool):
             extra = {
                 "word_timestamps": words,
                 "alignment_path": str(alignment_path),
-                "alignment_matches_text": True,
+                "alignment_matches_text": "".join(alignment["characters"]) == text,
+                "alignment_method": resp.headers.get("X-OmniVoice-Alignment"),
             }
 
+        # eleven_* IDs select the active engine; no ElevenLabs model runs.
+        engine = (
+            model_id
+            if model_id and not model_id.startswith("eleven_")
+            else ACTIVE_ENGINE
+        )
         return ToolResult(
             success=True,
             data={
-                "provider": "voicestudio",
-                "model": model_id,
+                "provider": self.provider,
+                "model": engine,
                 "voice_id": voice_id,
                 "text_length": len(text),
                 "output": str(output_path),
@@ -276,115 +333,47 @@ class VoiceStudioTTS(BaseTool):
                 **extra,
             },
             artifacts=artifacts,
-            model=model_id,
+            model=engine,
         )
 
-    def _transcribe_for_timestamps(
+    def _post_speech(
         self,
-        audio_bytes: bytes,
+        voice_id: str,
+        payload: dict[str, Any],
         output_format: str,
-        language_code: Optional[str],
-    ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-        """Pass 2: feed audio back to VoiceStudio STT to get word timings.
-
-        Returns (words, alignment) in the same shape elevenlabs_tts produces,
-        so downstream consumers (caption sync, word-cued animation) work unchanged.
-        """
-        stt_url = f"{self._base_url()}/v1/speech-to-text"
-
-        if output_format.startswith("mp3"):
-            mime, filename = "audio/mpeg", "audio.mp3"
-        elif output_format.startswith("wav"):
-            mime, filename = "audio/wav", "audio.wav"
-        else:
-            mime, filename = "audio/pcm", "audio.pcm"
-
-        headers: dict[str, str] = {}
-        key = os.environ.get("OMNIVOICE_API_KEY")
-        if key:
-            headers["xi-api-key"] = key
-
-        form_data: dict[str, Any] = {}
-        if language_code:
-            form_data["language_code"] = language_code
-
+        with_timestamps: bool,
+    ) -> requests.Response:
+        url = f"{self._base_url()}/v1/text-to-speech/{voice_id}"
+        if with_timestamps:
+            url += "/with-timestamps"
         try:
             resp = requests.post(
-                stt_url,
-                headers=headers,
-                files={"file": (filename, audio_bytes, mime)},
-                data=form_data,
-                timeout=STT_TIMEOUT,
+                url,
+                json=payload,
+                headers=self._headers(),
+                params={"output_format": output_format},
+                timeout=TIMESTAMPS_TIMEOUT if with_timestamps else TTS_TIMEOUT,
             )
         except requests.exceptions.ConnectionError as exc:
             raise ConnectionError(
-                f"VoiceStudio STT not reachable at {self._base_url()}: {exc}"
+                f"VoiceStudio not reachable at {self._base_url()}: {exc}"
             ) from exc
+        if resp.ok:
+            return resp
 
-        if not resp.ok:
-            try:
-                detail = resp.json().get("detail", {})
-            except Exception:
-                detail = resp.text
+        try:
+            detail = resp.json().get("detail", {})
+        except Exception:
+            detail = resp.text
+        # VoiceStudio's own errors carry a dict; a plain 404/405 means the route
+        # does not exist in the running version.
+        if (
+            with_timestamps
+            and resp.status_code in (404, 405)
+            and not isinstance(detail, dict)
+        ):
             raise RuntimeError(
-                f"VoiceStudio STT returned {resp.status_code}: {detail}"
+                "this VoiceStudio version has no /with-timestamps endpoint; "
+                "update VoiceStudio or set with_timestamps to false"
             )
-
-        body = resp.json()
-
-        # VoiceStudio STT returns ElevenLabs-compatible word array:
-        # [{"text": "Hello", "start": 0.0, "end": 0.42, "type": "word"}, ...]
-        raw_words = body.get("words") or []
-        words = [
-            {
-                "word": w["text"],
-                "start": round(w["start"], 3),
-                "end": round(w["end"], 3),
-            }
-            for w in raw_words
-            if w.get("type") == "word"
-        ]
-
-        alignment = _words_to_character_alignment(words)
-        return words, alignment
-
-
-def _words_to_character_alignment(
-    words: list[dict[str, Any]],
-) -> dict[str, Any]:
-    """Reconstruct a character-level alignment from word-level STT output.
-
-    ElevenLabs alignment has per-character start/end times. VoiceStudio STT
-    gives per-word times. We linearly interpolate character positions within
-    each word so the .alignment.json sidecar stays readable by tools that
-    consume the raw character arrays.
-    """
-    characters: list[str] = []
-    char_starts: list[float] = []
-    char_ends: list[float] = []
-
-    for i, w in enumerate(words):
-        word_text = w["word"]
-        t_start = w["start"]
-        t_end = w["end"]
-        n = len(word_text)
-        duration = t_end - t_start
-
-        for j, ch in enumerate(word_text):
-            ch_start = t_start + (duration * j / n) if n > 1 else t_start
-            ch_end = t_start + (duration * (j + 1) / n) if n > 1 else t_end
-            characters.append(ch)
-            char_starts.append(round(ch_start, 4))
-            char_ends.append(round(ch_end, 4))
-
-        # space between words (not after the last)
-        if i < len(words) - 1:
-            characters.append(" ")
-            char_starts.append(round(t_end, 4))
-            char_ends.append(round(t_end, 4))
-
-    return {
-        "characters": characters,
-        "character_start_times_seconds": char_starts,
-        "character_end_times_seconds": char_ends,
-    }
+        raise RuntimeError(f"VoiceStudio TTS returned {resp.status_code}: {detail}")

@@ -1,34 +1,34 @@
 """VoiceStudio TTS — unit tests (no network, no VoiceStudio process required).
 
 Covers:
-- TTS pass: correct URL, headers, payload, and audio file written
-- STT pass: only called when with_timestamps=True; word_timestamps and
-  .alignment.json sidecar match the shape elevenlabs_tts produces
-- _words_to_character_alignment: linear interpolation correctness
-- get_status: AVAILABLE / UNAVAILABLE based on health probe
-- Error paths: 4096-char limit, TTS HTTP error, STT HTTP error
+- Speech requests: URL, headers, payload, and the audio file written
+- pcm_* output is wrapped in a WAV container
+- with_timestamps: /with-timestamps endpoint, word timings of the input text,
+  the .alignment.json sidecar, and failures when no alignment comes back
+- Metadata: offline/local claims only for loopback servers, honest model name
+- get_status and error paths
 """
 
 from __future__ import annotations
 
+import base64
 import json
+import wave
 from unittest.mock import Mock
 
 import pytest
 
-from tools.audio.voicestudio_tts import VoiceStudioTTS, _words_to_character_alignment
+from tools.audio.voicestudio_tts import ACTIVE_ENGINE, VoiceStudioTTS
+from tools.base_tool import ToolRuntime
 
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 FAKE_MP3 = b"ID3\x03\x00\x00\x00fake-mp3-bytes"
 
-STT_WORDS = [
-    {"text": "Hello", "start": 0.0, "end": 0.42, "type": "word"},
-    {"text": "world", "start": 0.50, "end": 0.91, "type": "word"},
-]
+
+@pytest.fixture(autouse=True)
+def _default_server(monkeypatch):
+    monkeypatch.delenv("VOICESTUDIO_URL", raising=False)
+    monkeypatch.delenv("OMNIVOICE_API_KEY", raising=False)
 
 
 def _ok_tts_response(audio: bytes = FAKE_MP3) -> Mock:
@@ -38,18 +38,31 @@ def _ok_tts_response(audio: bytes = FAKE_MP3) -> Mock:
     return r
 
 
-def _ok_stt_response(words=None) -> Mock:
+def _alignment(text: str, step: float = 0.1) -> dict:
+    return {
+        "characters": list(text),
+        "character_start_times_seconds": [round(i * step, 3) for i in range(len(text))],
+        "character_end_times_seconds": [round((i + 1) * step, 3) for i in range(len(text))],
+    }
+
+
+def _timed_response(alignment, audio: bytes = FAKE_MP3, method: str = "recognized") -> Mock:
     r = Mock()
     r.ok = True
-    r.json.return_value = {"words": words or STT_WORDS}
+    r.headers = {"X-OmniVoice-Alignment": method}
+    r.json.return_value = {
+        "audio_base64": base64.b64encode(audio).decode("ascii"),
+        "alignment": alignment,
+        "normalized_alignment": alignment,
+    }
     return r
 
 
-def _err_response(status: int, detail: str) -> Mock:
+def _err_response(status: int, detail) -> Mock:
     r = Mock()
     r.ok = False
     r.status_code = status
-    r.json.return_value = {"detail": {"status": "error", "message": detail}}
+    r.json.return_value = {"detail": detail}
     return r
 
 
@@ -132,7 +145,8 @@ def test_tts_passes_optional_fields(monkeypatch, tmp_path):
 
     payload = post.call_args.kwargs["json"]
     assert payload["model_id"] == "voxcpm2"
-    assert payload["speed"] == 1.2
+    assert payload["voice_settings"] == {"speed": 1.2}
+    assert "speed" not in payload  # VoiceStudio ignores a top-level speed
     assert payload["language_code"] == "fr-FR"
     assert payload["seed"] == 42
     assert "with_timestamps" not in payload  # tool option, not an API field
@@ -165,10 +179,131 @@ def test_tts_output_format_in_query_params(monkeypatch, tmp_path):
     VoiceStudioTTS().execute({
         "text": "Hi",
         "output_format": "pcm_24000",
-        "output_path": str(tmp_path / "a.pcm"),
+        "output_path": str(tmp_path / "a.wav"),
     })
 
     assert post.call_args.kwargs["params"]["output_format"] == "pcm_24000"
+
+
+@pytest.mark.parametrize("rate", [16000, 24000, 44100])
+@pytest.mark.parametrize("with_timestamps", [False, True])
+def test_pcm_is_written_in_a_wav_container(monkeypatch, tmp_path, rate, with_timestamps):
+    samples = b"\x01\x00\x02\x00" * 50
+    response = (
+        _timed_response(_alignment("Hi"), samples)
+        if with_timestamps
+        else _ok_tts_response(samples)
+    )
+    monkeypatch.setattr("requests.post", Mock(return_value=response))
+    out = tmp_path / "voice.wav"
+
+    result = VoiceStudioTTS().execute({
+        "text": "Hi",
+        "output_format": f"pcm_{rate}",
+        "with_timestamps": with_timestamps,
+        "output_path": str(out),
+    })
+
+    assert result.success, result.error
+    with wave.open(str(out), "rb") as wav:
+        assert (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) == (1, 2, rate)
+        assert wav.readframes(wav.getnframes()) == samples
+
+
+def test_pcm_default_filename_is_wav(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("requests.post", Mock(return_value=_ok_tts_response(b"\x00\x00")))
+
+    result = VoiceStudioTTS().execute({"text": "Hi", "output_format": "pcm_24000"})
+
+    assert result.success, result.error
+    assert result.data["output"] == "tts_output.wav"
+
+
+def test_empty_audio_fails(monkeypatch, tmp_path):
+    monkeypatch.setattr("requests.post", Mock(return_value=_ok_tts_response(b"")))
+    out = tmp_path / "a.mp3"
+
+    result = VoiceStudioTTS().execute({"text": "Hi", "output_path": str(out)})
+
+    assert not result.success
+    assert "empty audio" in result.error
+    assert not out.exists()
+
+
+# ---------------------------------------------------------------------------
+# Provenance: the engine that ran
+# ---------------------------------------------------------------------------
+
+
+def test_no_model_id_is_sent_or_claimed_by_default(monkeypatch, tmp_path):
+    post = Mock(return_value=_ok_tts_response())
+    monkeypatch.setattr("requests.post", post)
+
+    result = VoiceStudioTTS().execute({"text": "Hi", "output_path": str(tmp_path / "a.mp3")})
+
+    assert "model_id" not in post.call_args.kwargs["json"]
+    assert result.model == result.data["model"] == ACTIVE_ENGINE
+
+
+@pytest.mark.parametrize(
+    ("model_id", "reported"),
+    [("voxcpm2", "voxcpm2"), ("eleven_multilingual_v2", ACTIVE_ENGINE)],
+)
+def test_reported_model_is_the_engine_that_ran(monkeypatch, tmp_path, model_id, reported):
+    monkeypatch.setattr("requests.post", Mock(return_value=_ok_tts_response()))
+
+    result = VoiceStudioTTS().execute({
+        "text": "Hi", "model_id": model_id, "output_path": str(tmp_path / "a.mp3"),
+    })
+
+    assert result.model == result.data["model"] == reported
+
+
+# ---------------------------------------------------------------------------
+# Metadata: discoverability and honest offline claims
+# ---------------------------------------------------------------------------
+
+
+def test_metadata_is_discoverable():
+    info = VoiceStudioTTS().get_info()
+    assert info["agent_skills"] == ["text-to-speech"]
+    assert info["supports"]["timestamps"] is True
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "",
+        "http://localhost:3900/elevenlabs",
+        "http://127.0.0.1:3900/elevenlabs",
+        "http://[::1]:3900/elevenlabs",
+    ],
+)
+def test_loopback_server_is_local_and_offline(monkeypatch, url):
+    monkeypatch.setenv("VOICESTUDIO_URL", url)
+    info = VoiceStudioTTS().get_info()
+    assert info["supports"]["offline"] is True
+    assert info["runtime"] == ToolRuntime.LOCAL.value
+    assert info["resource_profile"]["network_required"] is False
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://voice.example.com/elevenlabs",
+        "http://10.0.0.5:3900/elevenlabs",
+        "http://localhost.example.com/elevenlabs",
+    ],
+)
+def test_remote_server_makes_no_offline_or_privacy_claim(monkeypatch, url):
+    monkeypatch.setenv("VOICESTUDIO_URL", url)
+    info = VoiceStudioTTS().get_info()
+    assert info["supports"]["offline"] is False
+    assert info["runtime"] == ToolRuntime.API.value
+    assert info["resource_profile"]["network_required"] is True
+    assert not any("offline" in b or "privacy" in b for b in info["best_for"])
+    assert any("remote" in effect for effect in info["side_effects"])
 
 
 # ---------------------------------------------------------------------------
@@ -191,12 +326,13 @@ def test_text_over_4096_chars_fails_before_http(monkeypatch, tmp_path):
 
 
 def test_tts_http_error_returns_failure(monkeypatch, tmp_path):
-    monkeypatch.setattr("requests.post", Mock(return_value=_err_response(422, "voice_not_found")))
+    monkeypatch.setattr("requests.post", Mock(return_value=_err_response(404, {"status": "voice_not_found", "message": "no such voice"})))
 
     result = VoiceStudioTTS().execute({"text": "Hi", "output_path": str(tmp_path / "a.mp3")})
 
     assert not result.success
-    assert "422" in result.error
+    assert "404" in result.error
+    assert "voice_not_found" in result.error
 
 
 def test_tts_connection_error_returns_failure(monkeypatch, tmp_path):
@@ -210,207 +346,100 @@ def test_tts_connection_error_returns_failure(monkeypatch, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Two-pass with_timestamps
+# with_timestamps
 # ---------------------------------------------------------------------------
 
 
-def test_with_timestamps_calls_stt_after_tts(monkeypatch, tmp_path):
-    post = Mock(side_effect=[_ok_tts_response(), _ok_stt_response()])
+def _timed(monkeypatch, tmp_path, text, response, **inputs):
+    post = Mock(return_value=response)
     monkeypatch.setattr("requests.post", post)
+    out = tmp_path / "voice.mp3"
+    result = VoiceStudioTTS().execute(
+        {"text": text, "with_timestamps": True, "output_path": str(out), **inputs}
+    )
+    return result, post, out
 
-    result = VoiceStudioTTS().execute({
-        "text": "Hello world",
-        "with_timestamps": True,
-        "output_path": str(tmp_path / "voice.mp3"),
-    })
+
+def test_with_timestamps_makes_one_request_to_the_timestamps_endpoint(monkeypatch, tmp_path):
+    result, post, out = _timed(
+        monkeypatch, tmp_path, "Hello world", _timed_response(_alignment("Hello world")),
+        voice_id="my-clone",
+    )
 
     assert result.success, result.error
-    assert post.call_count == 2
-    tts_url = post.call_args_list[0].args[0]
-    stt_url = post.call_args_list[1].args[0]
-    assert "text-to-speech" in tts_url
-    assert "speech-to-text" in stt_url
-
-
-def test_with_timestamps_false_skips_stt(monkeypatch, tmp_path):
-    post = Mock(return_value=_ok_tts_response())
-    monkeypatch.setattr("requests.post", post)
-
-    VoiceStudioTTS().execute({
-        "text": "Hello",
-        "with_timestamps": False,
-        "output_path": str(tmp_path / "a.mp3"),
-    })
-
     assert post.call_count == 1
+    assert post.call_args.args[0] == (
+        "http://127.0.0.1:3900/elevenlabs/v1/text-to-speech/my-clone/with-timestamps"
+    )
+    assert out.read_bytes() == FAKE_MP3
 
 
-def test_with_timestamps_returns_word_timestamps(monkeypatch, tmp_path):
-    monkeypatch.setattr("requests.post", Mock(side_effect=[
-        _ok_tts_response(), _ok_stt_response(),
-    ]))
-
-    result = VoiceStudioTTS().execute({
-        "text": "Hello world",
-        "with_timestamps": True,
-        "output_path": str(tmp_path / "voice.mp3"),
-    })
+def test_word_timestamps_line_up_with_the_script(monkeypatch, tmp_path):
+    text = "OpenMontage ships 3 tools."
+    result, _, _ = _timed(monkeypatch, tmp_path, text, _timed_response(_alignment(text)))
 
     words = result.data["word_timestamps"]
-    assert words == [
-        {"word": "Hello", "start": 0.0, "end": 0.42},
-        {"word": "world", "start": 0.5, "end": 0.91},
-    ]
+    assert [w["word"] for w in words] == text.split()
+    assert words[0] == {"word": "OpenMontage", "start": 0.0, "end": 1.1}
+    assert result.data["alignment_matches_text"] is True
+
+
+def test_alignment_matches_text_is_computed(monkeypatch, tmp_path):
+    result, _, _ = _timed(
+        monkeypatch, tmp_path, "3 tools", _timed_response(_alignment("three tools"))
+    )
+
+    assert result.success, result.error
+    assert result.data["alignment_matches_text"] is False
+
+
+@pytest.mark.parametrize("method", ["recognized", "estimated"])
+def test_alignment_method_is_reported(monkeypatch, tmp_path, method):
+    result, _, _ = _timed(
+        monkeypatch, tmp_path, "Hi", _timed_response(_alignment("Hi"), method=method)
+    )
+
+    assert result.data["alignment_method"] == method
+
+
+@pytest.mark.parametrize("alignment", [None, {}, _alignment("")])
+def test_missing_alignment_fails_without_writing_files(monkeypatch, tmp_path, alignment):
+    result, _, _ = _timed(monkeypatch, tmp_path, "Hello", _timed_response(alignment))
+
+    assert not result.success
+    assert "no alignment" in result.error
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_with_timestamps_writes_alignment_json(monkeypatch, tmp_path):
-    monkeypatch.setattr("requests.post", Mock(side_effect=[
-        _ok_tts_response(), _ok_stt_response(),
-    ]))
-    out = tmp_path / "voice.mp3"
-
-    result = VoiceStudioTTS().execute({
-        "text": "Hello world",
-        "with_timestamps": True,
-        "output_path": str(out),
-    })
+    alignment = _alignment("Hello world")
+    result, _, _ = _timed(monkeypatch, tmp_path, "Hello world", _timed_response(alignment))
 
     alignment_path = tmp_path / "voice.mp3.alignment.json"
-    assert alignment_path.exists()
     saved = json.loads(alignment_path.read_text(encoding="utf-8"))
-    assert saved["text"] == "Hello world"
-    assert saved["words"] == result.data["word_timestamps"]
-    assert "characters" in saved["alignment"]
-    assert "character_start_times_seconds" in saved["alignment"]
-    assert "character_end_times_seconds" in saved["alignment"]
+    assert saved == {
+        "text": "Hello world",
+        "alignment": alignment,
+        "words": result.data["word_timestamps"],
+    }
+    assert result.data["alignment_path"] == str(alignment_path)
     assert str(alignment_path) in result.artifacts
 
 
-def test_with_timestamps_stt_receives_tts_audio_bytes(monkeypatch, tmp_path):
-    audio = b"unique-audio-content-xyz"
-    post = Mock(side_effect=[_ok_tts_response(audio), _ok_stt_response()])
-    monkeypatch.setattr("requests.post", post)
-
-    VoiceStudioTTS().execute({
-        "text": "Hi",
-        "with_timestamps": True,
-        "output_path": str(tmp_path / "a.mp3"),
-    })
-
-    stt_files = post.call_args_list[1].kwargs["files"]
-    _, sent_bytes, _ = stt_files["file"]
-    assert sent_bytes == audio
-
-
-def test_with_timestamps_passes_language_code_to_stt(monkeypatch, tmp_path):
-    post = Mock(side_effect=[_ok_tts_response(), _ok_stt_response()])
-    monkeypatch.setattr("requests.post", post)
-
-    VoiceStudioTTS().execute({
-        "text": "Bonjour",
-        "with_timestamps": True,
-        "language_code": "fr-FR",
-        "output_path": str(tmp_path / "a.mp3"),
-    })
-
-    stt_data = post.call_args_list[1].kwargs["data"]
-    assert stt_data.get("language_code") == "fr-FR"
-
-
-def test_with_timestamps_stt_error_returns_failure(monkeypatch, tmp_path):
-    post = Mock(side_effect=[_ok_tts_response(), _err_response(500, "stt_failed")])
-    monkeypatch.setattr("requests.post", post)
-
-    result = VoiceStudioTTS().execute({
-        "text": "Hi",
-        "with_timestamps": True,
-        "output_path": str(tmp_path / "a.mp3"),
-    })
+@pytest.mark.parametrize("status", [404, 405])
+def test_old_voicestudio_without_the_endpoint_says_so(monkeypatch, tmp_path, status):
+    result, _, _ = _timed(monkeypatch, tmp_path, "Hi", _err_response(status, "Not Found"))
 
     assert not result.success
-    assert "500" in result.error
+    assert "update VoiceStudio" in result.error
 
 
-def test_with_timestamps_filters_non_word_stt_tokens(monkeypatch, tmp_path):
-    stt_words = [
-        {"text": "Hello", "start": 0.0, "end": 0.4, "type": "word"},
-        {"text": ",",     "start": 0.4, "end": 0.4, "type": "punctuation"},
-        {"text": " ",     "start": 0.4, "end": 0.5, "type": "spacing"},
-        {"text": "world", "start": 0.5, "end": 0.9, "type": "word"},
-    ]
-    post = Mock(side_effect=[_ok_tts_response(), _ok_stt_response(stt_words)])
-    monkeypatch.setattr("requests.post", post)
+def test_with_timestamps_unknown_voice_is_not_mistaken_for_an_old_version(monkeypatch, tmp_path):
+    result, _, _ = _timed(
+        monkeypatch, tmp_path, "Hi",
+        _err_response(404, {"status": "voice_not_found", "message": "no such voice"}),
+    )
 
-    result = VoiceStudioTTS().execute({
-        "text": "Hello, world",
-        "with_timestamps": True,
-        "output_path": str(tmp_path / "a.mp3"),
-    })
-
-    assert [w["word"] for w in result.data["word_timestamps"]] == ["Hello", "world"]
-
-
-# ---------------------------------------------------------------------------
-# _words_to_character_alignment
-# ---------------------------------------------------------------------------
-
-
-def test_character_alignment_single_word():
-    words = [{"word": "Hi", "start": 0.0, "end": 0.4}]
-    al = _words_to_character_alignment(words)
-    assert al["characters"] == ["H", "i"]
-    assert al["character_start_times_seconds"] == [0.0, 0.2]
-    assert al["character_end_times_seconds"] == [0.2, 0.4]
-
-
-def test_character_alignment_two_words_adds_space():
-    words = [
-        {"word": "Hi", "start": 0.0, "end": 0.4},
-        {"word": "yo", "start": 0.5, "end": 0.9},
-    ]
-    al = _words_to_character_alignment(words)
-    assert " " in al["characters"]
-    space_idx = al["characters"].index(" ")
-    assert al["character_start_times_seconds"][space_idx] == 0.4
-
-
-def test_character_alignment_no_trailing_space():
-    words = [
-        {"word": "A", "start": 0.0, "end": 0.1},
-        {"word": "B", "start": 0.2, "end": 0.3},
-    ]
-    al = _words_to_character_alignment(words)
-    assert al["characters"][-1] != " "
-
-
-def test_character_alignment_single_char_word():
-    words = [{"word": "I", "start": 0.1, "end": 0.2}]
-    al = _words_to_character_alignment(words)
-    assert al["characters"] == ["I"]
-    assert al["character_start_times_seconds"] == [0.1]
-    assert al["character_end_times_seconds"] == [0.2]
-
-
-def test_character_alignment_arrays_same_length():
-    words = [
-        {"word": "Hello", "start": 0.0, "end": 0.5},
-        {"word": "world", "start": 0.6, "end": 1.1},
-    ]
-    al = _words_to_character_alignment(words)
-    n = len(al["characters"])
-    assert len(al["character_start_times_seconds"]) == n
-    assert len(al["character_end_times_seconds"]) == n
-
-
-# ---------------------------------------------------------------------------
-# Schema and cost
-# ---------------------------------------------------------------------------
-
-
-def test_estimate_cost_is_zero():
-    assert VoiceStudioTTS().estimate_cost({"text": "x" * 1000}) == 0.0
-
-
-def test_with_timestamps_default_is_false():
-    props = VoiceStudioTTS.input_schema["properties"]
-    assert props["with_timestamps"]["default"] is False
+    assert not result.success
+    assert "voice_not_found" in result.error
+    assert "update VoiceStudio" not in result.error
