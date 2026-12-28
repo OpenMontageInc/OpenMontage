@@ -426,6 +426,18 @@ The same key can also access ElevenLabs speech and music through fal.ai. Use
 `fal_elevenlabs_tts` when direct ElevenLabs credentials are unavailable, or
 select it through `tts_selector` with `preferred_provider: "fal.ai"`.
 
+**Music generation:**
+
+| Model | Price | Notes |
+|-------|-------|-------|
+| ElevenLabs Music (`fal_elevenlabs_music`) | $0.80 per started minute | exact duration, 3–600 s |
+| Mureka V9.6 instrumental (`fal_mureka_music`, `mode=instrumental`) | $0.15 per track | 120–300 s target (or model-chosen); 1–3 tracks per request |
+| Mureka V9.6 song (`mode=song`) | $0.15 per track from your lyrics, $0.50 from a prompt alone | vocals; lyrics up to 5,000 chars; mp3, wav or flac |
+
+Mureka returns full-length tracks, so trim or loop the result to the cut with
+`audio_mixer`. Uploaded melody, reference, voice-clone and instrumental IDs are
+not wired yet.
+
 ---
 
 ### MiniMax — Official Direct Image and Video API
@@ -1632,7 +1644,7 @@ These tools require only FFmpeg or Python packages — no GPU, no API key.
 | **Google** | `GOOGLE_API_KEY` (or `GEMINI_API_KEY`) | `google_tts`, `google_imagen`, `google_music`, `gemini_omni_video`, `veo_video` | Free tier (TTS) + paid |
 | **ElevenLabs** | `ELEVENLABS_API_KEY` | `elevenlabs_tts`, `music_gen` | Free tier + paid |
 | **fish.audio** | `FISH_AUDIO_API_KEY` | `fish_audio_tts` | Free tier (s2.1-pro-free) + paid |
-| **fal.ai** | `FAL_KEY` | `flux_image`, `recraft_image`, `kling_video`, `veo_video`, `seedance_video`, `gemini_omni_fal`, `minimax_fal_video` | Pay-as-you-go |
+| **fal.ai** | `FAL_KEY` | `flux_image`, `recraft_image`, `kling_video`, `veo_video`, `seedance_video`, `gemini_omni_fal`, `minimax_fal_video`, `fal_elevenlabs_music`, `fal_mureka_music` | Pay-as-you-go |
 | **Atlas Cloud** | `ATLASCLOUD_API_KEY` | `atlas_image`, `atlas_video` | Pay-as-you-go |
 | **Meshy** | `MESHY_API_KEY` | `meshy_3d` | Prepaid credits (5–30 per asset) |
 | **Kling Official** | `KLING_API_KEY` | `kling_official_video`, `kling_official_image`, `kling_tts`, `kling_avatar`, `kling_lip_sync` | Pay-as-you-go |
@@ -1662,7 +1674,7 @@ How many providers cover each capability:
 | **Image Generation** | FLUX, Kling Official, Grok, Google Imagen, GPT Image 2, Recraft | Local Diffusion | Pexels, Pixabay (stock) |
 | **Video Generation** | Grok, Kling Official, fal.ai, Seedance via Volcengine Ark, Runway, Veo, Gemini Omni, Higgsfield, MiniMax, Pika H3 Flex, HeyGen, Tencent Hunyuan, ComfyUI Partner Nodes | WAN, Hunyuan, CogVideo, LTX, ComfyUI WAN, ComfyUI MiniMax H3 | Pexels, Pixabay (stock) |
 | **Text-to-Speech** | Azure AI Speech, ElevenLabs, fish.audio, Google TTS, Kling Official, OpenAI | Piper | Piper, Google free tier, ElevenLabs free tier, Azure free tier, fish.audio s2.1-pro-free |
-| **Music Generation** | ElevenLabs, Suno, Google Lyria | — | ElevenLabs free tier |
+| **Music Generation** | ElevenLabs, Suno, Google Lyria, Mureka (fal.ai) | — | ElevenLabs free tier |
 | **Post-Production** | — | FFmpeg (compose, stitch, trim, mix, enhance, grade) | All free |
 | **Analysis** | — | WhisperX, Scene Detect, Frame Sampler, CLIP/BLIP-2 | All free |
 | **Enhancement** | — | Upscale, BG Remove, Face Enhance, Face Restore | All free |
