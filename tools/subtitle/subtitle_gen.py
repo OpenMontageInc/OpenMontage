@@ -11,6 +11,7 @@ import json
 import math
 import time
 from html import escape
+from itertools import count
 from pathlib import Path
 from typing import Any
 
@@ -311,17 +312,18 @@ class SubtitleGen(BaseTool):
                     lines.append("")
                     idx += 1
         elif highlight_style == "karaoke":
+            indices = count(1)
             # Show full cue text but bold the active word using SRT HTML tags
             for cue in cues:
                 words = cue.get("words", [])
                 if not words:
-                    lines.append(str(cue["index"]))
+                    lines.append(str(next(indices)))
                     lines.append(f"{self._ts_srt(cue['start'])} --> {self._ts_srt(cue['end'])}")
                     lines.append(cue["text"])
                     lines.append("")
                     continue
                 for wi, word_info in enumerate(words):
-                    lines.append(str(cue["index"] * 100 + wi))
+                    lines.append(str(next(indices)))
                     lines.append(
                         f"{self._ts_srt(word_info['start'])} --> {self._ts_srt(word_info['end'])}"
                     )
