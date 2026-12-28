@@ -157,6 +157,7 @@ speculative model strings.
 | Model | Direct provider | fal.ai | Runway | ComfyUI Partner Nodes | Local ComfyUI |
 |-------|-----------------|--------|--------|-----------------------|---------------|
 | **Gemini Omni Flash** | Google `gemini_omni_video` (`gemini-omni-1.1-flash`) | `gemini_omni_fal` (T2V, I2V, references, editing) | `runway_video` model `gemini_omni_flash` | Legacy `GeminiVideoOmni` mapping is not a stable 1.1 fallback; migrate separately to `GeminiVideoOmniV2` | Not available as local weights |
+| **Seedance 2.6 / 2.6 Flash** | BytePlus ModelArk; no direct adapter yet (`seedance_ark` covers 2.0/2.5) | `seedance_video` model version `2.6`, variant `standard` or `flash` (T2V, I2V with optional last frame, references incl. video/audio with `reference_task` editing/extension; 4–30 s; 720p/1080p/4K, Flash 720p/1080p) | No `runway_video` mapping | Not offered | Not available as local weights |
 | **Seedance 2.5** | Volcengine `seedance_ark` model variant `2.5` | `seedance_video` model version `2.5` | `runway_video` model `seedance2_5` | `ByteDance2TextToVideoNode` (hosted, paid credits) | Not available as local weights |
 | **MiniMax H3** | `minimax_video` model `MiniMax-H3` | `minimax_fal_video` (`hailuo-03`) | `runway_video` model `hailuo3` | `MinimaxHailuo03TextToVideoNode` (hosted, paid credits) | Supported with official open weights and an exported API workflow |
 | **HappyWan** | Alibaba Model Studio (`happywan`, `happywan-prime`); no direct adapter yet | `happywan_fal_video` (T2V, I2V with optional last frame, references incl. video/audio; 2–45 s, native audio) | Not offered | Not offered | Not available as local weights |
@@ -413,6 +414,8 @@ No subscription — pure pay-as-you-go, no minimum spend.
 |-------|-------|--------|
 | Kling 2.5 Turbo Pro | $0.07/sec | 14 seconds |
 | Seedance 2.5 | endpoint-dependent | 4–30 seconds |
+| Seedance 2.6 (`seedance_video`, `model_version=2.6`) | token-billed: ~$0.51 / $1.24 / $2.02 per sec at 720p / 1080p / 4K (tokens ≈ width × height × seconds × 24 / 1024 at $0.0234 / $0.0256 / $0.0104 per 1k); reference video lowers the rate but bills its seconds too | ~2 seconds at 720p |
+| Seedance 2.6 Flash (`model_variant=flash`) | token-billed: ~$0.20 / $0.41 per sec at 720p / 1080p ($0.0094 / $0.0084 per 1k tokens) | ~5 seconds at 720p |
 | Gemini Omni Flash | endpoint-dependent | 3–10 seconds |
 | MiniMax H3 (`hailuo-03`) | endpoint-dependent | 4–15 seconds |
 | HappyWan (`happywan_fal_video`) | $0.05 / $0.10 / $0.20 per sec at 480p / 720p / 1080p, plus reference video seconds in `reference_to_video` at the same rate | 5–20 seconds |
