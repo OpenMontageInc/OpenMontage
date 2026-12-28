@@ -28,6 +28,7 @@ model must fail rather than silently substitute a different model.
 | H3 Max | — | h3_max_video (fal) |
 | Kling O3 video (Standard / Pro / 4K) | kling_official_video is separate | kling_o3_fal_video |
 | Kling Image O3 | kling_official_image is separate | kling_o3_fal_image |
+| Seedance 2.6 / 2.6 Flash | — (seedance_ark covers 2.0/2.5) | seedance_video (fal) |
 | LTX-2.5 Fast / Pro | ltx_api_video | — |
 | Eleven v4 / v4 Turbo | elevenlabs_tts | fal_elevenlabs_tts (v4 only) |
 | Gemini 3.8 Flash / Flash-Lite TTS | gemini_tts | — |
@@ -100,6 +101,18 @@ belongs to `image_to_video` (and its local `image_path` alternative); it is
 rejected on the reference route to avoid duplicate references. For V2V,
 specify edit or reference explicitly and pass `video_url`; edit has no
 `duration` or `aspect_ratio`. Never auto-select O3 for a legacy Kling request.
+
+Seedance 2.6 is on the existing `seedance_video` fal tool: pass
+`model_version="2.6"` (the tool default stays 2.0) and `model_variant`
+`standard` or `flash`. Standard renders 720p, 1080p or 4k; Flash renders 720p
+or 1080p at well under half the price. Durations are 4–30 s or `auto`.
+`image_to_video` takes a first frame and optional `end_image_url` and always
+uses the image's aspect ratio. `reference_to_video` takes up to 30 images, 10
+videos and 10 audio clips (Flash: 10/5/5; 50 files total), referred to as
+`@Image1`, `@Video1`, `@Audio1` in the prompt, and `reference_task` `editing`
+or `extension` to edit or continue a reference video. Seeds are accepted only
+on `reference_to_video`. fal bills by output tokens, so cost scales with
+resolution and duration; reference video seconds are billed too.
 
 Set `job_path` to persist a checkpoint. On timeout, pass the returned
 `resume_job` to the same tool; this polls the existing job without a second

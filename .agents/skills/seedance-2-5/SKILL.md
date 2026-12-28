@@ -10,6 +10,13 @@ Seedance 2.5 extends the Seedance 2 family to 4–30 second 480p/720p clips and
 larger multimodal reference sets. It is hosted; there are no local model
 weights in OpenMontage.
 
+Seedance 2.6 (fal only in OpenMontage, `seedance_video` with
+`model_version="2.6"`) keeps the same reference limits and prompt contract and
+adds 1080p and 4K output, a cheaper Flash tier (`model_variant="flash"`,
+720p/1080p, 10/5/5 references) and reference-video editing and extension
+(`reference_task`). It uses the same `@Image1` / `@Video1` / `@Audio1`
+reference syntax; the prompting guidance below was written for 2.5.
+
 ## Choose a supported route
 
 | Route | Tool call | Notes |
