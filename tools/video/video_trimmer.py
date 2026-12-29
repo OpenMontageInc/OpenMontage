@@ -8,6 +8,7 @@ by default.
 from __future__ import annotations
 
 import json
+import math
 import time
 import tempfile
 from pathlib import Path
@@ -165,30 +166,63 @@ class VideoTrimmer(BaseTool):
             artifacts=[str(output_path)],
         )
 
+    def _has_audio_stream(self, path: Path) -> bool:
+        """Return True if *path* contains at least one audio stream."""
+        cmd = [
+            "ffprobe", "-v", "quiet",
+            "-select_streams", "a",
+            "-show_entries", "stream=codec_type",
+            "-of", "json",
+            str(path),
+        ]
+        try:
+            proc = self.run_command(cmd)
+            data = json.loads(proc.stdout)
+            return len(data.get("streams", [])) > 0
+        except Exception:
+            # Preserve existing behavior when ffprobe is unavailable or mocked
+            # without probe output, rather than silently dropping audio.
+            return True
+
     def _speed(self, inputs: dict[str, Any]) -> ToolResult:
         input_path = Path(inputs["input_path"])
         if not input_path.exists():
             return ToolResult(success=False, error=f"Input not found: {input_path}")
 
-        factor = inputs.get("speed_factor", 1.0)
+        raw_factor = inputs.get("speed_factor", 1.0)
+        if isinstance(raw_factor, bool) or not isinstance(raw_factor, (int, float)):
+            return ToolResult(success=False, error=f"Invalid speed_factor: {raw_factor!r}")
+        factor = float(raw_factor)
+        if not math.isfinite(factor) or factor <= 0:
+            return ToolResult(
+                success=False,
+                error=f"Invalid speed_factor: {raw_factor!r} (must be a positive finite number)",
+            )
+
         output_path = Path(
             inputs.get("output_path", str(input_path.with_stem(f"{input_path.stem}_speed")))
         )
+        output_path.parent.mkdir(parents=True, exist_ok=True)
 
         # Video: setpts adjusts presentation timestamps (inverse of speed)
-        # Audio: atempo adjusts audio speed (must chain for >2x)
+        # Audio: atempo adjusts audio speed (only when an audio stream exists;
+        # most AI-generated and stock clips are video-only).
         video_filter = f"setpts={1.0/factor}*PTS"
-        audio_filters = self._build_atempo_chain(factor)
+        has_audio = self._has_audio_stream(input_path)
 
         cmd = [
             "ffmpeg", "-y",
             "-i", str(input_path),
             "-filter:v", video_filter,
-            "-filter:a", audio_filters,
-            "-c:v", "libx264", "-preset", "fast",
-            "-c:a", "aac",
-            str(output_path),
         ]
+        if has_audio:
+            cmd.extend(["-filter:a", self._build_atempo_chain(factor)])
+        cmd.extend(["-c:v", "libx264", "-preset", "fast"])
+        if has_audio:
+            cmd.extend(["-c:a", "aac"])
+        else:
+            cmd.append("-an")
+        cmd.append(str(output_path))
 
         self.run_command(cmd)
 
