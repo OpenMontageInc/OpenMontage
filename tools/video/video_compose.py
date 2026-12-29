@@ -56,6 +56,21 @@ from tools.base_tool import (
 )
 
 
+def _quoted_filter_path(path: str | Path) -> str:
+    r"""Spell *path* for a single-quoted filter option such as ``subtitles='...'``.
+
+    Inside quotes FFmpeg reads everything literally, so an apostrophe has to
+    close the quote, come through escaped for both filtergraph levels, and
+    reopen it: ``Rudy's`` becomes ``Rudy'\\\''s``.
+    """
+    return (
+        str(Path(path).resolve())
+        .replace("\\", "/")
+        .replace(":", "\\:")
+        .replace("'", "'\\\\\\''")
+    )
+
+
 class VideoCompose(BaseTool):
     name = "video_compose"
     version = "0.1.0"
@@ -699,7 +714,7 @@ class VideoCompose(BaseTool):
             if subtitle_path and Path(subtitle_path).exists():
                 style = inputs.get("subtitle_style", {})
                 ass_style = self._build_subtitle_style(style)
-                sub_escaped = str(Path(subtitle_path).resolve()).replace("\\", "/").replace(":", "\\:")
+                sub_escaped = _quoted_filter_path(subtitle_path)
                 vfilters.append(f"subtitles='{sub_escaped}':force_style='{ass_style}'")
 
             cmd = ["ffmpeg", "-y", "-i", str(final_input)]
@@ -2825,7 +2840,7 @@ class VideoCompose(BaseTool):
 
         style = inputs.get("subtitle_style", {})
         ass_style = self._build_subtitle_style(style)
-        sub_escaped = str(subtitle_path.resolve()).replace("\\", "/").replace(":", "\\:")
+        sub_escaped = _quoted_filter_path(subtitle_path)
         codec = inputs.get("codec", "libx264")
         crf = inputs.get("crf", 23)
 
