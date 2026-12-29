@@ -11,7 +11,9 @@ frame extraction, encoding, and audio muxing.
 from __future__ import annotations
 
 import json
+import math
 import shutil
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -137,12 +139,25 @@ class GreenScreenComposite(BaseTool):
             return ToolResult(success=False, error=f"Background video not found: {background_path}")
         if original_audio_path and not Path(original_audio_path).exists():
             return ToolResult(success=False, error=f"Audio source not found: {original_audio_path}")
+        if (
+            isinstance(speaker_scale, bool)
+            or not isinstance(speaker_scale, (int, float))
+            or not math.isfinite(speaker_scale)
+            or speaker_scale <= 0
+        ):
+            return ToolResult(
+                success=False,
+                error=f"Invalid speaker_scale: {speaker_scale!r} (must be a positive number)",
+            )
+
+        # Parse bg color before touching disk or probing inputs
+        try:
+            bg_color = self._parse_hex_color(bg_color_hex)
+        except ValueError as exc:
+            return ToolResult(success=False, error=str(exc))
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         start = time.time()
-
-        # Parse bg color
-        bg_color = self._parse_hex_color(bg_color_hex)
 
         # Step 1: Probe both videos
         speaker_info = self._probe_video(speaker_path)
@@ -163,96 +178,118 @@ class GreenScreenComposite(BaseTool):
         out_w = bg_info["width"]
         out_h = bg_info["height"]
 
-        # Use shorter duration
-        duration = min(speaker_info["duration"], bg_info["duration"])
+        # Use shorter positive duration when both probes reported one
+        durations = [d for d in (speaker_info["duration"], bg_info["duration"]) if d > 0]
+        duration = min(durations) if durations else 0.0
 
-        # Step 3: Extract frames from both videos
-        temp_dir = output_path.parent / ".greenscreen_composite_tmp"
-        speaker_frames_dir = temp_dir / "speaker"
-        bg_frames_dir = temp_dir / "bg"
-        comp_frames_dir = temp_dir / "composite"
+        # Step 3: Extract frames from both videos into an isolated per-run workspace
+        with tempfile.TemporaryDirectory(
+            prefix=".greenscreen_composite-", dir=output_path.parent
+        ) as workspace:
+            temp_dir = Path(workspace)
+            speaker_frames_dir = temp_dir / "speaker"
+            bg_frames_dir = temp_dir / "bg"
+            comp_frames_dir = temp_dir / "composite"
 
-        for d in [speaker_frames_dir, bg_frames_dir, comp_frames_dir]:
-            d.mkdir(parents=True, exist_ok=True)
+            for d in [speaker_frames_dir, bg_frames_dir, comp_frames_dir]:
+                d.mkdir(parents=True, exist_ok=True)
 
-        try:
-            self._extract_frames(speaker_path, speaker_frames_dir, target_fps)
-            self._extract_frames(background_path, bg_frames_dir, target_fps)
+            try:
+                self._extract_frames(speaker_path, speaker_frames_dir, target_fps)
+                self._extract_frames(background_path, bg_frames_dir, target_fps)
 
-            # Get sorted frame lists
-            speaker_frames = sorted(speaker_frames_dir.glob("*.png"))
-            bg_frames = sorted(bg_frames_dir.glob("*.png"))
+                # Get sorted frame lists
+                speaker_frames = sorted(speaker_frames_dir.glob("*.png"))
+                bg_frames = sorted(bg_frames_dir.glob("*.png"))
 
-            if not speaker_frames or not bg_frames:
+                if not speaker_frames or not bg_frames:
+                    return ToolResult(
+                        success=False,
+                        error="Frame extraction produced no frames",
+                    )
+
+                frame_count = min(len(speaker_frames), len(bg_frames))
+                log_interval = max(1, frame_count // 10)
+
+                # Step 4: Composite each frame pair
+                for i in range(frame_count):
+                    if i % log_interval == 0:
+                        print(f"[green_screen_composite] Compositing frame {i + 1}/{frame_count}")
+
+                    speaker_img = Image.open(speaker_frames[i]).convert("RGB")
+                    bg_img = Image.open(bg_frames[i]).convert("RGB")
+
+                    comp = self._composite_frame(
+                        speaker_img, bg_img, bg_color,
+                        layout=layout,
+                        speaker_scale=speaker_scale,
+                        bg_shift_up=bg_shift_up,
+                        out_w=out_w,
+                        out_h=out_h,
+                    )
+                    comp.save(comp_frames_dir / f"frame_{i:06d}.png")
+
+                print(f"[green_screen_composite] All {frame_count} frames composited")
+
+                # Step 5: Encode composite frames to video
+                no_audio_path = output_path if not original_audio_path else temp_dir / "no_audio.mp4"
+                self._encode_frames(comp_frames_dir, no_audio_path, target_fps, out_w, out_h)
+
+                # Step 6: Mux audio if provided
+                if original_audio_path:
+                    self._mux_audio(no_audio_path, Path(original_audio_path), output_path, duration)
+
+                if not output_path.exists() or output_path.stat().st_size == 0:
+                    return ToolResult(success=False, error="Output video was not created")
+
+                elapsed = time.time() - start
+
                 return ToolResult(
-                    success=False,
-                    error="Frame extraction produced no frames",
+                    success=True,
+                    data={
+                        "output": str(output_path),
+                        "layout": layout,
+                        "fps": target_fps,
+                        "frame_count": frame_count,
+                        "duration": round(duration, 2),
+                        "dimensions": f"{out_w}x{out_h}",
+                        "speaker_scale": speaker_scale,
+                        "has_audio": bool(original_audio_path),
+                    },
+                    artifacts=[str(output_path)],
+                    duration_seconds=round(elapsed, 2),
                 )
-
-            frame_count = min(len(speaker_frames), len(bg_frames))
-            log_interval = max(1, frame_count // 10)
-
-            # Step 4: Composite each frame pair
-            for i in range(frame_count):
-                if i % log_interval == 0:
-                    print(f"[green_screen_composite] Compositing frame {i + 1}/{frame_count}")
-
-                speaker_img = Image.open(speaker_frames[i]).convert("RGB")
-                bg_img = Image.open(bg_frames[i]).convert("RGB")
-
-                comp = self._composite_frame(
-                    speaker_img, bg_img, bg_color,
-                    layout=layout,
-                    speaker_scale=speaker_scale,
-                    bg_shift_up=bg_shift_up,
-                    out_w=out_w,
-                    out_h=out_h,
-                )
-                comp.save(comp_frames_dir / f"frame_{i:06d}.png")
-
-            print(f"[green_screen_composite] All {frame_count} frames composited")
-
-            # Step 5: Encode composite frames to video
-            no_audio_path = output_path if not original_audio_path else temp_dir / "no_audio.mp4"
-            self._encode_frames(comp_frames_dir, no_audio_path, target_fps, out_w, out_h)
-
-            # Step 6: Mux audio if provided
-            if original_audio_path:
-                self._mux_audio(no_audio_path, Path(original_audio_path), output_path, duration)
-
-            if not output_path.exists() or output_path.stat().st_size == 0:
-                return ToolResult(success=False, error="Output video was not created")
-
-            elapsed = time.time() - start
-
-            return ToolResult(
-                success=True,
-                data={
-                    "output": str(output_path),
-                    "layout": layout,
-                    "fps": target_fps,
-                    "frame_count": frame_count,
-                    "duration": round(duration, 2),
-                    "dimensions": f"{out_w}x{out_h}",
-                    "speaker_scale": speaker_scale,
-                    "has_audio": bool(original_audio_path),
-                },
-                artifacts=[str(output_path)],
-                duration_seconds=round(elapsed, 2),
-            )
-        except Exception as e:
-            return ToolResult(success=False, error=f"Composite failed: {e}")
-        finally:
-            # Step 7: Clean up temp directories
-            self._cleanup_temp(temp_dir)
+            except Exception as e:
+                return ToolResult(success=False, error=f"Composite failed: {e}")
 
     def _parse_hex_color(self, hex_str: str) -> np.ndarray:
-        """Parse a hex color string like '#0E172A' to an RGB numpy array."""
-        hex_str = hex_str.lstrip("#")
-        r = int(hex_str[0:2], 16)
-        g = int(hex_str[2:4], 16)
-        b = int(hex_str[4:6], 16)
+        """Parse a '#RRGGBB' or '#RGB' hex color string to an RGB numpy array."""
+        if not isinstance(hex_str, str):
+            raise ValueError(f"Invalid bg_color_hex: {hex_str!r}")
+        cleaned = hex_str.strip().lstrip("#")
+        if len(cleaned) == 3:
+            cleaned = "".join(c * 2 for c in cleaned)
+        if len(cleaned) != 6:
+            raise ValueError(
+                f"Invalid bg_color_hex: {hex_str!r} (expected #RGB or #RRGGBB)"
+            )
+        try:
+            r = int(cleaned[0:2], 16)
+            g = int(cleaned[2:4], 16)
+            b = int(cleaned[4:6], 16)
+        except ValueError as exc:
+            raise ValueError(f"Invalid bg_color_hex: {hex_str!r}") from exc
         return np.array([r, g, b])
+
+    @staticmethod
+    def _parse_duration(value: Any) -> float | None:
+        if value is None or isinstance(value, bool):
+            return None
+        try:
+            parsed = float(value)
+        except (TypeError, ValueError):
+            return None
+        return parsed if math.isfinite(parsed) and parsed >= 0 else None
 
     def _probe_video(self, path: Path) -> dict[str, Any] | None:
         """Probe a video for fps, duration, and dimensions."""
@@ -281,12 +318,19 @@ class GreenScreenComposite(BaseTool):
         # Parse fps from r_frame_rate (e.g., "30/1" or "15000/1001")
         fps_str = video_stream.get("r_frame_rate", "30/1")
         try:
-            num, den = fps_str.split("/")
-            fps = float(num) / float(den)
+            if "/" in str(fps_str):
+                num, den = str(fps_str).split("/", 1)
+                fps = float(num) / float(den)
+            else:
+                fps = float(fps_str)
         except (ValueError, ZeroDivisionError):
             fps = 30.0
 
-        duration = float(data.get("format", {}).get("duration", 0))
+        duration = self._parse_duration(data.get("format", {}).get("duration"))
+        if duration is None:
+            duration = self._parse_duration(video_stream.get("duration"))
+        if duration is None:
+            duration = 0.0
 
         return {
             "fps": fps,
@@ -408,13 +452,16 @@ class GreenScreenComposite(BaseTool):
             "ffmpeg", "-y",
             "-i", str(video_path),
             "-i", str(audio_source),
-            "-t", f"{duration:.3f}",
+        ]
+        if duration > 0:
+            cmd.extend(["-t", f"{duration:.3f}"])
+        cmd.extend([
             "-c:v", "copy",
             "-c:a", "aac", "-b:a", "192k",
             "-map", "0:v:0", "-map", "1:a:0",
             "-shortest",
             str(output_path),
-        ]
+        ])
         self.run_command(cmd, timeout=300)
 
     def _cleanup_temp(self, temp_dir: Path) -> None:
