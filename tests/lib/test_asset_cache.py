@@ -351,3 +351,69 @@ def test_zero_capacity_leaves_successful_source_uncached(tmp_path):
     assert cache.stats()["total_bytes"] == 0
     assert cache.stats()["entry_count"] == 0
     assert asset.read_bytes() == b"1234"
+
+
+# ----------------------------------------------------------------------
+# Path confinement, env-var sanitization, and atomic blob writes
+# ----------------------------------------------------------------------
+
+
+def test_default_max_total_bytes_rejects_non_finite_and_negative(monkeypatch):
+    default_cap = 20 * 1024 * 1024 * 1024
+    for bad in ("inf", "-inf", "nan", "-5", "abc"):
+        monkeypatch.setenv("OPENMONTAGE_ASSET_CACHE_MAX_GB", bad)
+        assert default_max_total_bytes() == default_cap
+    monkeypatch.setenv("OPENMONTAGE_ASSET_CACHE_MAX_GB", "0")
+    assert default_max_total_bytes() == 0
+
+
+def test_store_and_restore_reject_unsafe_keys(tmp_path):
+    cache = AssetCache(cache_dir=tmp_path / "cache")
+    src = _fake_asset(tmp_path / "img.png", b"BYTES")
+    for bad_key in ("", ".", "..", "../escape", "a/b", "a\\b", "C:foo", "bad\x00key"):
+        assert cache.store(bad_key, src) is False
+        assert cache.try_restore(bad_key, tmp_path / "out.png") is None
+    assert not (tmp_path / "escape.png").exists()
+
+
+def test_tampered_manifest_cannot_read_or_delete_outside_cache_dir(tmp_path):
+    cache_dir = tmp_path / "cache"
+    cache = AssetCache(cache_dir=cache_dir, max_total_bytes=16)
+    outside = _fake_asset(tmp_path / "secret.txt", b"DO-NOT-TOUCH")
+
+    # Inject a tampered manifest entry pointing outside cache_dir.
+    tampered = AssetCacheEntry(
+        key="evil",
+        file_name="../secret.txt",
+        size_bytes=12,
+        added_at=1.0,
+        last_access_at=1.0,
+    )
+    with open(cache.manifest_path, "w", encoding="utf-8") as f:
+        f.write(json.dumps(tampered.to_dict()) + "\n")
+
+    # Reading/restoring must ignore the tampered row and never expose outside bytes.
+    dest = tmp_path / "restored.txt"
+    assert cache.try_restore("evil", dest) is None
+    assert not dest.exists()
+
+    # Defense in depth: even if an unsafe entry is handed directly to eviction,
+    # the file outside cache_dir must never be unlinked.
+    entries = {"evil": tampered}
+    cache._evict_to_fit_locked(entries, needed_bytes=10)
+    assert outside.exists()
+    assert outside.read_bytes() == b"DO-NOT-TOUCH"
+    assert "evil" not in entries
+
+
+def test_atomic_store_cleans_temp_file_on_failure(tmp_path, monkeypatch):
+    cache = AssetCache(cache_dir=tmp_path / "cache")
+    src = _fake_asset(tmp_path / "img.png", b"BYTES")
+
+    def boom(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("lib.asset_cache.shutil.copy2", boom)
+    assert cache.store("k-fail", src) is False
+    assert not (cache.cache_dir / "k-fail.png").exists()
+    assert list(cache.cache_dir.glob(".blob.*.tmp")) == []
