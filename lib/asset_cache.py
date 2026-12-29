@@ -61,6 +61,7 @@ Non-goals (intentional for this phase)
 from __future__ import annotations
 
 import json
+import math
 import os
 import shutil
 import tempfile
@@ -118,16 +119,59 @@ def default_max_total_bytes() -> int:
     """Resolve the max-cache-size budget.
 
     Honors ``OPENMONTAGE_ASSET_CACHE_MAX_GB`` (float or int) if set, else the
-    default 20 GB. An invalid override falls back to the default rather than
-    crashing a production run over a bad env var.
+    default 20 GB. An invalid, non-finite, or negative override falls back to
+    the default rather than crashing a production run over a bad env var.
     """
     override = os.environ.get("OPENMONTAGE_ASSET_CACHE_MAX_GB")
     if override:
         try:
-            return int(float(override) * 1024 * 1024 * 1024)
-        except ValueError:
+            gb = float(override)
+            if math.isfinite(gb) and gb >= 0:
+                return int(gb * 1024 * 1024 * 1024)
+        except (ValueError, OverflowError):
             pass
     return _DEFAULT_MAX_TOTAL_BYTES
+
+
+# ----------------------------------------------------------------------
+# Path confinement helpers
+# ----------------------------------------------------------------------
+
+
+def _is_safe_cache_key(key: str) -> bool:
+    """Validate that a cache key cannot escape the cache directory."""
+    if not key or not isinstance(key, str):
+        return False
+    if "\x00" in key:
+        return False
+    if any(sep in key for sep in ("/", "\\", ":")) or ".." in key:
+        return False
+    if key.strip() in {".", ".."}:
+        return False
+    return True
+
+
+def _safe_blob_path(cache_dir: Path, name: str) -> Optional[Path]:
+    """Resolve a blob path and verify it stays strictly within ``cache_dir``."""
+    if not name or not isinstance(name, str):
+        return None
+    if "\x00" in name:
+        return None
+    if any(sep in name for sep in ("/", "\\", ":")) or ".." in name:
+        return None
+    if name.strip() in {".", ".."}:
+        return None
+    raw = cache_dir / name
+    if raw.is_symlink():
+        return None
+    try:
+        resolved_dir = cache_dir.resolve()
+        candidate = raw.resolve()
+        if candidate.is_relative_to(resolved_dir) and candidate != resolved_dir:
+            return candidate
+    except (ValueError, RuntimeError, OSError):
+        return None
+    return None
 
 
 # ----------------------------------------------------------------------
@@ -290,6 +334,10 @@ class AssetCache:
                     try:
                         d = json.loads(line)
                         entry = AssetCacheEntry.from_dict(d)
+                        if not _is_safe_cache_key(entry.key):
+                            continue
+                        if _safe_blob_path(self.cache_dir, entry.file_name) is None:
+                            continue
                         entries[entry.key] = entry
                     except (json.JSONDecodeError, KeyError, TypeError, ValueError):
                         continue
@@ -329,6 +377,9 @@ class AssetCache:
         pruned and the call reports a miss so the caller regenerates.
         """
         dest = Path(dest)
+        if not _is_safe_cache_key(key):
+            self.misses += 1
+            return None
         with self._locked():
             entries = self._read_manifest()
             entry = entries.get(key)
@@ -336,8 +387,8 @@ class AssetCache:
                 self.misses += 1
                 return None
 
-            blob_path = self.cache_dir / entry.file_name
-            if not blob_path.exists():
+            blob_path = _safe_blob_path(self.cache_dir, entry.file_name)
+            if blob_path is None or not blob_path.exists():
                 del entries[key]
                 self._write_manifest(entries)
                 self.misses += 1
@@ -395,6 +446,8 @@ class AssetCache:
         Returns ``True`` if stored (or already present), ``False`` on failure
         (missing/empty or oversized source, lock timeout, link/copy failure).
         """
+        if not _is_safe_cache_key(key):
+            return False
         source_path = Path(source_path)
         if not source_path.exists():
             return False
@@ -413,31 +466,30 @@ class AssetCache:
         with self._locked():
             entries = self._read_manifest()
 
-            if key in entries and (self.cache_dir / entries[key].file_name).exists():
-                entries[key].last_access_at = time.time()
-                self._write_manifest(entries)
-                return True
+            existing = entries.get(key)
+            if existing is not None:
+                existing_blob = _safe_blob_path(self.cache_dir, existing.file_name)
+                if existing_blob is not None and existing_blob.exists():
+                    existing.last_access_at = time.time()
+                    self._write_manifest(entries)
+                    return True
 
             # An existing content key is still a hit; a new artifact that can
             # never fit must not evict usable entries or exceed the cache cap.
             if size_bytes > self.max_total_bytes:
                 return False
 
-            self._evict_to_fit_locked(entries, size_bytes)
-
             # Blob name is the key plus the source extension. Keys are SHA-256
             # hex, so they are unique and filesystem-safe.
             ext = source_path.suffix or ""
             blob_name = f"{key}{ext}"
-            blob_path = self.cache_dir / blob_name
+            blob_path = _safe_blob_path(self.cache_dir, blob_name)
+            if blob_path is None:
+                return False
 
-            if blob_path.exists():
-                try:
-                    blob_path.unlink()
-                except OSError:
-                    return False
+            self._evict_to_fit_locked(entries, size_bytes)
 
-            if not _copy_file(source_path, blob_path):
+            if not _copy_file_atomic(source_path, blob_path):
                 return False
 
             now = time.time()
@@ -503,13 +555,14 @@ class AssetCache:
         for victim in sorted_victims:
             if current_bytes + needed_bytes <= self.max_total_bytes:
                 break
-            blob_path = self.cache_dir / victim.file_name
-            try:
-                if blob_path.exists():
-                    blob_path.unlink()
-            except OSError:
-                # In-use on Windows, for instance. Leave it; try the next.
-                continue
+            blob_path = _safe_blob_path(self.cache_dir, victim.file_name)
+            if blob_path is not None:
+                try:
+                    if blob_path.exists():
+                        blob_path.unlink()
+                except OSError:
+                    # In-use on Windows, for instance. Leave it; try the next.
+                    continue
             current_bytes -= victim.size_bytes
             del entries[victim.key]
             self.evictions_count += 1
@@ -519,6 +572,28 @@ class AssetCache:
 # ----------------------------------------------------------------------
 # Module-level helpers
 # ----------------------------------------------------------------------
+
+
+def _copy_file_atomic(src: Path, dst: Path) -> bool:
+    """Copy ``src`` into a sibling temp file and atomically replace ``dst``."""
+    src = Path(src)
+    dst = Path(dst)
+    tmp_name: Optional[str] = None
+    try:
+        tmp_fd, tmp_name = tempfile.mkstemp(
+            prefix=".blob.", suffix=".tmp", dir=str(dst.parent)
+        )
+        os.close(tmp_fd)
+        shutil.copy2(str(src), tmp_name)
+        os.replace(tmp_name, dst)
+        return True
+    except (OSError, shutil.SameFileError):
+        if tmp_name and os.path.exists(tmp_name):
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+        return False
 
 
 def _copy_file(src: Path, dst: Path) -> bool:
