@@ -254,3 +254,52 @@ class TestFindingsFixes:
         fake_video.write_bytes(b"\x00" * 4096)
         res = client.get("/thumb/vid/renders/final.mp4")
         assert res.status_code == 404  # never the raw video bytes (F-03)
+        assert list(server_mod.THUMB_CACHE_DIR.glob("*.tmp.jpg")) == []
+
+    def test_thumb_extracts_frame_zero_for_short_video_under_1_5s(self, client, projects_root):
+        import shutil
+        import subprocess
+
+        if shutil.which("ffmpeg") is None:
+            pytest.skip("ffmpeg not installed")
+        p = _make_project(projects_root, "shortvid")
+        clip = p / "assets" / "video" / "shot.mp4"
+        clip.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-loglevel", "error",
+                "-f", "lavfi", "-i", "color=c=blue:s=160x90:d=0.5:r=10",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                str(clip),
+            ],
+            check=True,
+        )
+        res = client.get("/thumb/shortvid/assets/video/shot.mp4?w=320")
+        assert res.status_code == 200
+        assert res.headers["content-type"] == "image/jpeg"
+        assert res.content.startswith(b"\xff\xd8")
+        assert list(server_mod.THUMB_CACHE_DIR.glob("*.tmp.jpg")) == []
+
+    def test_project_of_change_ignores_sibling_directory_with_shared_prefix(self, projects_root):
+        sibling = projects_root.parent / "projects-archive" / "film" / "project.json"
+        assert server_mod._project_of_change(str(sibling)) is None
+        inside = projects_root / "film" / "project.json"
+        assert server_mod._project_of_change(str(inside)) == "film"
+
+    def test_safe_project_dir_rejects_nul_and_escaping_symlink(self, client, projects_root, tmp_path):
+        from fastapi import HTTPException
+
+        with pytest.raises(HTTPException) as exc_info:
+            server_mod._safe_project_dir("bad\x00id")
+        assert exc_info.value.status_code == 400
+
+        outside = tmp_path / "outside-project"
+        outside.mkdir()
+        link = projects_root / "escape"
+        try:
+            link.symlink_to(outside, target_is_directory=True)
+        except OSError:
+            pytest.skip("symlinks unavailable")
+
+        res = client.get("/api/project/escape/state")
+        assert res.status_code == 403

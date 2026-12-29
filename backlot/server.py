@@ -127,9 +127,12 @@ _PROJECTS_ROOT_STR = _os.path.normcase(str(PROJECTS_DIR.resolve()))
 def _project_of_change(path_str: str) -> Optional[str]:
     """Map a changed filesystem path to a project id (None = irrelevant)."""
     norm = _os.path.normcase(_os.path.normpath(path_str))
-    if not norm.startswith(_PROJECTS_ROOT_STR):
+    root = _PROJECTS_ROOT_STR.rstrip("\\/")
+    if not norm.startswith(root):
         return None
-    rel = norm[len(_PROJECTS_ROOT_STR):].lstrip("\\/")
+    if len(norm) == len(root) or norm[len(root)] not in ("/", "\\"):
+        return None
+    rel = norm[len(root) + 1:].lstrip("\\/")
     if not rel:
         return None
     parts = rel.replace("\\", "/").split("/")
@@ -323,9 +326,22 @@ def create_app() -> FastAPI:
 def _safe_project_dir(project_id: str) -> Path:
     # ':' rejects Windows drive-relative ids like "C:" (PROJECTS_DIR / "C:"
     # collapses back to PROJECTS_DIR itself).
-    if any(c in project_id for c in "/\\:") or project_id in (".", ".."):
+    if (
+        not project_id
+        or "\x00" in project_id
+        or any(c in project_id for c in "/\\:")
+        or project_id in (".", "..")
+    ):
         raise HTTPException(status_code=400, detail="invalid project id")
     project_dir = PROJECTS_DIR / project_id
+    resolved_root = PROJECTS_DIR.resolve()
+    try:
+        resolved_project = project_dir.resolve()
+        resolved_project.relative_to(resolved_root)
+    except (ValueError, OSError):
+        raise HTTPException(status_code=403, detail="path escapes projects root")
+    if resolved_project == resolved_root:
+        raise HTTPException(status_code=400, detail="invalid project id")
     if not project_dir.is_dir():
         raise HTTPException(status_code=404, detail=f"unknown project: {project_id}")
     return project_dir
@@ -342,6 +358,7 @@ def _thumbnail_for(source: Path, width: int) -> Optional[Path]:
     is_video = suffix in {".mp4", ".webm", ".mov"}
     if not (is_image or is_video):
         return None
+    tmp: Optional[Path] = None
     try:
         import hashlib
         stat = source.stat()
@@ -358,13 +375,20 @@ def _thumbnail_for(source: Path, width: int) -> Optional[Path]:
         tmp = THUMB_CACHE_DIR / f"{key}.{uuid.uuid4().hex[:8]}.tmp.jpg"
         if is_video:
             import subprocess
-            result = subprocess.run(
-                ["ffmpeg", "-y", "-loglevel", "error", "-ss", "1.5",
-                 "-i", str(source), "-frames:v", "1",
-                 "-vf", f"scale={width}:-2", str(tmp)],
-                capture_output=True, timeout=30,
-            )
-            if result.returncode != 0 or not tmp.is_file():
+            extracted = False
+            # Try 1.5s first to skip black intros, then fall back to frame 0
+            # for short clips (<1.5s) where seeking to 1.5s lands past EOF.
+            for seek in ("1.5", "0"):
+                result = subprocess.run(
+                    ["ffmpeg", "-y", "-loglevel", "error", "-ss", seek,
+                     "-i", str(source), "-frames:v", "1",
+                     "-vf", f"scale={width}:-2", str(tmp)],
+                    capture_output=True, timeout=30,
+                )
+                if result.returncode == 0 and tmp.is_file() and tmp.stat().st_size > 0:
+                    extracted = True
+                    break
+            if not extracted:
                 return None
         else:
             from PIL import Image
@@ -373,9 +397,14 @@ def _thumbnail_for(source: Path, width: int) -> Optional[Path]:
                 img.thumbnail((width, width * 3))
                 img.save(tmp, "JPEG", quality=82)
         tmp.replace(cached)
+        tmp = None
         return cached
     except Exception:
         return None
+    finally:
+        if tmp is not None:
+            with suppress(OSError):
+                tmp.unlink()
 
 
 app = create_app()
