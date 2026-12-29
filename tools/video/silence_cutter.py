@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -304,9 +306,8 @@ class SilenceCutter(BaseTool):
         if not speech_segments:
             return ToolResult(success=False, error="No speech segments found")
 
-        temp_dir = output_path.parent / ".silence_cut_tmp"
-        temp_dir.mkdir(parents=True, exist_ok=True)
-
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        temp_dir = Path(tempfile.mkdtemp(prefix=".silence_cut_", dir=output_path.parent))
         try:
             # Cut each speech segment
             seg_files = []
@@ -350,16 +351,7 @@ class SilenceCutter(BaseTool):
         except Exception as e:
             return ToolResult(success=False, error=f"Jump cut render failed: {e}")
         finally:
-            # Clean up temp files
-            for f in temp_dir.glob("*"):
-                try:
-                    f.unlink()
-                except OSError:
-                    pass
-            try:
-                temp_dir.rmdir()
-            except OSError:
-                pass
+            shutil.rmtree(temp_dir, ignore_errors=True)
 
     def _render_speed_up(
         self,
@@ -374,9 +366,8 @@ class SilenceCutter(BaseTool):
         This is less jarring than jump cuts — the viewer sees a brief
         fast-forward during pauses.
         """
-        temp_dir = output_path.parent / ".silence_speed_tmp"
-        temp_dir.mkdir(parents=True, exist_ok=True)
-
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        temp_dir = Path(tempfile.mkdtemp(prefix=".silence_speed_", dir=output_path.parent))
         try:
             # Build a timeline of segments: speech at 1x, silence at Nx
             all_segments = []
@@ -460,15 +451,7 @@ class SilenceCutter(BaseTool):
         except Exception as e:
             return ToolResult(success=False, error=f"Speed-up render failed: {e}")
         finally:
-            for f in temp_dir.glob("*"):
-                try:
-                    f.unlink()
-                except OSError:
-                    pass
-            try:
-                temp_dir.rmdir()
-            except OSError:
-                pass
+            shutil.rmtree(temp_dir, ignore_errors=True)
 
     @staticmethod
     def _build_atempo_chain(factor: float) -> str:

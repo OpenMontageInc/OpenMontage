@@ -115,3 +115,44 @@ def test_no_silence_returns_original_source(tmp_path: Path) -> None:
     assert result.success, result.error
     assert result.artifacts == [str(path)]
     assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("mode,folder", [("remove", ".silence_cut_tmp"), ("speed_up", ".silence_speed_tmp")])
+def test_render_leaves_other_jobs_files_alone(
+    tmp_path: Path, source: Path, mode, folder, monkeypatch,
+):
+    existing = tmp_path / folder
+    existing.mkdir()
+    other = existing / "seg_0000.mp4"
+    other.write_bytes(b"another job")
+    out = tmp_path / "render.mp4"
+    inputs = {
+        "input_path": str(source), "output_path": str(out), "mode": mode,
+        "padding_seconds": 0, "min_silence_duration": .3,
+    }
+    outer = SilenceCutter()
+    inner = SilenceCutter()
+    run = outer.run_command
+    workspaces = []
+
+    def interrupt(cmd, **kwargs):
+        if "concat" in cmd:
+            workspaces.append(Path(cmd[cmd.index("-i") + 1]).parent)
+            raise RuntimeError("interrupted concat")
+        return run(cmd, **kwargs)
+
+    def overlap(cmd, **kwargs):
+        if "concat" in cmd:
+            workspaces.append(Path(cmd[cmd.index("-i") + 1]).parent)
+            failed = inner.execute({**inputs, "output_path": str(tmp_path / "other.mp4")})
+            assert not failed.success and "interrupted concat" in failed.error
+        return run(cmd, **kwargs)
+
+    monkeypatch.setattr(inner, "run_command", interrupt)
+    monkeypatch.setattr(outer, "run_command", overlap)
+    result = outer.execute(inputs)
+    assert result.success, result.error
+    assert out.stat().st_size > 0
+    assert len(set(workspaces)) == 2
+    assert other.read_bytes() == b"another job"
+    assert {p for p in tmp_path.iterdir() if p.is_dir()} == {existing}
