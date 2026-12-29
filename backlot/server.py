@@ -311,7 +311,7 @@ _BACKLOT_PUBLIC_ORIGINS = {
     for origin in os.environ.get("BACKLOT_PUBLIC_ORIGINS", "https://montage.baobaooo.com").split(",")
     if origin.strip()
 }
-_WANGP_STATIC_CATALOG = REPO_ROOT.parent / "public" / "data" / "wangp-static-catalog.json"
+_WANGP_STATIC_CATALOG = REPO_ROOT / "public" / "data" / "wangp-static-catalog.json"
 # WanGP's model metadata contains a small set of image/edit pipelines that
 # internally use video tensors but return an image (or an image matte). Keep
 # the public API's output contract aligned with the actual downloadable file.
