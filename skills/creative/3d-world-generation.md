@@ -22,6 +22,18 @@ Use this Layer 2 skill when an animation or cinematic project needs a real, cont
 | edit | Carry camera times without changing region IDs or seed. |
 | compose | Browser-native: call `video_compose` on the authored HyperFrames workspace. Production Blender: render a numbered PNG sequence with resume enabled, then let `video_compose`/FFmpeg package frames and audio without pretending FFmpeg generated the motion. |
 
+## `blender_world` MP4 output (`video_path`)
+
+Add `video_path` to a `render_animation` call to also get an H.264 MP4 of frames `start_frame`..`end_frame`, ready to use as a video cut in `video_compose`. The PNG sequence is still written.
+
+- `output_path` is a frame prefix (`.../frame-` gives `frame-0001.png`) or a `#` pattern. In the file name, the last group of `#` becomes the frame number, zero-padded to the group's length. An image extension such as `.jpg` is replaced by `.png`; any other suffix is kept and `.png` is appended (`img_##.jpg` gives `img_07.png`).
+- Resume looks for those same names, from `start_frame`. A frame that is absent, empty, truncated or not a PNG counts as missing: Blender renders again from the first such frame to `end_frame`.
+- Every rendered still and frame must decode as a PNG, or the result is a failure.
+- `video_path` must be a new `.mp4` file; an existing file is never overwritten.
+- Requires `ffmpeg` on PATH. The MP4 is encoded at `fps` and has no audio.
+- With `resume: true` and all frames present, only the encode runs. The `.blend` must exist and be non-empty.
+- `render_still` requires an `output_path` ending in `.png`.
+
 ## Required asset metadata
 
 Record:

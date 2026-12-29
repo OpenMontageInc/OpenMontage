@@ -17,7 +17,8 @@
     "start_frame": {"type": "integer", "minimum": 1},
     "end_frame": {"type": "integer", "minimum": 1},
     "frame": {"type": "integer", "minimum": 1},
-    "resume": {"type": "boolean", "default": false}
+    "resume": {"type": "boolean", "default": false},
+    "video_path": {"type": "string"}
   },
   "additionalProperties": false
 }

@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
 from pathlib import Path
 from typing import Any
+
+from PIL import Image
 
 from tools.base_tool import (
     BaseTool,
@@ -40,14 +43,59 @@ def find_blender() -> Path | None:
     return Path(discovered).resolve() if discovered else None
 
 
+def _is_png(path: Path) -> bool:
+    try:
+        with Image.open(path, formats=["PNG"]) as image:
+            image.verify()  # catches a missing tail
+        with Image.open(path, formats=["PNG"]) as image:
+            image.load()  # catches undecodable pixel data; verify() leaves the image unusable
+        return True
+    except (OSError, SyntaxError, ValueError):
+        return False
+
+
 def first_missing_frame(output_prefix: str | Path, start_frame: int, end_frame: int) -> int | None:
     """Return the first missing PNG in a contiguous Blender image sequence."""
     prefix = Path(output_prefix).expanduser().resolve()
     for frame in range(start_frame, end_frame + 1):
-        candidate = prefix.parent / f"{prefix.name}{frame:04d}.png"
-        if not candidate.is_file():
+        if not _is_png(_frame_path(prefix, frame)):  # absent or invalid
             return frame
     return None
+
+
+# Extensions Blender swaps for .png when a "#" name ends in one; any other suffix is kept and .png appended.
+_REPLACED_EXTENSIONS = set(
+    ".bmp .cin .dds .dpx .exr .hdr .j2c .jp2 .jpeg .jpg .psd .rgb .rgba .sgi .tga .tif .tiff .webp".split()
+)
+
+
+def _frame_name_parts(name: str) -> tuple[str, int, str]:
+    """Split an output name into (head, digit count, tail) the way Blender numbers PNG frames."""
+    groups = list(re.finditer(r"#+", name))
+    if not groups:
+        return name, 4, ".png"
+    start, end = groups[-1].span()
+    head, tail = name[:start], name[end:]
+    extension = os.path.splitext(f"{head}0{tail}")[1]
+    if extension.lower() != ".png":
+        if tail and extension.lower() in _REPLACED_EXTENSIONS:
+            tail = tail[: -len(extension)]
+        tail += ".png"
+    return head, end - start, tail
+
+
+def _frame_path(prefix: Path, frame: int) -> Path:
+    head, digits, tail = _frame_name_parts(prefix.name)
+    return prefix.parent / f"{head}{frame:0{digits}d}{tail}"
+
+
+def _frame_paths(output_prefix: str | Path, start_frame: int, end_frame: int) -> list[Path]:
+    prefix = Path(output_prefix).expanduser().resolve()
+    return [_frame_path(prefix, frame) for frame in range(start_frame, end_frame + 1)]
+
+
+def _stamp(path: Path) -> int | None:
+    return path.stat().st_mtime_ns if path.is_file() else None
 
 
 class BlenderWorld(BaseTool):
@@ -107,6 +155,7 @@ class BlenderWorld(BaseTool):
             "end_frame": {"type": "integer", "minimum": 1},
             "frame": {"type": "integer", "minimum": 1},
             "resume": {"type": "boolean", "default": False},
+            "video_path": {"type": "string"},
         },
     }
     output_schema = {"type": "object"}
@@ -132,6 +181,7 @@ class BlenderWorld(BaseTool):
         blender = find_blender()
         if not blender:
             return ToolResult(success=False, error="Blender not found. " + self.install_instructions)
+
         operation = str(inputs.get("operation") or "")
         if operation == "doctor":
             process = subprocess.run(
@@ -150,19 +200,26 @@ class BlenderWorld(BaseTool):
             return ToolResult(success=False, error=f"Unknown operation: {operation}")
         if not isinstance(inputs.get("world_spec"), dict):
             return ToolResult(success=False, error="world_spec is required")
+
         output_raw = inputs.get("output_path")
         if operation != "build" and not output_raw:
             return ToolResult(success=False, error="output_path is required for rendering")
+        if operation == "render_still" and not str(output_raw).lower().endswith(".png"):
+            return ToolResult(success=False, error="render_still output_path must end in .png")
+
         blend_raw = inputs.get("blend_path") or (
             str(Path(str(output_raw)).with_suffix(".blend")) if output_raw else "blender-world.blend"
         )
         blend_path = Path(str(blend_raw)).expanduser().resolve()
+        video = Path(str(inputs["video_path"])).expanduser().resolve() if inputs.get("video_path") else None
+        if video and (operation != "render_animation" or video.suffix.lower() != ".mp4" or video.exists()):
+            return ToolResult(success=False, error=f"video_path needs render_animation and a new .mp4 file: {video}")
         blend_path.parent.mkdir(parents=True, exist_ok=True)
         spec_path = blend_path.with_suffix(".world.json")
         spec_path.write_text(json.dumps(inputs["world_spec"], indent=2), encoding="utf-8")
 
         command = [
-            str(blender), "--background", "--python", str(_RUNTIME_SCRIPT), "--",
+            str(blender), "--background", "--python-exit-code", "1", "--python", str(_RUNTIME_SCRIPT), "--",
             "--operation", operation,
             "--spec", str(spec_path),
             "--blend", str(blend_path),
@@ -172,29 +229,45 @@ class BlenderWorld(BaseTool):
             "--fps", str(int(inputs.get("fps", 30))),
             "--duration", str(float(inputs.get("duration_seconds", 60))),
         ]
+
         requested_start = int(inputs.get("start_frame", 1))
         requested_end = int(inputs.get("end_frame") or round(
             float(inputs.get("duration_seconds", 60)) * int(inputs.get("fps", 30))
         ))
         effective_start = requested_start
+
         if operation == "render_animation" and inputs.get("resume"):
             if not output_raw:
                 return ToolResult(success=False, error="output_path is required to resume a render")
+
             missing = first_missing_frame(output_raw, requested_start, requested_end)
             if missing is None:
-                return ToolResult(
-                    success=True,
-                    data={
-                        "blender_path": str(blender),
-                        "blend_path": str(blend_path),
-                        "output": str(output_raw),
-                        "already_complete": True,
-                        "start_frame": requested_start,
-                        "end_frame": requested_end,
-                    },
-                    model="blender-4.5-lts-eevee-next",
+                # Ensure the Blender project exists before declaring the render complete.
+                if not blend_path.is_file() or blend_path.stat().st_size == 0:
+                    return ToolResult(
+                        success=False,
+                        error=f"{blend_path} is missing or empty. Run operation=build "
+                              "with this blend_path, then resume again.",
+                    )
+
+                return self._finish(
+                    ToolResult(
+                        success=True,
+                        data={
+                            "blender_path": str(blender),
+                            "blend_path": str(blend_path),
+                            "output": str(output_raw),
+                            "already_complete": True,
+                            "start_frame": requested_start,
+                            "end_frame": requested_end,
+                        },
+                        model="blender-4.5-lts-eevee-next",
+                    ),
+                    video, output_raw, requested_start, requested_end, inputs,
                 )
+
             effective_start = missing
+
         if inputs.get("start_frame") is not None or operation == "render_animation":
             command.extend(["--start-frame", str(effective_start)])
         if inputs.get("end_frame") is not None or operation == "render_animation":
@@ -204,6 +277,14 @@ class BlenderWorld(BaseTool):
         if output_raw:
             command.extend(["--output", str(Path(str(output_raw)).expanduser().resolve())])
 
+        # Files this run must (re)write; their previous timestamps expose stale leftovers.
+        written = [blend_path]
+        if operation == "render_still":
+            written.append(Path(str(output_raw)).expanduser().resolve())
+        elif operation == "render_animation":
+            written += _frame_paths(output_raw, effective_start, requested_end)
+        before = {path: _stamp(path) for path in written}
+
         started = time.time()
         try:
             process = subprocess.run(
@@ -212,30 +293,79 @@ class BlenderWorld(BaseTool):
             )
         except Exception as exc:
             return ToolResult(success=False, error=f"Blender invocation failed: {exc}")
+
         if process.returncode != 0:
             return ToolResult(success=False, error="Blender world build failed: " + (process.stderr or process.stdout)[-3000:])
+
+        for path in written:
+            if not path.is_file() or path.stat().st_size == 0 or _stamp(path) == before[path]:
+                return ToolResult(success=False, error=f"Blender did not write {path}")
+        for path in written[1:]:  # everything after the .blend is a rendered image
+            if not _is_png(path):
+                return ToolResult(success=False, error=f"Blender did not write a valid PNG: {path}")
 
         artifacts = [str(spec_path), str(blend_path)]
         if output_raw:
             output = Path(str(output_raw)).expanduser().resolve()
             if output.exists():
                 artifacts.append(str(output))
+
         report_path = blend_path.with_suffix(".report.json")
         if report_path.exists():
             artifacts.append(str(report_path))
-        return ToolResult(
-            success=True,
-            data={
-                "blender_path": str(blender),
-                "blend_path": str(blend_path),
-                "output": str(output_raw or ""),
-                "report": str(report_path),
-                "start_frame": effective_start if operation == "render_animation" else None,
-                "end_frame": requested_end if operation == "render_animation" else None,
-                "resumed": bool(operation == "render_animation" and inputs.get("resume") and effective_start > requested_start),
-            },
-            artifacts=artifacts,
-            duration_seconds=round(time.time() - started, 2),
-            seed=inputs["world_spec"].get("seed"),
-            model="blender-4.5-lts-eevee-next",
+
+        return self._finish(
+            ToolResult(
+                success=True,
+                data={
+                    "blender_path": str(blender),
+                    "blend_path": str(blend_path),
+                    "output": str(output_raw or ""),
+                    "report": str(report_path),
+                    "start_frame": effective_start if operation == "render_animation" else None,
+                    "end_frame": requested_end if operation == "render_animation" else None,
+                    "resumed": bool(operation == "render_animation" and inputs.get("resume") and effective_start > requested_start),
+                },
+                artifacts=artifacts,
+                duration_seconds=round(time.time() - started, 2),
+                seed=inputs["world_spec"].get("seed"),
+                model="blender-4.5-lts-eevee-next",
+            ),
+            video, output_raw, requested_start, requested_end, inputs,
         )
+
+    def _finish(
+        self, result: ToolResult, video: Path | None, output_raw: Any,
+        start_frame: int, end_frame: int, inputs: dict[str, Any],
+    ) -> ToolResult:
+        """Encode the PNG sequence to MP4 when requested; same settings as threejs_world."""
+        if video is None:
+            return result
+        ffmpeg = shutil.which("ffmpeg")
+        broken = [p for p in _frame_paths(output_raw, start_frame, end_frame) if not _is_png(p)]
+        if not ffmpeg or broken:
+            return ToolResult(success=False, error="ffmpeg not found" if not ffmpeg else f"Unusable frame: {broken[0]}")
+        video.parent.mkdir(parents=True, exist_ok=True)
+        partial = video.with_name(f"{video.stem}.partial.mp4")
+        fps = str(int(inputs.get("fps", 30)))
+        prefix = Path(str(output_raw)).expanduser().resolve()
+        head, digits, tail = _frame_name_parts(prefix.name)
+        head = str(prefix.parent / "_")[:-1] + head
+        pattern = f"{head.replace('%', '%%')}%0{digits}d{tail.replace('%', '%%')}"
+        try:
+            process = subprocess.run(
+                [ffmpeg, "-y", "-loglevel", "error", "-xerror", "-framerate", fps, "-start_number", str(start_frame),
+                 "-i", pattern,
+                 "-frames:v", str(end_frame - start_frame + 1),
+                 "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                 str(partial)],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return ToolResult(success=False, error=f"MP4 encoding failed: {exc}")
+        if process.returncode != 0 or not partial.is_file() or partial.stat().st_size == 0:
+            return ToolResult(success=False, error="MP4 encoding failed: " + process.stderr[-2000:])
+        partial.replace(video)
+        result.data["video"] = str(video)
+        result.artifacts.append(str(video))
+        return result
