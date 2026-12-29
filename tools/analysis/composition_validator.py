@@ -170,15 +170,40 @@ class CompositionValidator(BaseTool):
         info.append(f"Video duration: {video_duration}s ({len(cuts)} cuts)")
         info.append(f"Render runtime: {runtime or 'default (remotion)'}; assets root: {assets_root}")
 
-        # --- Check 3: Cut ordering and gaps ---
+        # --- Check 3: Cut ordering, overlaps, and gaps ---
+        # Allow a 1ms tolerance so frame-rate rounding (e.g. 30fps 1.333s vs
+        # 1.334s) does not trigger false overlaps or gaps.
+        timeline_eps = 1e-3
         sorted_cuts = sorted(cuts, key=lambda c: c.get("in_seconds", 0))
+        prev_cut_id: Any = None
+        prev_out: float | None = None
         for i, cut in enumerate(sorted_cuts):
+            cut_id = cut.get("id", i)
             in_s = cut.get("in_seconds", 0)
             out_s = cut.get("out_seconds", 0)
+            if in_s < 0:
+                errors.append(
+                    f"Cut '{cut_id}': in_seconds ({in_s}) must be >= 0"
+                )
             if out_s <= in_s:
                 errors.append(
-                    f"Cut '{cut.get('id', i)}': out_seconds ({out_s}) <= in_seconds ({in_s})"
+                    f"Cut '{cut_id}': out_seconds ({out_s}) <= in_seconds ({in_s})"
                 )
+                continue
+            if prev_out is not None:
+                if in_s < prev_out - timeline_eps:
+                    errors.append(
+                        f"Cut '{cut_id}' ({in_s}s-{out_s}s) overlaps previous cut "
+                        f"'{prev_cut_id}' (ends at {prev_out}s)"
+                    )
+                elif in_s > prev_out + timeline_eps:
+                    warnings.append(
+                        f"Gap of {in_s - prev_out:.2f}s between cut '{prev_cut_id}' "
+                        f"(ends at {prev_out}s) and cut '{cut_id}' (starts at {in_s}s)"
+                    )
+            if prev_out is None or out_s > prev_out:
+                prev_out = out_s
+                prev_cut_id = cut_id
 
         # --- Check 4: Asset files exist ---
         for cut in cuts:
