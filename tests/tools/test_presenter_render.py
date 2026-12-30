@@ -16,7 +16,9 @@ import pytest
 from schemas.artifacts import validate_artifact
 from tools.video.video_compose import VideoCompose
 
-COMPOSER = Path(__file__).resolve().parents[2] / "remotion-composer"
+REPO = Path(__file__).resolve().parents[2]
+COMPOSER = REPO / "remotion-composer"
+AVATAR_GUIDES = REPO / "skills" / "pipelines" / "avatar-spokesperson"
 
 
 def _edit(cuts: list[dict], **extra) -> dict:
@@ -25,6 +27,12 @@ def _edit(cuts: list[dict], **extra) -> dict:
 
 def _cut(id_: str, start: float, end: float, source: str = "host.mp4", **extra) -> dict:
     return {"id": id_, "source": source, "in_seconds": start, "out_seconds": end, **extra}
+
+
+def _guide_positions() -> dict[str, str]:
+    """The position the avatar edit guide gives for each overlay type."""
+    guide = (AVATAR_GUIDES / "edit-director.md").read_text(encoding="utf-8")
+    return dict(re.findall(r'^- `(\w+)`:.*"position": "(\w+)"', guide, re.MULTILINE))
 
 
 def _footage(path: Path, size: str = "640x360", *, rotate: int = 0) -> Path:
@@ -97,21 +105,46 @@ def test_a_cut_it_cannot_play_is_an_error_not_a_gap(remotion_call, cut, tmp_path
     assert not remotion_call
 
 
-def test_an_asset_overlay_is_an_error_that_names_it(remotion_call, tmp_path) -> None:
-    logo = {"asset_id": "logo", "start_seconds": 0, "end_seconds": 1, "position": {"x": 0, "y": 0}}
-    edit = _edit([_cut("a", 0, 2)], overlays=[logo])
+@pytest.mark.parametrize("overlay, name", [
+    ({"asset_id": "logo", "start_seconds": 0, "end_seconds": 1, "position": {"x": 0, "y": 0}}, "logo"),
+    ({"type": "provider_chip", "providers": ["Veo"], "in_seconds": 0, "out_seconds": 1}, "provider_chip"),
+], ids=["asset", "component of another composition"])
+def test_an_overlay_it_does_not_draw_is_an_error_that_names_it(remotion_call, overlay, name, tmp_path) -> None:
+    title = {"type": "section_title", "text": "Hi", "in_seconds": 0, "out_seconds": 1}
+    edit = _edit([_cut("a", 0, 2)], overlays=[title, overlay])
     validate_artifact("edit_decisions", edit)
     result = VideoCompose()._remotion_render({"edit_decisions": edit, "output_path": str(tmp_path / "out.mp4")})
 
-    assert not result.success and "logo" in result.error
+    assert not result.success and name in result.error and "section_title" not in result.error
     assert not remotion_call
+
+
+def test_the_overlay_types_it_accepts_are_the_ones_talking_head_draws() -> None:
+    source = (COMPOSER / "src" / "TalkingHead.tsx").read_text(encoding="utf-8")
+
+    assert set(re.findall(r'overlay\.type === "(\w+)"', source)) == VideoCompose._TALKING_HEAD_OVERLAYS
+
+
+@pytest.mark.parametrize("transform, ignored", [
+    ({"crop": {"x": 0, "y": 0, "width": 320, "height": 360}}, "crop"),
+    ({"scale": 1.2}, "scale"),
+    ({"scale": 1.0, "position": "center"}, None),
+], ids=["crop", "scale", "defaults"])
+def test_a_reframed_cut_is_an_error_not_the_full_picture(remotion_call, transform, ignored, tmp_path) -> None:
+    edit = _edit([_cut("ok", 0, 2), _cut("reframed", 0, 2, transform=transform)])
+    validate_artifact("edit_decisions", edit)
+    result = VideoCompose()._remotion_render({"edit_decisions": edit, "output_path": str(tmp_path / "out.mp4")})
+
+    assert result.success == (ignored is None)
+    if ignored:
+        assert f"reframed (transform.{ignored})" in result.error and "ok" not in result.error
+        assert not remotion_call
 
 
 def test_the_overlays_the_error_and_the_guides_name_validate() -> None:
     """They send cards to edit_decisions.overlays, so the edit checkpoint must accept those types."""
     with pytest.raises(ValueError) as error:
         VideoCompose._cuts_to_talking_head_clips([_cut("card", 0, 2, type="text_card")])
-    skills = Path(__file__).resolve().parents[2] / "skills" / "pipelines"
     named = set(re.findall(r"section_title|stat_reveal|hero_title|text_card|stat_card", str(error.value).split("overlays")[1]))
 
     assert named == {"section_title", "stat_reveal", "hero_title"}
@@ -119,7 +152,14 @@ def test_the_overlays_the_error_and_the_guides_name_validate() -> None:
         overlay = {"type": type_, "text": "Hi", "in_seconds": 1, "out_seconds": 2}
         validate_artifact("edit_decisions", _edit([_cut("a", 0, 2)], overlays=[overlay]))
         for pipeline in ("talking-head", "avatar-spokesperson"):
-            assert f"`{type_}`" in (skills / pipeline / "edit-director.md").read_text(encoding="utf-8")
+            guide = REPO / "skills" / "pipelines" / pipeline / "edit-director.md"
+            assert f"`{type_}`" in guide.read_text(encoding="utf-8")
+    assert set(_guide_positions()) == named, "the default position leaves short landscape frames"
+
+
+def test_the_compose_guide_says_how_to_add_the_subtitles() -> None:
+    """The final review only lists them as an issue: it still says pass and present_to_user."""
+    assert "`burn_subtitles`" in (AVATAR_GUIDES / "compose-director.md").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("profile, rotate, expected", [
@@ -198,14 +238,23 @@ def test_props_that_already_name_the_video_are_left_alone(remotion_call, tmp_pat
 
 
 def test_a_presenter_edit_renders(tmp_path) -> None:
-    """Real render: the footage's last second, then its first two at double speed, under a title that ends 1 s later."""
+    """Real render: the footage's last second, then its first two at double speed, under cards that end 1 s later.
+
+    The cards are where the guide puts them, on 720p landscape footage.
+    """
     if not (shutil.which("npx") and (COMPOSER / "node_modules").exists()):
         pytest.skip("Remotion is not installed")
     Image = pytest.importorskip("PIL.Image")
-    _footage(tmp_path / "host.mp4")
+    from PIL import ImageChops
+    _footage(tmp_path / "host.mp4", "1280x720")
+    positions = _guide_positions()
     edit = _edit(
         [_cut("end", 2, 3, "host"), _cut("start", 0, 2, "host", speed=2)],
-        overlays=[{"type": "section_title", "text": "TITLE", "in_seconds": 1, "out_seconds": 3, "position": "upper_third"}],
+        overlays=[
+            {"type": type_, "text": "49", "subtitle": "a month", "in_seconds": 1, "out_seconds": 3,
+             "position": positions.get(type_, "lower_third")}
+            for type_ in ("section_title", "stat_reveal")
+        ],
         subtitles={"enabled": True, "source": str(tmp_path / "subs.srt")},
     )
     (tmp_path / "subs.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nHi\n")
@@ -223,7 +272,7 @@ def test_a_presenter_edit_renders(tmp_path) -> None:
         ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_streams", "-of", "json", str(output)],
         check=True, capture_output=True, text=True,
     ).stdout)["streams"][0]
-    assert (video["width"], video["height"], video["nb_frames"]) == (640, 360, "90")
+    assert (video["width"], video["height"], video["nb_frames"]) == (1280, 720, "90")
     review = result.data["final_review"]
     assert not review["checks"]["subtitle_check"]["subtitles_present"]
     assert result.data["warnings"][0] in review["issues_found"]
@@ -250,9 +299,15 @@ def test_a_presenter_edit_renders(tmp_path) -> None:
         red, green, blue = frame(seconds).getpixel((20, 40))
         return max((red, "red"), (green, "green"), (blue, "blue"))[1]
 
-    def title(seconds: float) -> bool:
-        low, high = frame(seconds).crop((10, 10, 630, 350)).convert("L").getextrema()
-        return high - low > 60
+    def white_text(seconds: float, half: int):
+        """Box around the near-white text in the left or right half of the frame."""
+        darkest = ImageChops.darker(*frame(seconds).crop((640 * half, 0, 640 * (half + 1), 720)).split()[:2])
+        return darkest.point(lambda value: 255 * (value > 200)).getbbox()
 
     assert [footage(t) for t in (0.5, 1.25, 1.75, 2.1, 2.9)] == ["blue", "red", "green", "green", "green"]
-    assert [title(t) for t in (0.5, 1.4, 2.5)] == [False, True, True]
+    for half in (0, 1):  # the title, then the figure's label
+        assert white_text(0.5, half) is None
+        for seconds in (1.9, 2.5):
+            box = white_text(seconds, half)
+            assert box, "the card is not in the frame"
+            assert box[1] >= 60 and box[3] <= 660, "the card's 60 px padding leaves the frame"

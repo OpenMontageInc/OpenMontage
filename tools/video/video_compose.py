@@ -877,11 +877,12 @@ class VideoCompose(BaseTool):
         Cut times select a range of the source, as in ``_compose`` and
         ``_cuts_to_cinematic_scenes``. ``source_in_seconds`` wins when present.
 
-        Raises ValueError for a cut TalkingHead cannot play, so it is not
-        silently missing from the video.
+        Raises ValueError for a cut TalkingHead cannot play or reframe, so
+        nothing is silently missing from the video.
         """
         clips: list[dict[str, Any]] = []
         unplayable: list[str] = []
+        reframed: list[str] = []
         timeline_cursor = 0.0
 
         for index, cut in enumerate(cuts):
@@ -907,6 +908,10 @@ class VideoCompose(BaseTool):
                     "playbackRate": speed,
                 })
                 timeline_cursor += duration
+            transform = cut.get("transform") or {}
+            reframed += [
+                f"{cut_id} (transform.{key})" for key in ("crop", "scale") if transform.get(key) not in (None, {}, 1)
+            ]
 
         if unplayable:
             raise ValueError(
@@ -914,6 +919,12 @@ class VideoCompose(BaseTool):
                 + ", ".join(unplayable)
                 + ". Put cards in edit_decisions.overlays (section_title, stat_reveal "
                 "or hero_title), or use a renderer_family that draws them as scenes."
+            )
+        if reframed:
+            raise ValueError(
+                "TalkingHead does not reframe footage and would ignore: " + ", ".join(reframed)
+                + ". Reframe the source file first, for example with auto_reframe, and remove "
+                "the transform from the cut."
             )
         return clips
 
@@ -2090,6 +2101,12 @@ class VideoCompose(BaseTool):
         "subtitles.source. Add them to the rendered file with operation 'burn_subtitles'."
     )
 
+    # The overlay types TalkingHead.tsx draws; any other would be an empty panel.
+    _TALKING_HEAD_OVERLAYS = {
+        "text_card", "stat_card", "callout", "comparison", "bar_chart", "line_chart",
+        "pie_chart", "kpi_grid", "hero_title", "section_title", "stat_reveal",
+    }
+
     def _remotion_render(self, inputs: dict[str, Any]) -> ToolResult:
         """Render via Remotion (requires Node.js + npx).
 
@@ -2168,13 +2185,16 @@ class VideoCompose(BaseTool):
         if composition_id == "TalkingHead":
             if (props.get("subtitles") or {}).get("enabled") and not props.get("captions"):
                 warnings.append(self._SUBTITLES_NOT_DRAWN)
-            assets = [str(o["asset_id"]) for o in props.get("overlays") or [] if "asset_id" in o]
-            if assets:
+            undrawn = [
+                str(overlay.get("asset_id") or overlay.get("type")) for overlay in props.get("overlays") or []
+                if overlay.get("type") not in self._TALKING_HEAD_OVERLAYS
+            ]
+            if undrawn:
                 return ToolResult(
                     success=False,
                     error=(
-                        f"TalkingHead does not draw asset overlays ({', '.join(assets)}). Remove them and "
-                        "composite them on the rendered file with operation 'overlay'."
+                        f"TalkingHead does not draw these overlays: {', '.join(undrawn)}. Remove them. An "
+                        "image or video can go on the rendered file with operation 'overlay'."
                     ),
                 )
 

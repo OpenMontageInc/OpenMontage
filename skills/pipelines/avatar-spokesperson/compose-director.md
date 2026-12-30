@@ -33,6 +33,11 @@ Prefer one strong master before derivatives. Compose:
 - CTA cards,
 - mixed narration.
 
+With `renderer_family: presenter`, two of these are not in the render by themselves:
+
+- **Subtitles:** run `video_compose` operation `burn_subtitles` on the rendered file (`input_path`, `subtitle_path`, `output_path`) and deliver its output. `final_review` lists the missing subtitles in `issues_found` but still says `pass` and `present_to_user`.
+- **Mixed narration:** pass the `audio_mixer` output to the render as `audio_path`. Without it, the video has only the presenter footage's own sound.
+
 ### 2. Keep The Frame Clean
 
 Subtitle and CTA placement matter more here than flashy transitions. Leave the face and mouth region unobstructed.

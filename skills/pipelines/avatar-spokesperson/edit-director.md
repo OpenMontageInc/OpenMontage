@@ -22,9 +22,11 @@ Use overlays only where they help:
 
 With `renderer_family: presenter`, `cuts` is only the presenter footage: a card or a still there stops the render. Cards go in `edit_decisions.overlays`, timed on the final video:
 
-- `section_title`: a proof point or product name (`text`, `subtitle`)
-- `stat_reveal`: a price or figure (`text`, with its label in `subtitle`)
-- `hero_title`: the CTA (`text`, `subtitle`; `"position": "full_overlay"` fills the frame)
+- `section_title`: a proof point or product name (`text`, `subtitle`), with `"position": "upper_third"`
+- `stat_reveal`: a price or figure (`text`, with its label in `subtitle`), with `"position": "upper_third"`
+- `hero_title`: the CTA (`text`, `subtitle`), with `"position": "full_overlay"`, which fills the frame
+
+Always set `position`. The default, `lower_third`, is laid out for 1080x1920: in a frame under 800 px tall, such as 1280x720, its top is outside the picture. The positions above fit from 500 px of height; for smaller footage, render with a `profile`.
 
 For a CTA hold, let the overlay end after the last cut: the presenter's last frame stays under it.
 
