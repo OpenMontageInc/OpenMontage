@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Any, Optional
 
@@ -83,6 +84,11 @@ def _probe_video(path: Path, tool_registry: Any) -> dict[str, Any]:
                     "file_size_bytes": int(fmt.get("size", 0)),
                     "bitrate_kbps": round(int(fmt.get("bit_rate", 0)) / 1000, 1),
                 })
+            else:
+                logger.warning("ffprobe failed for %s (exit %d)", path, proc.returncode)
+                result["quality_risks"].append(
+                    f"Could not probe file: ffprobe exited with code {proc.returncode}"
+                )
         except Exception as e:
             logger.warning("ffprobe failed for %s: %s", path, e)
             result["quality_risks"].append(f"Could not probe file: {e}")
@@ -173,6 +179,11 @@ def _probe_audio(path: Path, tool_registry: Any) -> dict[str, Any]:
                     "file_size_bytes": int(fmt.get("size", 0)),
                     "bitrate_kbps": round(int(fmt.get("bit_rate", 0)) / 1000, 1),
                 }
+            else:
+                logger.warning("ffprobe failed for audio %s (exit %d)", path, proc.returncode)
+                result["quality_risks"].append(
+                    f"Could not probe audio: ffprobe exited with code {proc.returncode}"
+                )
         except Exception as e:
             logger.warning("ffprobe failed for audio %s: %s", path, e)
             result["quality_risks"].append(f"Could not probe audio: {e}")
@@ -180,8 +191,61 @@ def _probe_audio(path: Path, tool_registry: Any) -> dict[str, Any]:
     return result
 
 
+def _svg_dimensions(root: Any) -> Optional[str]:
+    """Return a "WxH" resolution from an SVG root's width/height or viewBox."""
+    def _num(value: Optional[str]) -> Optional[str]:
+        # Only unitless or "px" sizes are meaningful here. Percentages and
+        # relative units (em, %, ...) depend on the embedding context, so fall
+        # back to viewBox instead of reporting them as pixel dimensions.
+        if not value:
+            return None
+        value = value.strip()
+        if value.lower().endswith("px"):
+            value = value[:-2].strip()
+        if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", value):
+            return None
+        return value
+
+    width = _num(root.get("width"))
+    height = _num(root.get("height"))
+    if width and height:
+        return f"{width}x{height}"
+    view_box = root.get("viewBox")
+    if view_box:
+        parts = view_box.replace(",", " ").split()
+        if len(parts) == 4:
+            vb_width = _num(parts[2])
+            vb_height = _num(parts[3])
+            if vb_width and vb_height:
+                return f"{vb_width}x{vb_height}"
+    return None
+
+
+def _probe_svg(path: Path) -> dict[str, Any]:
+    """Probe an SVG from its root element (Pillow cannot open SVG)."""
+    result: dict[str, Any] = {"technical_probe": {}, "quality_risks": []}
+    try:
+        from xml.etree import ElementTree
+        root = ElementTree.parse(path).getroot()
+        if root.tag.rsplit("}", 1)[-1].lower() != "svg":
+            raise ValueError("root element is not <svg>")
+        probe: dict[str, Any] = {
+            "file_size_bytes": path.stat().st_size,
+            "codec": "SVG",
+        }
+        dims = _svg_dimensions(root)
+        if dims:
+            probe["resolution"] = dims
+        result["technical_probe"] = probe
+    except Exception as e:
+        result["quality_risks"].append(f"Could not probe image: {e}")
+    return result
+
+
 def _probe_image(path: Path) -> dict[str, Any]:
     """Probe an image file for basic metadata."""
+    if path.suffix.lower() == ".svg":
+        return _probe_svg(path)
     result: dict[str, Any] = {"technical_probe": {}, "quality_risks": []}
 
     try:
@@ -259,6 +323,8 @@ def review_source_media(
     reviewed_files: list[dict[str, Any]] = []
     all_implications: list[str] = []
     summaries: list[str] = []
+    failed_files: list[str] = []
+    failed_media_types: set[str] = set()
 
     for file_path in files:
         media_type = detect_media_type(file_path)
@@ -273,7 +339,6 @@ def review_source_media(
         entry: dict[str, Any] = {
             "path": str(file_path),
             "media_type": media_type,
-            "reviewed": True,
         }
 
         # Probe based on media type
@@ -288,6 +353,25 @@ def review_source_media(
         entry["quality_risks"] = probe_data.get("quality_risks", [])
         entry["representative_frames"] = probe_data.get("representative_frames", [])
 
+        # Never claim a file was reviewed unless a real probe produced data.
+        # The schema requires reviewed == True, so an unprobeable file must be
+        # skipped rather than emitted with an empty probe and a 0.0s summary.
+        # Sampled representative frames are real inspection evidence too: when
+        # ffprobe is unavailable but ffmpeg can extract frames, keep the entry
+        # (and its frames) instead of discarding it.
+        if not entry["technical_probe"] and not entry["representative_frames"]:
+            logger.warning("Skipping unreviewable file (probe failed): %s", file_path)
+            failed_files.append(file_path.name)
+            failed_media_types.add(media_type)
+            if not entry["quality_risks"]:
+                all_implications.append(
+                    f"Could not review {file_path.name}: probe produced no data"
+                )
+            for risk in entry["quality_risks"]:
+                all_implications.append(f"Could not review {file_path.name}: {risk}")
+            continue
+        entry["reviewed"] = True
+
         # Attempt transcription for audio/video
         transcript = _transcribe_if_available(file_path, media_type, tool_registry)
         if transcript:
@@ -296,14 +380,25 @@ def review_source_media(
         # Build content summary
         probe = entry["technical_probe"]
         if media_type == "video":
-            dur = probe.get("duration_seconds", 0)
-            res = probe.get("resolution", "unknown")
-            has_audio = bool(probe.get("audio_codec"))
-            entry["content_summary"] = (
-                f"Video file: {dur:.1f}s at {res}, "
-                f"{'with' if has_audio else 'without'} audio"
-            )
-            entry["usable_for"] = _infer_video_usability(probe, transcript)
+            if probe:
+                dur = probe.get("duration_seconds", 0)
+                res = probe.get("resolution", "unknown")
+                has_audio = bool(probe.get("audio_codec"))
+                entry["content_summary"] = (
+                    f"Video file: {dur:.1f}s at {res}, "
+                    f"{'with' if has_audio else 'without'} audio"
+                )
+                entry["usable_for"] = _infer_video_usability(probe, transcript)
+            else:
+                # No technical probe (e.g. ffprobe missing), but frames were
+                # sampled. Describe only what was actually observed.
+                entry["content_summary"] = (
+                    "Video file: technical probe unavailable; "
+                    f"{len(entry['representative_frames'])} representative frame(s) sampled"
+                )
+                entry["usable_for"] = ["sampled frames for visual review"]
+                if transcript:
+                    entry["usable_for"].append("source dialogue")
         elif media_type == "audio":
             dur = probe.get("duration_seconds", 0)
             entry["content_summary"] = f"Audio file: {dur:.1f}s, {probe.get('audio_codec', 'unknown')}"
@@ -322,15 +417,42 @@ def review_source_media(
 
     # Build overall summary
     if not reviewed_files:
-        summary = "No user-supplied media files could be reviewed."
-        all_implications.append("No source media available — production is fully generated.")
+        if failed_files:
+            # Files were supplied and probed, but every probe failed. Do not
+            # claim there was no source media — that would steer a footage-led
+            # plan into a fully generated one. Name what failed instead.
+            summary = (
+                "Could not review user-supplied media files (probe failed): "
+                + ", ".join(failed_files)
+            )
+        else:
+            summary = "No user-supplied media files could be reviewed."
+            all_implications.append("No source media available — production is fully generated.")
     else:
-        summary = "; ".join(summaries)
+        summary_parts = list(summaries)
+        if failed_files:
+            # Name failed files even when other files probed successfully, so
+            # the summary never implies the whole input was reviewed.
+            summary_parts.append(
+                "Could not review (probe failed): " + ", ".join(failed_files)
+            )
+        summary = "; ".join(summary_parts)
 
-    # Add media-type implications
-    has_video = any(f["media_type"] == "video" for f in reviewed_files)
-    has_audio = any(f["media_type"] == "audio" for f in reviewed_files)
-    has_images = any(f["media_type"] == "image" for f in reviewed_files)
+    # Add media-type implications. Failed files still count toward the input
+    # types: a failed video probe must not turn a video+audio input into an
+    # "Audio-only source".
+    has_video = (
+        "video" in failed_media_types
+        or any(f["media_type"] == "video" for f in reviewed_files)
+    )
+    has_audio = (
+        "audio" in failed_media_types
+        or any(f["media_type"] == "audio" for f in reviewed_files)
+    )
+    has_images = (
+        "image" in failed_media_types
+        or any(f["media_type"] == "image" for f in reviewed_files)
+    )
 
     if has_video:
         all_implications.append("Source video available — consider source-led or hybrid production approach")

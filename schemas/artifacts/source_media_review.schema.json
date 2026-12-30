@@ -9,7 +9,7 @@
     "version": { "type": "string", "const": "1.0" },
     "files": {
       "type": "array",
-      "description": "Reviewed source files. Empty when no user media was supplied (or none could be reviewed) — a valid 'fully generated production' state that review_source_media reports explicitly.",
+      "description": "Reviewed source files. Empty when no user media was supplied or recognized — a valid 'fully generated production' state that review_source_media reports explicitly. Supplied files whose probe failed are not listed here: they are named in summary and in 'Could not review ...' planning_implications and must be treated as unreviewed.",
       "items": {
         "type": "object",
         "required": ["path", "media_type", "reviewed"],
