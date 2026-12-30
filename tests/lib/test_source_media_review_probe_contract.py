@@ -93,6 +93,106 @@ def test_svg_viewbox_provides_resolution(tmp_path):
     validate_artifact("source_media_review", art)
 
 
+def test_mixed_inputs_name_failed_files_and_count_their_media_types(tmp_path, monkeypatch):
+    audio_payload = {
+        "format": {"duration": "5.0", "size": "1000", "bit_rate": "200000"},
+        "streams": [
+            {"codec_type": "audio", "codec_name": "aac",
+             "sample_rate": "48000", "channels": 2},
+        ],
+    }
+
+    def _mixed_run(cmd, **kwargs):
+        if str(cmd[-1]).endswith("clip.mp4"):
+            return subprocess.CompletedProcess(cmd, 1, "", "ffprobe: invalid data")
+        return subprocess.CompletedProcess(cmd, 0, json.dumps(audio_payload), "")
+
+    monkeypatch.setattr(subprocess, "run", _mixed_run)
+    video = tmp_path / "clip.mp4"
+    audio = tmp_path / "voice.mp3"
+    video.write_bytes(b"not a video")
+    audio.write_bytes(b"not audio")
+
+    art = smr.review_source_media([video, audio], {}, tool_registry=_NoTools())
+
+    assert [Path(f["path"]).name for f in art["files"]] == ["voice.mp3"]
+    validate_artifact("source_media_review", art)
+    assert "voice.mp3" in art["summary"]
+    assert "clip.mp4" in art["summary"]
+    assert any("Could not review clip.mp4" in implication
+               for implication in art["planning_implications"])
+    # The failed video still counts as supplied video, so this is not audio-only.
+    assert "Audio-only source — production needs visual assets to accompany audio" not in art[
+        "planning_implications"
+    ]
+    assert "Source video available — consider source-led or hybrid production approach" in art[
+        "planning_implications"
+    ]
+
+
+def test_mixed_failed_video_and_image_is_not_image_only(tmp_path, monkeypatch):
+    monkeypatch.setattr(subprocess, "run", _failed_run)
+    video = tmp_path / "clip.mp4"
+    image = tmp_path / "logo.png"
+    video.write_bytes(b"not a video")
+    from PIL import Image
+    Image.new("RGB", (64, 64), "white").save(image)
+
+    art = smr.review_source_media([video, image], {}, tool_registry=_NoTools())
+
+    assert [Path(f["path"]).name for f in art["files"]] == ["logo.png"]
+    validate_artifact("source_media_review", art)
+    assert "clip.mp4" in art["summary"]
+    assert "Image-only source — motion must come from animation or video generation" not in art[
+        "planning_implications"
+    ]
+    assert "Source video available — consider source-led or hybrid production approach" in art[
+        "planning_implications"
+    ]
+
+
+def test_svg_relative_units_fall_back_to_viewbox(tmp_path):
+    svg = tmp_path / "responsive.svg"
+    svg.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" '
+        'viewBox="0 0 640 360"></svg>',
+        encoding="utf-8",
+    )
+
+    art = smr.review_source_media([svg], {}, tool_registry=_NoTools())
+
+    assert len(art["files"]) == 1
+    assert art["files"][0]["technical_probe"]["resolution"] == "640x360"
+    validate_artifact("source_media_review", art)
+
+
+def test_svg_relative_units_without_viewbox_omit_resolution(tmp_path):
+    svg = tmp_path / "em.svg"
+    svg.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10em" height="5em"></svg>',
+        encoding="utf-8",
+    )
+
+    art = smr.review_source_media([svg], {}, tool_registry=_NoTools())
+
+    assert len(art["files"]) == 1
+    assert "resolution" not in art["files"][0]["technical_probe"]
+    validate_artifact("source_media_review", art)
+
+
+def test_svg_pixel_units_are_accepted(tmp_path):
+    svg = tmp_path / "pixels.svg"
+    svg.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="320px" height="240px"></svg>',
+        encoding="utf-8",
+    )
+
+    art = smr.review_source_media([svg], {}, tool_registry=_NoTools())
+
+    assert art["files"][0]["technical_probe"]["resolution"] == "320x240"
+    validate_artifact("source_media_review", art)
+
+
 def test_nonzero_ffprobe_exit_records_a_quality_risk(tmp_path, monkeypatch):
     monkeypatch.setattr(subprocess, "run", _failed_run)
     video = tmp_path / "corrupt.mp4"

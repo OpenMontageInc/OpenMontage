@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Any, Optional
 
@@ -193,14 +194,17 @@ def _probe_audio(path: Path, tool_registry: Any) -> dict[str, Any]:
 def _svg_dimensions(root: Any) -> Optional[str]:
     """Return a "WxH" resolution from an SVG root's width/height or viewBox."""
     def _num(value: Optional[str]) -> Optional[str]:
+        # Only unitless or "px" sizes are meaningful here. Percentages and
+        # relative units (em, %, ...) depend on the embedding context, so fall
+        # back to viewBox instead of reporting them as pixel dimensions.
         if not value:
             return None
         value = value.strip()
-        for unit in ("px", "pt", "pc", "mm", "cm", "in"):
-            if value.lower().endswith(unit):
-                value = value[: -len(unit)].strip()
-                break
-        return value or None
+        if value.lower().endswith("px"):
+            value = value[:-2].strip()
+        if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", value):
+            return None
+        return value
 
     width = _num(root.get("width"))
     height = _num(root.get("height"))
@@ -317,6 +321,7 @@ def review_source_media(
     all_implications: list[str] = []
     summaries: list[str] = []
     failed_files: list[str] = []
+    failed_media_types: set[str] = set()
 
     for file_path in files:
         media_type = detect_media_type(file_path)
@@ -351,6 +356,7 @@ def review_source_media(
         if not entry["technical_probe"]:
             logger.warning("Skipping unreviewable file (probe failed): %s", file_path)
             failed_files.append(file_path.name)
+            failed_media_types.add(media_type)
             if not entry["quality_risks"]:
                 all_implications.append(
                     f"Could not review {file_path.name}: probe produced no data"
@@ -406,12 +412,30 @@ def review_source_media(
             summary = "No user-supplied media files could be reviewed."
             all_implications.append("No source media available — production is fully generated.")
     else:
-        summary = "; ".join(summaries)
+        summary_parts = list(summaries)
+        if failed_files:
+            # Name failed files even when other files probed successfully, so
+            # the summary never implies the whole input was reviewed.
+            summary_parts.append(
+                "Could not review (probe failed): " + ", ".join(failed_files)
+            )
+        summary = "; ".join(summary_parts)
 
-    # Add media-type implications
-    has_video = any(f["media_type"] == "video" for f in reviewed_files)
-    has_audio = any(f["media_type"] == "audio" for f in reviewed_files)
-    has_images = any(f["media_type"] == "image" for f in reviewed_files)
+    # Add media-type implications. Failed files still count toward the input
+    # types: a failed video probe must not turn a video+audio input into an
+    # "Audio-only source".
+    has_video = (
+        "video" in failed_media_types
+        or any(f["media_type"] == "video" for f in reviewed_files)
+    )
+    has_audio = (
+        "audio" in failed_media_types
+        or any(f["media_type"] == "audio" for f in reviewed_files)
+    )
+    has_images = (
+        "image" in failed_media_types
+        or any(f["media_type"] == "image" for f in reviewed_files)
+    )
 
     if has_video:
         all_implications.append("Source video available — consider source-led or hybrid production approach")
