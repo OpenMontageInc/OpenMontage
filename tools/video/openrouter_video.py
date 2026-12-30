@@ -26,7 +26,7 @@ import os
 import time
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, urljoin
+from urllib.parse import quote, urljoin, urlsplit
 
 import requests
 
@@ -61,6 +61,8 @@ TOKEN_FPS = 24
 TOKEN_ESTIMATE_MARGIN = 1.05
 INLINE_IMAGE_WARN_BYTES = 10 * 1024 * 1024
 
+# Same fields, in the same order, as tools.provider_routing.filter_explicit_route.
+MODEL_FIELDS = ("model", "model_id", "model_name")
 OPERATIONS = ("text_to_video", "image_to_video", "reference_to_video")
 IN_FLIGHT = {"pending", "in_progress"}
 TERMINAL_FAILURES = {"failed", "cancelled", "expired"}
@@ -162,8 +164,9 @@ class OpenRouterVideo(BaseTool):
     # Paid submission without a request idempotency key: never retried automatically.
     retry_policy = RetryPolicy(max_retries=0)
     idempotency_key_fields = [
-        "model", "operation", "prompt", "duration", "resolution", "aspect_ratio", "seed",
-        "generate_audio", "negative_prompt", "reference_image_path", "reference_image_url",
+        "model", "model_id", "model_name", "operation", "prompt", "duration", "resolution",
+        "aspect_ratio", "seed", "generate_audio", "negative_prompt",
+        "reference_image_path", "reference_image_url", "image_path", "image_url",
         "last_image_path", "last_image_url", "reference_image_paths", "reference_image_urls",
         "provider_options", "provider_preferences", "exclude_data_collection", "resume_job",
     ]
@@ -187,9 +190,11 @@ class OpenRouterVideo(BaseTool):
                 "default": DEFAULT_MODEL,
                 "description": (
                     "OpenRouter video model id, e.g. google/veo-3.1-lite, bytedance/seedance-2.0, "
-                    "minimax/hailuo-3-max. Validated against the live catalog."
+                    "alibaba/wan-3.0. Validated against the live catalog."
                 ),
             },
+            "model_id": {"type": "string", "description": "Alias for model."},
+            "model_name": {"type": "string", "description": "Alias for model, as sent by video_selector."},
             "operation": {
                 "type": "string",
                 "enum": list(OPERATIONS),
@@ -297,7 +302,7 @@ class OpenRouterVideo(BaseTool):
         source = "snapshot"
         try:
             headers = {}
-            if os.environ.get("OPENROUTER_API_KEY"):
+            if os.environ.get("OPENROUTER_API_KEY") and self._is_api_url(self.base_url()):
                 headers["Authorization"] = f"Bearer {os.environ['OPENROUTER_API_KEY']}"
             response = requests.get(f"{self.base_url()}/videos/models", headers=headers, timeout=30)
             if response.status_code == 200:
@@ -318,8 +323,9 @@ class OpenRouterVideo(BaseTool):
         return {m["id"]: m for m in _load_snapshot()["data"]}
 
     def vouches_for_model(self, model: str) -> bool:
-        """Let explicit-model routing pick this tool for any id in the snapshot."""
-        return model in self._snapshot_models()
+        """Let explicit-model routing pick this tool for the snapshot's generation models."""
+        entry = self._snapshot_models().get(model)
+        return entry is not None and self._is_generation_model(entry)
 
     def get_info(self) -> dict[str, Any]:
         info = super().get_info()
@@ -360,7 +366,10 @@ class OpenRouterVideo(BaseTool):
         resume_job = inputs.get("resume_job")
         if isinstance(resume_job, dict) and resume_job.get("id"):
             return float(resume_job.get("estimated_cost_usd") or 0.0)
-        operation, model, payload = self._build_request({**inputs, "dry_run": True})
+        # Selector scoring calls this for every candidate, so it never touches the network:
+        # use the live catalog only if a generation or dry run already loaded it.
+        catalog = _catalog_cache["models"] or self._snapshot_models()
+        _, model, payload = self._build_request({**inputs, "dry_run": True}, catalog)
         return self._estimate(model, payload)
 
     def estimate_runtime(self, inputs: dict[str, Any]) -> float:
@@ -379,6 +388,19 @@ class OpenRouterVideo(BaseTool):
             raise PriceQuoteRequired(f"{model['id']} chooses its own duration; the cost is known after the job")
         tier = _tier(payload.get("resolution") or "")
         audio = bool(payload.get("generate_audio"))
+        references = len(payload.get("input_references") or [])
+
+        # Some models (HeyGen Video 1) charge other per-second rates for long clips and for
+        # reference_to_video. The catalog does not say when a clip counts as long.
+        special = [
+            key for key in skus
+            if key.startswith("long_") or (references and key.startswith("reference_duration_seconds"))
+        ]
+        if special:
+            raise PriceQuoteRequired(
+                f"{model['id']} prices this request by operation or length ({', '.join(sorted(special))}); "
+                "the base rate would undercount it"
+            )
 
         per_second = self._per_second_rate(skus, tier, audio)
         if per_second is not None:
@@ -394,7 +416,6 @@ class OpenRouterVideo(BaseTool):
             cost = token_rate * width * height * frames / 1024 * TOKEN_ESTIMATE_MARGIN
 
         frames = len(payload.get("frame_images") or [])
-        references = len(payload.get("input_references") or [])
         if "cents_per_image_input" in skus:
             cost += float(skus["cents_per_image_input"]) / 100 * (frames + references)
         for key in ("reference_images", "reference_input_images"):
@@ -463,17 +484,22 @@ class OpenRouterVideo(BaseTool):
         api_key = os.environ.get("OPENROUTER_API_KEY")
         if not api_key and not inputs.get("dry_run"):
             return ToolResult(success=False, error="OPENROUTER_API_KEY not set. " + self.install_instructions)
+        if not inputs.get("dry_run") and not self._is_api_url(self.base_url()):
+            return ToolResult(
+                success=False,
+                error="OPENROUTER_BASE_URL must be an https URL; the API key is not sent over plain http.",
+            )
         headers = {"Authorization": f"Bearer {api_key}"}
         job = dict(inputs.get("resume_job") or {})
 
         try:
             if not job:
-                operation, model, payload = self._build_request(inputs)
+                catalog, source = self._catalog()
+                operation, model, payload = self._build_request(inputs, catalog)
                 try:
                     estimate: float | None = self._estimate(model, payload)
                 except PriceQuoteRequired:
                     estimate = None
-                _, source = self._catalog()
                 if inputs.get("dry_run"):
                     return ToolResult(
                         success=True,
@@ -513,7 +539,11 @@ class OpenRouterVideo(BaseTool):
             if job.get("tool") != self.name or not job.get("id"):
                 raise ValueError("resume_job does not belong to openrouter_video")
 
-            job_url = self._absolute(job.get("polling_url") or f"/videos/{quote(str(job['id']), safe='')}")
+            # polling_url comes from a response or from the caller's resume_job. Off the API
+            # host it is ignored: the job id is enough to poll, and the key stays home.
+            job_url = self._absolute(str(job.get("polling_url") or ""))
+            if not job.get("polling_url") or not self._is_api_url(job_url):
+                job_url = self._absolute(f"/videos/{quote(str(job['id']), safe='')}")
             result = self._poll(
                 lambda: self._request("GET", job_url, headers=headers),
                 timeout=float(inputs.get("poll_timeout", 900)),
@@ -538,9 +568,8 @@ class OpenRouterVideo(BaseTool):
                 lowered = detail.lower()
                 if "filtered" in lowered or "content policy" in lowered or "moderation" in lowered:
                     hint = (
-                        "The provider's safety filter blocked the output; violent or graphic keyframes "
-                        "trigger it even with a softened prompt. Change the keyframe or use another "
-                        "model family (Seedance passed the same frame)."
+                        "The provider's safety filter blocked this job. Report the block to the user "
+                        "and let them decide the next step; do not resubmit or switch models on your own."
                     )
                     status = "filtered"
                 return self._failure(
@@ -601,9 +630,17 @@ class OpenRouterVideo(BaseTool):
     # Request building
     # ------------------------------------------------------------------
 
-    def _build_request(self, inputs: dict[str, Any]) -> tuple[str, dict[str, Any], dict[str, Any]]:
-        catalog, _ = self._catalog()
-        model_id = str(inputs.get("model") or DEFAULT_MODEL)
+    @staticmethod
+    def _model_id(inputs: dict[str, Any]) -> str:
+        pinned = {str(inputs[field]) for field in MODEL_FIELDS if inputs.get(field)}
+        if len(pinned) > 1:
+            raise ValueError(f"model, model_id and model_name disagree: {', '.join(sorted(pinned))}")
+        return pinned.pop() if pinned else DEFAULT_MODEL
+
+    def _build_request(
+        self, inputs: dict[str, Any], catalog: dict[str, dict[str, Any]]
+    ) -> tuple[str, dict[str, Any], dict[str, Any]]:
+        model_id = self._model_id(inputs)
         model = catalog.get(model_id)
         if model is None:
             raise ValueError(
@@ -801,6 +838,22 @@ class OpenRouterVideo(BaseTool):
     # HTTP
     # ------------------------------------------------------------------
 
+    def _is_api_url(self, url: str) -> bool:
+        """True when the API key may be sent to url: https on the configured base URL's host and port."""
+        if "\\" in url:  # parsers disagree on where the host ends
+            return False
+        try:
+            target, base = urlsplit(url), urlsplit(self.base_url())
+            return (
+                target.scheme == "https"
+                and bool(target.hostname)
+                and target.username is None
+                and target.hostname == base.hostname
+                and (target.port or 443) == (base.port or 443)
+            )
+        except ValueError:
+            return False
+
     def _absolute(self, url: str) -> str:
         if url.startswith(("http://", "https://")):
             return url
@@ -851,7 +904,8 @@ class OpenRouterVideo(BaseTool):
         if signed:
             url, auth = str(signed[0]), None
         elif unsigned:
-            url, auth = self._absolute(str(unsigned[0])), headers
+            url = self._absolute(str(unsigned[0]))
+            auth = headers if self._is_api_url(url) else None
         else:
             raise ValueError(f"Completed job {result.get('id')} returned no output URL")
         if not url.startswith("https://"):

@@ -22,7 +22,7 @@ tool falls back to the snapshot in
 | Credential | `OPENROUTER_API_KEY` from https://openrouter.ai (Settings > Keys) |
 | Billing | Prepaid OpenRouter credits. The completed job reports the charge in `usage.cost`. |
 | Cost reporting | `cost_usd` is `usage.cost` and `data.cost_status` is `settled`. If the job returns no usage, the preflight estimate is reported with `cost_status: pending`. |
-| Preflight | `estimate_cost()` and `dry_run: true` price the request from the model's `pricing_skus`. Unknown SKU shapes raise `PriceQuoteRequired` instead of guessing. |
+| Preflight | `estimate_cost()` and `dry_run: true` price the request from the model's `pricing_skus`. Unknown SKU shapes, and models with separate long-clip or reference rates (`heygen/heygen-video-1`), raise `PriceQuoteRequired` instead of guessing. `estimate_cost()` makes no network call; `dry_run` reads the live catalog. |
 
 Verified live (2026-11-21): Veo 3.1 Lite, 4 s, 720p, no audio, a local first
 frame sent inline. `usage.cost` was $0.12, which is 4 s at the catalog's
@@ -38,35 +38,19 @@ noted. Check the live catalog before a production run: the list changes often.
 
 | Model | Price | Durations | Use it for |
 |-------|-------|-----------|------------|
-| `google/veo-3.1-lite` | $0.03/s at 720p, $0.05/s at 1080p (audio: $0.05/s, $0.08/s) | 4, 6, 8 | Cheapest good image-to-video; drafts and most keyframe animation |
-| `google/veo-3.1-fast` | $0.08/s at 720p, $0.10/s at 1080p | 4, 6, 8 | Better motion than Lite at moderate cost |
-| `google/veo-3.1` | $0.20/s ($0.40/s with audio) | 4, 6, 8 | Hero shots, 4K |
+| `google/veo-3.1-lite` | $0.03/s at 720p, $0.05/s at 1080p (audio: $0.05/s, $0.08/s) | 4, 6, 8 | Low-cost image-to-video from a keyframe; the default |
+| `google/veo-3.1-fast` | $0.08/s at 720p, $0.10/s at 1080p | 4, 6, 8 | Between Lite and standard on price; up to 4K |
+| `google/veo-3.1` | $0.20/s ($0.40/s with audio) | 4, 6, 8 | Highest Veo tier; up to 4K |
 | `bytedance/seedance-2.0-mini` | video tokens, about $0.03/s at 480p | 4 to 15 | Cheap Seedance drafts |
 | `bytedance/seedance-2.0` / `-fast` | video tokens, about $0.15/s / $0.12/s at 720p | 4 to 15 | Character consistency, reference-to-video |
 | `bytedance/seedance-2.5` | video tokens, about $0.23/s at 720p | 4 to 30 | Up to 30 s and the richest references |
-| `minimax/hailuo-3-max` | $0.05/s at 480p, $0.08/s at 768p | 5 to 15 | Fast physical motion, no audio |
+| `minimax/hailuo-3` | $0.13/s plus $0.04 per reference image | 5 to 15 | MiniMax H3 text-, image- and reference-to-video |
 | `alibaba/wan-3.0` | $0.10/s at 720p | 2 to 30 | Long clips |
-| `x-ai/grok-imagine-video-1.5-lite` | $0.03/s at 720p plus $0.01 per input image | 1 to 15 | Very cheap short clips |
+| `x-ai/grok-imagine-video-1.5-lite` | $0.03/s at 720p plus $0.01 per input image | 1 to 15 | Low-cost short clips |
 | `runway/gen-4.5` | $0.12/s | 2 to 10 | Runway look, first frame only |
 
-Field test (2026-11-21, painterly dark-fantasy keyframes, 720p, no audio):
-Veo 3.1 Lite stayed closest to the keyframe and rendered the subtler action
-better (a quill staining red). Seedance 2.0 added fire and extra effects that
-the keyframe did not have, and cost four times as much. Prompts that mention
-embers or glow make Seedance escalate further. Start with Veo 3.1 Lite for
-keyframe animation, and move to Seedance only for what Veo refuses (its safety
-filter) or for multi-image references.
-
-Second field test on the same violent keyframe (sword through a chest), 5 s:
-Grok Imagine 1.5 Lite ($0.16) and HeyGen Video 1 at 768p ($0.09, billed
-below the catalog rate and delivered with an audio track although none was
-requested) both rendered it. `tbc/mischief-1` refused the prompt ("blocked by
-the content policy"), and `minimax/hailuo-3-max` answered HTTP 404 "No
-endpoints found" although the catalog listed it.
-
-Verdict on these two tests: Veo 3.1 Lite for keyframe animation; Grok Imagine
-1.5 Lite (judged on par with Kling 2.1 Standard, at $0.16 instead of $0.28 per
-5 s clip) for frames Veo's filter refuses.
+A model can be listed in the catalog while no endpoint serves it; the submission
+then fails with HTTP 404 "No endpoints found" and nothing is charged.
 
 Kling is not in OpenRouter's video catalog; use `kling_video` or
 `kling_official_video` for Kling.
@@ -95,6 +79,8 @@ checkpoints replace the inline bytes with a size placeholder.
 
 ## Parameters
 
+- `model`: `model_id` and `model_name` are accepted as aliases. Two different
+  values are an error.
 - `duration`: must be one of the model's `supported_durations`; an unsupported
   value fails before any charge and lists the valid ones. When omitted, the tool
   picks 5 s, or the next supported length (6 s on Veo). Models whose catalog
@@ -135,10 +121,8 @@ checkpoints replace the inline bytes with a size placeholder.
   safe after a pause (`data.retryable: true`).
 - Job `failed` with "completed with no output (content may have been
   filtered)": the provider's safety filter blocked it (`data.error_code:
-  filtered`). On 2026-11-21 Veo 3.1 Lite blocked a keyframe of a sword through
-  a man's chest twice, even with a softened prompt; Seedance 2.0 animated the
-  same frame. The failed jobs returned no `usage`. Change the keyframe or the
-  model family rather than rewording the prompt.
+  filtered`). Tell the user that the provider blocked the job and let them
+  decide the next step. Do not resubmit or switch models on your own.
 - Job `failed`, `cancelled` or `expired`: the error is in the message. A new
   submission is a new charge, so change the prompt or inputs first.
 - Poll timeout: the result carries `data.resume_job`. Call `openrouter_video`

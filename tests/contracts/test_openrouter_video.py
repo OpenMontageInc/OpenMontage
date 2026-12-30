@@ -219,6 +219,14 @@ class TestCatalog:
         assert tool.vouches_for_model("bytedance/seedance-2.0")
         assert not tool.vouches_for_model("kwaivgi/kling-v2.1")
 
+    @pytest.mark.parametrize("model", [
+        "black-forest-labs/flux-video-upscale", "black-forest-labs/flux-video-edit",
+        "runway/aleph-2", "heygen/avatar-iv",
+    ])
+    def test_does_not_vouch_for_models_it_rejects(self, model):
+        assert model in OpenRouterVideo._snapshot_models()
+        assert not OpenRouterVideo().vouches_for_model(model)
+
 
 # ------------------------------------------------------------------
 # Request building
@@ -237,6 +245,22 @@ class TestRequest:
         assert request["aspect_ratio"] == "16:9"
         assert request["generate_audio"] is False
         assert "provider" not in request
+
+    @pytest.mark.parametrize("field", ["model", "model_id", "model_name"])
+    def test_model_aliases(self, key, fake_http, field):
+        result = self.dry(**{field: "bytedance/seedance-2.0"})
+        assert result.data["request"]["model"] == "bytedance/seedance-2.0"
+
+    def test_conflicting_model_aliases_rejected(self, key, fake_http):
+        result = self.dry(model="google/veo-3.1", model_name="bytedance/seedance-2.0")
+        assert not result.success
+        assert "disagree" in result.error
+
+    @pytest.mark.parametrize("field", ["image_path", "image_url", "model_id", "model_name"])
+    def test_aliases_change_the_cache_key(self, field):
+        tool = OpenRouterVideo()
+        base = {"prompt": "x", "seed": 1}
+        assert tool.idempotency_key({**base, field: "a"}) != tool.idempotency_key({**base, field: "b"})
 
     def test_unsupported_duration_lists_choices(self, key, fake_http):
         result = self.dry(duration=5)
@@ -374,6 +398,29 @@ class TestCost:
         with pytest.raises(PriceQuoteRequired):
             self.estimate(duration=4)
 
+    @pytest.mark.parametrize("inputs", [
+        {"duration": 20, "resolution": "480p", "reference_image_urls": ["https://example.com/a.png"]},
+        {"duration": 20, "resolution": "480p"},
+    ])
+    def test_operation_specific_skus_need_a_quote(self, key, fake_http, inputs):
+        with pytest.raises(PriceQuoteRequired):
+            self.estimate(model="heygen/heygen-video-1", **inputs)
+
+    def test_reference_rate_needs_a_quote_only_for_references(self):
+        model = {"id": "m", "pricing_skus": {"duration_seconds": "0.1", "reference_duration_seconds": "0.3"}}
+        assert OpenRouterVideo()._estimate(model, {"duration": 5}) == 0.5
+        with pytest.raises(PriceQuoteRequired):
+            OpenRouterVideo()._estimate(model, {"duration": 5, "input_references": [{}]})
+
+    @pytest.mark.parametrize("has_key", [True, False])
+    def test_estimate_makes_no_network_call(self, monkeypatch, fake_http, has_key):
+        if has_key:
+            monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-test")
+        else:
+            monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+        assert self.estimate(duration=4) == 0.12
+        assert fake_http.calls == []
+
     def test_resume_uses_saved_estimate(self):
         assert OpenRouterVideo().estimate_cost({"resume_job": {"id": JOB_ID, "estimated_cost_usd": 0.18}}) == 0.18
 
@@ -444,6 +491,8 @@ class TestExecute:
         assert not result.success
         assert result.data["error_code"] == "filtered"
         assert "safety filter" in result.error
+        assert "let them decide" in result.error
+        assert result.data["retryable"] is False
         assert len(fake_http.by("POST", "/videos")) == 1
 
     def test_policy_block_counts_as_filtered(self, key, fake_http, tmp_path):
@@ -473,6 +522,34 @@ class TestExecute:
                                              "output_path": str(tmp_path / "out.mp4")})
         assert resumed.success, resumed.error
         assert len(fake_http.by("POST", "/videos")) == 1
+
+    @pytest.mark.parametrize("polling_url", [
+        "https://evil.example.com/videos/1", f"http://openrouter.ai/api/v1/videos/{JOB_ID}",
+        "https://openrouter.ai@evil.example.com/videos/1", "https://openrouter.ai:8443/videos/1",
+        "https://evil.example.com\\@openrouter.ai/videos/1",
+    ])
+    def test_key_is_never_sent_to_a_foreign_polling_url(self, key, fake_http, tmp_path, polling_url):
+        happy_path(fake_http, [job("completed")])
+        result = self.run(tmp_path, resume_job={"id": JOB_ID, "tool": "openrouter_video",
+                                                "polling_url": polling_url})
+        assert result.success, result.error
+        authed = [c["url"] for c in fake_http.calls if (c["headers"] or {}).get("Authorization")]
+        assert authed == [f"{BASE}/videos/{JOB_ID}", f"https://openrouter.ai{CONTENT}"]
+
+    def test_foreign_content_url_downloads_without_key(self, key, fake_http, tmp_path):
+        done = {**job("completed"), "unsigned_urls": ["https://cdn.example.com/v.mp4"]}
+        fake_http.add("GET", "cdn.example.com", FakeResponse(200, content=MP4))
+        happy_path(fake_http, [done])
+        result = self.run(tmp_path)
+        assert result.success, result.error
+        assert fake_http.by("GET", "cdn.example.com")[0]["headers"] is None
+
+    def test_plain_http_base_url_rejected(self, key, fake_http, tmp_path, monkeypatch):
+        monkeypatch.setenv("OPENROUTER_BASE_URL", "http://openrouter.ai/api/v1")
+        result = self.run(tmp_path)
+        assert not result.success
+        assert "https" in result.error
+        assert fake_http.calls == []
 
     def test_foreign_resume_job_rejected(self, key, fake_http, tmp_path):
         result = OpenRouterVideo().execute({"prompt": "x", "resume_job": {"id": "1", "tool": "pika_video"}})
@@ -530,3 +607,26 @@ class TestSelector:
         assert result.success, result.error
         assert result.data["selected_tool"] == "openrouter_video"
         assert submitted_body(fake_http)["frame_images"][0]["frame_type"] == "first_frame"
+
+    def test_model_name_pin_reaches_the_request(self, key, fake_http, tmp_path):
+        from tools.video.video_selector import VideoSelector
+
+        happy_path(fake_http)
+        result = VideoSelector().execute({
+            "prompt": "riders on a ridge",
+            "operation": "text_to_video",
+            "model_name": "bytedance/seedance-2.0",
+            "preferred_tool": "openrouter_video",
+            "output_path": str(tmp_path / "out.mp4"),
+        })
+        assert result.success, result.error
+        assert submitted_body(fake_http)["model"] == "bytedance/seedance-2.0"
+
+    def test_rank_makes_no_openrouter_request(self, fake_http, monkeypatch):
+        from tools.video.video_selector import VideoSelector
+
+        monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+        result = VideoSelector().execute({"prompt": "a lighthouse", "operation": "rank"})
+        assert result.success, result.error
+        assert "openrouter_video" in [r["tool_name"] for r in result.data["rankings"]]
+        assert fake_http.calls == []

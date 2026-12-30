@@ -670,7 +670,7 @@ GET  https://openrouter.ai/api/v1/videos/{job_id}/content?index=0
 
 #### Fallback Tools
 
-If `openrouter_video` returns an error, the agent may retry with: `veo_video`, `seedance_video`, `kling_video`, `minimax_fal_video`
+If `openrouter_video` returns an error, the agent may retry with: `veo_video`, `seedance_video`, `kling_video`, `minimax_fal_video`. This does not apply to a job blocked by the provider's safety filter (`error_code: filtered`): report the block and let the user decide.
 
 #### Pricing
 
@@ -685,7 +685,7 @@ from the 2026-11-21 catalog, 720p without audio:
 | Veo 3.1 Fast | $0.08/s |
 | Veo 3.1 | $0.20/s |
 | Seedance 2.0 / 2.0 Fast / 2.5 | about $0.15/s / $0.12/s / $0.23/s (video tokens) |
-| MiniMax H3 Max | $0.08/s at 768p |
+| MiniMax H3 | $0.13/s plus $0.04 per reference image |
 | Grok Imagine 1.5 Lite | $0.03/s plus $0.01 per input image |
 
 A 6 second Veo 3.1 Lite clip at 720p is $0.18. Verified live: a 4 second
