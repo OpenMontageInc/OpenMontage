@@ -153,9 +153,13 @@ class SoraVideo(BaseTool):
         from openai import OpenAI
 
         start = time.time()
-        model = self._normalize_model(inputs)
-        size = self._normalize_size(inputs, model)
-        seconds = self._normalize_seconds(inputs)
+        try:
+            model = self._normalize_model(inputs)
+            size = self._normalize_size(inputs, model)
+            seconds = self._normalize_seconds(inputs)
+        except ValueError as exc:
+            return ToolResult(success=False, error=str(exc))
+
         prompt = str(inputs["prompt"]).strip()
         output_path = Path(inputs.get("output_path", "sora_output.mp4"))
         output_path.parent.mkdir(parents=True, exist_ok=True)
