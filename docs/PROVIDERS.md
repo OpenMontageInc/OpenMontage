@@ -1426,7 +1426,7 @@ piper --download-dir ~/.piper/models --model en_US-lessac-medium
 > **Free, runs on your machine.** [VoiceStudio](https://github.com/debpalash/VoiceStudio) is a separate open-source app with an ElevenLabs-compatible API. No API key is needed when it runs on the same machine.
 
 **Tool:** `voicestudio_tts`
-**Env vars:** None by default. `VOICESTUDIO_URL` overrides the server (default `http://127.0.0.1:3900/elevenlabs`); `OMNIVOICE_API_KEY` is only needed for a non-loopback server.
+**Env vars:** None by default. `VOICESTUDIO_URL` overrides the server (default `http://127.0.0.1:3900/elevenlabs`; the `/elevenlabs` path is added if missing); `OMNIVOICE_API_KEY` is only needed for a non-loopback server.
 
 #### Setup
 

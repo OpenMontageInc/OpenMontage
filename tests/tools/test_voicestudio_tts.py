@@ -100,6 +100,40 @@ def test_get_status_uses_custom_base_url(monkeypatch):
     assert captured["url"] == "http://10.0.0.5:3900/.well-known/voicestudio-speech"
 
 
+@pytest.mark.parametrize(
+    ("url", "root"),
+    [
+        ("http://gpu-box:3900", "http://gpu-box:3900"),
+        ("http://gpu-box:3900/", "http://gpu-box:3900"),
+        ("http://gpu-box:3900/elevenlabs/", "http://gpu-box:3900"),
+        ("https://elevenlabs.example.com", "https://elevenlabs.example.com"),
+        ("https://elevenlabs.example.com/elevenlabs", "https://elevenlabs.example.com"),
+        ("https://example.com/voice/elevenlabs", "https://example.com/voice"),
+    ],
+)
+@pytest.mark.parametrize("with_timestamps", [False, True])
+def test_health_and_speech_use_the_same_server(monkeypatch, tmp_path, url, root, with_timestamps):
+    monkeypatch.setenv("VOICESTUDIO_URL", url)
+    get = Mock(return_value=Mock(ok=True))
+    post = Mock(
+        return_value=_timed_response(_alignment("Hi")) if with_timestamps else _ok_tts_response()
+    )
+    monkeypatch.setattr("requests.get", get)
+    monkeypatch.setattr("requests.post", post)
+
+    VoiceStudioTTS().get_status()
+    result = VoiceStudioTTS().execute({
+        "text": "Hi",
+        "with_timestamps": with_timestamps,
+        "output_path": str(tmp_path / "a.mp3"),
+    })
+
+    assert result.success, result.error
+    assert get.call_args.args[0] == f"{root}/.well-known/voicestudio-speech"
+    suffix = "/with-timestamps" if with_timestamps else ""
+    assert post.call_args.args[0] == f"{root}/elevenlabs/v1/text-to-speech/default{suffix}"
+
+
 # ---------------------------------------------------------------------------
 # TTS pass — no timestamps
 # ---------------------------------------------------------------------------
@@ -246,18 +280,37 @@ def test_no_model_id_is_sent_or_claimed_by_default(monkeypatch, tmp_path):
     assert result.model == result.data["model"] == ACTIVE_ENGINE
 
 
-@pytest.mark.parametrize(
-    ("model_id", "reported"),
-    [("voxcpm2", "voxcpm2"), ("eleven_multilingual_v2", ACTIVE_ENGINE)],
-)
-def test_reported_model_is_the_engine_that_ran(monkeypatch, tmp_path, model_id, reported):
-    monkeypatch.setattr("requests.post", Mock(return_value=_ok_tts_response()))
+def test_requested_engine_is_sent_and_reported(monkeypatch, tmp_path):
+    post = Mock(return_value=_ok_tts_response())
+    monkeypatch.setattr("requests.post", post)
 
     result = VoiceStudioTTS().execute({
-        "text": "Hi", "model_id": model_id, "output_path": str(tmp_path / "a.mp3"),
+        "text": "Hi", "model_id": "voxcpm2", "output_path": str(tmp_path / "a.mp3"),
     })
 
-    assert result.model == result.data["model"] == reported
+    assert post.call_args.kwargs["json"]["model_id"] == "voxcpm2"
+    assert result.model == result.data["model"] == "voxcpm2"
+
+
+def test_elevenlabs_model_ids_are_rejected_before_http(monkeypatch, tmp_path):
+    post = Mock()
+    monkeypatch.setattr("requests.post", post)
+
+    result = VoiceStudioTTS().execute({
+        "text": "Hi",
+        "model_id": "eleven_multilingual_v2",
+        "output_path": str(tmp_path / "a.mp3"),
+    })
+
+    assert not result.success
+    assert "VoiceStudio engine ID" in result.error
+    post.assert_not_called()
+
+
+def test_schema_does_not_advertise_elevenlabs_model_ids():
+    """tts_selector routes eleven_* IDs to the paid elevenlabs_tts."""
+    model_id = VoiceStudioTTS.input_schema["properties"]["model_id"]
+    assert "eleven_" not in json.dumps(model_id)
 
 
 # ---------------------------------------------------------------------------

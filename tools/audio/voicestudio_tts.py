@@ -41,7 +41,8 @@ from tools.base_tool import (
 )
 
 
-DEFAULT_BASE_URL = "http://127.0.0.1:3900/elevenlabs"
+API_PATH = "/elevenlabs"
+DEFAULT_BASE_URL = f"http://127.0.0.1:3900{API_PATH}"
 DEFAULT_VOICE_ID = "default"
 DEFAULT_OUTPUT_FORMAT = "mp3_44100_128"
 # Reported when no engine was named: VoiceStudio uses whichever engine is active
@@ -99,8 +100,7 @@ class VoiceStudioTTS(BaseTool):
                 "type": "string",
                 "description": (
                     "VoiceStudio engine ID (e.g. 'voxcpm2'). Omit it to use "
-                    "whichever engine is active in the VoiceStudio app; "
-                    "'eleven_*' IDs do the same."
+                    "whichever engine is active in the VoiceStudio app."
                 ),
             },
             "output_format": {
@@ -198,7 +198,9 @@ class VoiceStudioTTS(BaseTool):
         return ["writes audio file to output_path", call]
 
     def _base_url(self) -> str:
-        return (os.environ.get("VOICESTUDIO_URL") or DEFAULT_BASE_URL).rstrip("/")
+        """ElevenLabs-compatible base; VOICESTUDIO_URL may omit the /elevenlabs path."""
+        url = (os.environ.get("VOICESTUDIO_URL") or DEFAULT_BASE_URL).rstrip("/")
+        return url if url.endswith(API_PATH) else url + API_PATH
 
     def _is_loopback(self) -> bool:
         """Whether requests stay on this machine."""
@@ -220,7 +222,7 @@ class VoiceStudioTTS(BaseTool):
     def get_status(self) -> ToolStatus:
         try:
             health_url = (
-                self._base_url().replace("/elevenlabs", "")
+                self._base_url().removesuffix(API_PATH)
                 + "/.well-known/voicestudio-speech"
             )
             resp = requests.get(health_url, timeout=HEALTH_TIMEOUT)
@@ -252,6 +254,13 @@ class VoiceStudioTTS(BaseTool):
 
         voice_id = inputs.get("voice_id") or DEFAULT_VOICE_ID
         model_id = inputs.get("model_id")
+        if model_id and model_id.startswith("eleven_"):
+            # VoiceStudio would accept it and run its active engine instead, and
+            # tts_selector routes these IDs to the paid elevenlabs_tts.
+            raise ValueError(
+                f"{model_id!r} is an ElevenLabs model; pass a VoiceStudio engine ID "
+                "(e.g. 'voxcpm2') or omit model_id to use the active engine"
+            )
         output_format = inputs.get("output_format") or DEFAULT_OUTPUT_FORMAT
         with_timestamps = bool(inputs.get("with_timestamps", False))
 
@@ -314,12 +323,7 @@ class VoiceStudioTTS(BaseTool):
                 "alignment_method": resp.headers.get("X-OmniVoice-Alignment"),
             }
 
-        # eleven_* IDs select the active engine; no ElevenLabs model runs.
-        engine = (
-            model_id
-            if model_id and not model_id.startswith("eleven_")
-            else ACTIVE_ENGINE
-        )
+        engine = model_id or ACTIVE_ENGINE
         return ToolResult(
             success=True,
             data={
