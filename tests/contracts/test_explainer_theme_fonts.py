@@ -31,7 +31,7 @@ def bundle(tmp_path_factory) -> Path:
         pytest.skip("Remotion is not installed")
     out = tmp_path_factory.mktemp("bundle")
     subprocess.run(
-        ["npx", "remotion", "bundle", "src/index.tsx", f"--out-dir={out}", "--log=error"],
+        [shutil.which("npx"), "remotion", "bundle", "src/index.tsx", f"--out-dir={out}", "--log=error"],
         cwd=COMPOSER, check=True, capture_output=True,
     )
     return out
@@ -42,7 +42,7 @@ def _still(bundle: Path, tmp_path: Path, tag: str, cut: dict, **props):
     props_file.write_text(json.dumps({"cuts": [{"id": "c", "in_seconds": 0, "out_seconds": 2, **cut}], **props}))
     png = tmp_path / f"{tag}.png"
     subprocess.run(
-        ["npx", "remotion", "still", str(bundle), "Explainer", str(png), f"--props={props_file}", "--frame=45", "--log=error"],
+        [shutil.which("npx"), "remotion", "still", str(bundle), "Explainer", str(png), f"--props={props_file}", "--frame=45", "--log=error"],
         cwd=COMPOSER, check=True, capture_output=True,
     )
     return Image.open(png).convert("RGB")

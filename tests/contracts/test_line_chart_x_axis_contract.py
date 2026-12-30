@@ -63,7 +63,7 @@ def test_rendered_year_axis_shows_the_years(tmp_path) -> None:
         pytest.skip("Remotion is not installed")
     bundle = tmp_path / "bundle"
     subprocess.run(
-        ["npx", "remotion", "bundle", "src/index.tsx", f"--out-dir={bundle}", "--log=error"],
+        [shutil.which("npx"), "remotion", "bundle", "src/index.tsx", f"--out-dir={bundle}", "--log=error"],
         cwd=COMPOSER, check=True, capture_output=True,
     )
 
@@ -74,7 +74,7 @@ def test_rendered_year_axis_shows_the_years(tmp_path) -> None:
         props.write_text(json.dumps({"cuts": [cut], "theme": "clean-professional"}))
         png = tmp_path / f"{first_year}.png"
         subprocess.run(
-            ["npx", "remotion", "still", str(bundle), "Explainer", str(png), f"--props={props}",
+            [shutil.which("npx"), "remotion", "still", str(bundle), "Explainer", str(png), f"--props={props}",
              "--frame=60", "--log=error"],
             cwd=COMPOSER, check=True, capture_output=True,
         )

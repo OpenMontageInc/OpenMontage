@@ -26,7 +26,7 @@ def bundle(tmp_path_factory) -> Path:
     )
     out = tmp_path_factory.mktemp("bundle")
     subprocess.run(
-        ["npx", "remotion", "bundle", "src/index.tsx", f"--out-dir={out}", f"--public-dir={public}", "--log=error"],
+        [shutil.which("npx"), "remotion", "bundle", "src/index.tsx", f"--out-dir={out}", f"--public-dir={public}", "--log=error"],
         cwd=COMPOSER, check=True, capture_output=True,
     )
     return out
@@ -39,7 +39,7 @@ def _centre(bundle: Path, tmp_path: Path, cut_grade: dict) -> float:
     props_file.write_text(json.dumps(props))
     png = tmp_path / "frame.png"
     subprocess.run(
-        ["npx", "remotion", "still", str(bundle), "CinematicRenderer", str(png), f"--props={props_file}",
+        [shutil.which("npx"), "remotion", "still", str(bundle), "CinematicRenderer", str(png), f"--props={props_file}",
          "--frame=30", "--width=640", "--height=360", "--log=error"],
         cwd=COMPOSER, check=True, capture_output=True,
     )
