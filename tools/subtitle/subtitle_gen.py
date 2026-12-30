@@ -27,7 +27,7 @@ from tools.base_tool import (
 
 class SubtitleGen(BaseTool):
     name = "subtitle_gen"
-    version = "0.1.1"
+    version = "0.1.2"
     tier = ToolTier.CORE
     capability = "subtitle"
     provider = "openmontage"
@@ -112,7 +112,11 @@ class SubtitleGen(BaseTool):
             content = self._render_vtt(cues, highlight_style)
             ext = ".vtt"
         elif fmt == "json":
-            content = json.dumps({"cues": cues, "highlight_style": highlight_style}, indent=2)
+            content = json.dumps(
+                {"cues": cues, "highlight_style": highlight_style},
+                indent=2,
+                ensure_ascii=False,
+            )
             ext = ".caption.json"
         else:
             return ToolResult(success=False, error=f"Unknown format: {fmt}")
@@ -199,6 +203,29 @@ class SubtitleGen(BaseTool):
         return "".join(parts)
 
     @staticmethod
+    def _fold_correction_key(text: str, *, dotless_i: bool = False) -> str:
+        """Lowercase text for correction lookup while folding Turkish İ / i\u0307 to i.
+
+        When ``dotless_i`` is True, ASCII ``I`` is folded to Turkish dotless ``ı``
+        so capitalized forms (e.g. ``Işık``, ``IŞIK``) match dotless-``ı`` keys.
+        """
+        folded = text.replace("\u0130", "i")
+        if dotless_i:
+            folded = folded.replace("I", "\u0131")
+        return folded.lower().replace("i\u0307", "i")
+
+    @staticmethod
+    def _segment_correction_pattern(folded_key: str) -> str:
+        """Build a regex matching folded_key including decomposed i\u0307 forms."""
+        import re as _re
+
+        body = "".join(
+            r"(?:i\u0307|i)" if ch == "i" else _re.escape(ch)
+            for ch in folded_key
+        )
+        return r"(?<!\w)" + body + r"(?![\w\u0307])"
+
+    @staticmethod
     def _apply_corrections(
         segments: list[dict], corrections: dict[str, str]
     ) -> list[dict]:
@@ -208,27 +235,49 @@ class SubtitleGen(BaseTool):
         """
         import copy
 
-        corr = {k.lower(): v for k, v in corrections.items()}
+        corr = {
+            SubtitleGen._fold_correction_key(k, dotless_i="\u0131" in k): v
+            for k, v in corrections.items()
+        }
         result = copy.deepcopy(segments)
 
         for seg in result:
             words = seg.get("words", [])
             for w in words:
                 raw = w.get("word", "").strip()
-                # Strip punctuation for lookup, preserve it
-                stripped = raw.lower().rstrip(".,!?;:'\"")
+                # Strip punctuation from the original token before case-folding so
+                # length-changing lowercase forms (e.g. Turkish İ -> i\u0307) preserve it.
+                core = raw.rstrip(".,!?;:'\"")
+                trailing = raw[len(core):]
+                stripped = SubtitleGen._fold_correction_key(core)
                 if stripped in corr:
-                    trailing = raw[len(stripped):]
                     w["word"] = corr[stripped] + trailing
+                else:
+                    dotless_stripped = SubtitleGen._fold_correction_key(
+                        core, dotless_i=True
+                    )
+                    if "\u0131" in dotless_stripped and dotless_stripped in corr:
+                        w["word"] = corr[dotless_stripped] + trailing
             # Also fix segment-level text
             if "text" in seg and words:
                 seg["text"] = SubtitleGen._join_tokens([w["word"] for w in words])
             elif "text" in seg:
+                import re as _re
+
                 for wrong, right in corr.items():
-                    import re as _re
+                    if not wrong:
+                        continue
+                    has_dotless_i = "\u0131" in wrong
                     seg["text"] = _re.sub(
-                        r"\b" + _re.escape(wrong) + r"\b",
-                        lambda match, replacement=right: replacement,
+                        SubtitleGen._segment_correction_pattern(wrong),
+                        lambda match, expected=wrong, replacement=right, dotless_i=has_dotless_i: (
+                            replacement
+                            if SubtitleGen._fold_correction_key(
+                                match.group(0), dotless_i=dotless_i
+                            )
+                            == expected
+                            else match.group(0)
+                        ),
                         seg["text"],
                         flags=_re.IGNORECASE,
                     )
