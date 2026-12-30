@@ -10,7 +10,9 @@ import socket
 import pytest
 
 from tools.graphics.atlas_image import AtlasImage
+from tools.graphics.genmagic_image import GenMagicImage
 from tools.video.atlas_video import AtlasVideo
+from tools.video.genmagic_video import GenMagicVideo
 
 
 class TestGuardBlocksOutbound:
@@ -59,6 +61,24 @@ class TestPaidToolsCannotSpend:
     def test_atlas_video_fails_instead_of_billing(self, monkeypatch, tmp_path):
         monkeypatch.setenv("ATLASCLOUD_API_KEY", "sk-looks-real-but-must-not-be-used")
         result = AtlasVideo().execute({
+            "prompt": "this must never reach the API",
+            "output_path": str(tmp_path / "nope.mp4"),
+        })
+        assert result.success is False
+        assert result.cost_usd == 0.0
+
+    def test_genmagic_image_fails_instead_of_billing(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("GENMAGIC_API_KEY", "gm_looks_real_but_must_not_be_used")
+        result = GenMagicImage().execute({
+            "prompt": "this must never reach the API",
+            "output_path": str(tmp_path / "nope.png"),
+        })
+        assert result.success is False
+        assert result.cost_usd == 0.0
+
+    def test_genmagic_video_fails_instead_of_billing(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("GENMAGIC_API_KEY", "gm_looks_real_but_must_not_be_used")
+        result = GenMagicVideo().execute({
             "prompt": "this must never reach the API",
             "output_path": str(tmp_path / "nope.mp4"),
         })
