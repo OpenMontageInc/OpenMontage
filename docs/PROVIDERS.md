@@ -117,6 +117,7 @@ AZURE_SPEECH_REGION=         # Speech resource region, e.g. eastus
 FAL_KEY=                     # FLUX, Recraft, Kling, Veo, MiniMax video
 MINIMAX_API_KEY=             # MiniMax first-party image + MiniMax H3 video generation
 ATLASCLOUD_API_KEY=          # Atlas Cloud image/video gateway
+GMI_API_KEY=                 # GMI Cloud video gateway (Kling, Wan, Veo, Seedance)
 
 # 3D ASSETS
 MESHY_API_KEY=               # Meshy text/image/multi-image-to-3D GLB assets (prepaid credits)
@@ -632,6 +633,43 @@ suffixes or parameter names as interchangeable.
 Inspect `get_info()["model_catalog"]` for exact IDs, operations, media shapes,
 durations, and resolutions. Prices are estimates sourced from each model's
 machine-readable Atlas page and should be reconfirmed before a paid batch.
+
+---
+
+### GMI Cloud — Video Gateway
+
+**Tool:** `gmi_video`
+**Env var:** `GMI_API_KEY`
+
+GMI Cloud serves several video model families through one key and one request
+queue. `gmi_video` covers text-to-video.
+
+#### Setup
+
+1. Create an API key at [console.gmicloud.ai](https://console.gmicloud.ai)
+2. Add to `.env`: `GMI_API_KEY=your-key`
+
+#### Models
+
+| Model ID | Duration | Resolution | Published rate |
+|---|---|---|---:|
+| `kling-3.0-turbo-t2v` (default) | 3–15 s | 720p, 1080p | $0.112/sec; $0.14/sec at 1080p |
+| `wan3.0-video` | 2–30 s | 480p, 720p, 1080p | $0.05 / $0.10 / $0.20 per sec |
+| `veo-3.1-generate-001` | 4, 6 or 8 s | 720p, 1080p, 4k | check GMI |
+| `dreamina-seedance-2-6-261215` | 4–30 s | 720p, 1080p, 4k | check GMI |
+
+#### Notes
+
+- `duration`, `aspect_ratio` and `resolution` are translated to each model's own
+  parameter names and checked before the paid request. The default is 720p.
+- Put other model-native parameters, such as `negative_prompt`, in `payload`.
+- To use another GMI model, call `gmi_video` directly with its ID and put all of
+  its parameters except the prompt in `payload`.
+- If polling or the download fails, the result includes `resume_job`. Pass it back
+  to collect the same job instead of paying for a new one.
+- Rates come from GMI's model pages (read December 30, 2026). Reconfirm them before
+  a paid batch. Models marked "check GMI" report an unknown cost, not zero.
+- Requests, polling and errors were tested offline only; no paid generation was run.
 
 ---
 
@@ -1634,6 +1672,7 @@ These tools require only FFmpeg or Python packages — no GPU, no API key.
 | **fish.audio** | `FISH_AUDIO_API_KEY` | `fish_audio_tts` | Free tier (s2.1-pro-free) + paid |
 | **fal.ai** | `FAL_KEY` | `flux_image`, `recraft_image`, `kling_video`, `veo_video`, `seedance_video`, `gemini_omni_fal`, `minimax_fal_video` | Pay-as-you-go |
 | **Atlas Cloud** | `ATLASCLOUD_API_KEY` | `atlas_image`, `atlas_video` | Pay-as-you-go |
+| **GMI Cloud** | `GMI_API_KEY` | `gmi_video` | Pay-as-you-go |
 | **Meshy** | `MESHY_API_KEY` | `meshy_3d` | Prepaid credits (5–30 per asset) |
 | **Kling Official** | `KLING_API_KEY` | `kling_official_video`, `kling_official_image`, `kling_tts`, `kling_avatar`, `kling_lip_sync` | Pay-as-you-go |
 | **Volcengine Ark** | `ARK_API_KEY` | `seedance_ark` | Pay-as-you-go |
@@ -1660,7 +1699,7 @@ How many providers cover each capability:
 | Capability | Cloud Providers | Local Providers | Free Options |
 |-----------|----------------|-----------------|--------------|
 | **Image Generation** | FLUX, Kling Official, Grok, Google Imagen, GPT Image 2, Recraft | Local Diffusion | Pexels, Pixabay (stock) |
-| **Video Generation** | Grok, Kling Official, fal.ai, Seedance via Volcengine Ark, Runway, Veo, Gemini Omni, Higgsfield, MiniMax, Pika H3 Flex, HeyGen, Tencent Hunyuan, ComfyUI Partner Nodes | WAN, Hunyuan, CogVideo, LTX, ComfyUI WAN, ComfyUI MiniMax H3 | Pexels, Pixabay (stock) |
+| **Video Generation** | Grok, Kling Official, fal.ai, Seedance via Volcengine Ark, Runway, Veo, Gemini Omni, Higgsfield, MiniMax, Pika H3 Flex, HeyGen, Tencent Hunyuan, GMI Cloud, ComfyUI Partner Nodes | WAN, Hunyuan, CogVideo, LTX, ComfyUI WAN, ComfyUI MiniMax H3 | Pexels, Pixabay (stock) |
 | **Text-to-Speech** | Azure AI Speech, ElevenLabs, fish.audio, Google TTS, Kling Official, OpenAI | Piper | Piper, Google free tier, ElevenLabs free tier, Azure free tier, fish.audio s2.1-pro-free |
 | **Music Generation** | ElevenLabs, Suno, Google Lyria | — | ElevenLabs free tier |
 | **Post-Production** | — | FFmpeg (compose, stitch, trim, mix, enhance, grade) | All free |
