@@ -1710,7 +1710,7 @@ Pricing requires current quotes except the explicitly dated HeyGen free promotio
 
 ## GenMagic (Opt-In Multi-Model Image & Video Gateway)
 
-`genmagic_image` and `genmagic_video` provide opt-in pay-as-you-go access to 460+ image and video models through a single `GENMAGIC_API_KEY` (get one at [genmagic.co/get-api-key](https://genmagic.co/get-api-key), $0.50 starter credit, non-expiring top-ups from $5):
+`genmagic_image` and `genmagic_video` provide opt-in pay-as-you-go access to 90+ image and video models through a single `GENMAGIC_API_KEY` (get one at [genmagic.co/get-api-key](https://genmagic.co/get-api-key), $0.50 starter credit, prepaid top-ups from $5):
 
 - **`genmagic_image`** (`POST /api/v1/images/generations`): text-to-image and reference-image editing (`google/gemini-nano-banana-3`, `google/gemini-nano-banana-2.1`, `black-forest-labs/flux-3-image-klein`, `black-forest-labs/flux-3-1-image`, `openai/gpt-image-2.6-flare`, `bytedance-seed/seedream-5-5`, `recraft/recraft-v4.1`).
 - **`genmagic_video`** (`POST /api/v1/videos` + `GET /api/v1/videos/{id}`): resumable async text-to-video and image-to-video (`google/veo-3.1-lite`, `google/veo-3.1`, `alibaba/wan-3.0`, `alibaba/happywan`, `bytedance/seedance-2.6`, `bytedance/seedance-2.0-mini`, `meta/muse-video-2`, `google/gemini-omni-1.2-flash`), with `job_path` / `resume_job` checkpoint support and metered `cost_usd` read from provider responses.
