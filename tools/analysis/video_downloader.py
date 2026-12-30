@@ -8,13 +8,16 @@ at analysis quality (720p), not production quality.
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
 import time
 from pathlib import Path
 from typing import Any
 
 from tools.base_tool import (
     BaseTool,
+    DependencyError,
     Determinism,
     ExecutionMode,
     ResourceProfile,
@@ -24,6 +27,53 @@ from tools.base_tool import (
     ToolTier,
     ToolRuntime,
 )
+
+
+def _redact(text: str) -> str:
+    """Drop URL credentials and query strings, and secret headers: errors repeat them."""
+    text = re.sub(r"(?i)(https?://)[^\s/?#]*@", r"\1", text)
+    text = re.sub(r"(?i)(https?://[^\s?#]+)[?#]\S*", r"\1?<redacted>", text)
+    # The rest of the line goes: header values contain spaces and semicolons.
+    return re.sub(r"(?i)\b(authorization|cookie|x-api-key)\b(['\"]?\s*[:=]).*", r"\1\2 <redacted>", text)
+
+
+class _ExecutableYDL:
+    """The part of yt_dlp.YoutubeDL used below, served by a yt-dlp executable."""
+
+    def __init__(self, tool: BaseTool, exe: str, opts: dict):
+        self.tool, self.exe, self.opts = tool, exe, opts
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def _run(self, args: list[str], url: str):
+        # --ignore-config matches the Python API; "--" stops the URL being read as an option.
+        return self.tool.run_command([self.exe, "--ignore-config", *args, "--", url])
+
+    def extract_info(self, url: str, download: bool = False) -> dict:
+        return json.loads(self._run(["-J", "--skip-download", "--no-warnings"], url).stdout)
+
+    def download(self, urls: list[str]) -> None:
+        o = self.opts
+        args = ["--quiet", "--no-warnings", "--no-playlist", "--output", o["outtmpl"]]
+        if "format" in o:
+            args += ["--format", o["format"]]
+        if "merge_output_format" in o:
+            args += ["--merge-output-format", o["merge_output_format"]]
+        for pp in o.get("postprocessors", []):  # only FFmpegExtractAudio is used here
+            args += ["--extract-audio", "--audio-format", pp["preferredcodec"],
+                     "--audio-quality", pp["preferredquality"]]
+        if o.get("writesubtitles"):
+            args += ["--write-subs", "--write-auto-subs",
+                     "--sub-langs", ",".join(o["subtitleslangs"]),
+                     "--sub-format", o["subtitlesformat"]]
+        if o.get("skip_download"):
+            args.append("--skip-download")
+        for url in urls:
+            self._run(args, url)
 
 
 class VideoDownloader(BaseTool):
@@ -39,7 +89,7 @@ class VideoDownloader(BaseTool):
 
     dependencies = ["python:yt_dlp"]
     install_instructions = (
-        "Install yt-dlp: pip install yt-dlp\n"
+        "Install yt-dlp: pip install yt-dlp, or set YT_DLP_PATH to a yt-dlp executable\n"
         "For YouTube support, also install Deno (JS runtime): "
         "https://deno.land/#installation\n"
         "Without Deno, YouTube downloads may fail but other platforms still work."
@@ -125,6 +175,42 @@ class VideoDownloader(BaseTool):
         "Verify resolution matches requested max",
     ]
 
+    # --- yt-dlp backend: Python module first, else standalone executable ---
+    @staticmethod
+    def _has_module() -> bool:
+        try:
+            __import__("yt_dlp")
+            return True
+        except ImportError:
+            return False
+
+    def _executable(self) -> str:
+        """YT_DLP_PATH if set, else yt-dlp on PATH. A bad YT_DLP_PATH is not silently skipped."""
+        configured = os.environ.get("YT_DLP_PATH", "").strip()
+        exe = configured if configured else shutil.which("yt-dlp")
+        if exe and Path(exe).is_file():
+            return exe
+        problem = (
+            f"YT_DLP_PATH is not a file: {configured!r}"
+            if configured
+            else "YT_DLP_PATH is not set and yt-dlp is not on PATH"
+        )
+        raise DependencyError(
+            f"yt-dlp unavailable: Python module not installed and {problem}. "
+            f"{self.install_instructions}"
+        )
+
+    def check_dependencies(self) -> None:
+        if not self._has_module():
+            self._executable()
+
+    def _youtube_dl(self, opts: dict):
+        if self._has_module():
+            import yt_dlp
+
+            return yt_dlp.YoutubeDL(opts)
+        return _ExecutableYDL(self, self._executable(), opts)
+
     # --- Resolution mapping ---
     _RES_MAP = {
         "360p": 360,
@@ -152,7 +238,6 @@ class VideoDownloader(BaseTool):
 
     def _extract_metadata(self, url: str) -> dict:
         """Extract metadata without downloading."""
-        import yt_dlp
 
         ydl_opts = {
             "quiet": True,
@@ -160,7 +245,7 @@ class VideoDownloader(BaseTool):
             "skip_download": True,
         }
         try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            with self._youtube_dl(ydl_opts) as ydl:
                 info = ydl.extract_info(url, download=False)
                 if info is None:
                     return {"error": "No info extracted", "title": "", "duration": 0}
@@ -176,7 +261,7 @@ class VideoDownloader(BaseTool):
                     "fps": info.get("fps", 0),
                 }
         except Exception as e:
-            return {"error": str(e), "title": "", "duration": 0}
+            return {"error": _redact(str(e)), "title": "", "duration": 0}
 
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
         url = inputs["url"]
@@ -184,6 +269,11 @@ class VideoDownloader(BaseTool):
         dl_format = inputs.get("format", "video")
         max_res = inputs.get("max_resolution", "720p")
         max_duration = inputs.get("max_duration_seconds", 600)
+
+        try:
+            self.check_dependencies()
+        except DependencyError as e:
+            return ToolResult(success=False, error=str(e))
 
         output_dir.mkdir(parents=True, exist_ok=True)
         platform = self._detect_platform(url)
@@ -234,7 +324,7 @@ class VideoDownloader(BaseTool):
             elapsed = time.time() - start
             return ToolResult(
                 success=False,
-                error=f"Download failed: {e}",
+                error=f"Download failed: {_redact(str(e))}",
                 data={"metadata": metadata, "platform": platform},
                 duration_seconds=round(elapsed, 2),
             )
@@ -259,8 +349,6 @@ class VideoDownloader(BaseTool):
         self, url: str, output_dir: Path, max_res: str
     ) -> tuple[str | None, str | None]:
         """Download video + extract audio track."""
-        import yt_dlp
-
         height = self._RES_MAP.get(max_res, 720)
         video_out = str(output_dir / "reference_video.%(ext)s")
 
@@ -272,7 +360,7 @@ class VideoDownloader(BaseTool):
             "quiet": True,
             "no_warnings": True,
         }
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        with self._youtube_dl(ydl_opts) as ydl:
             ydl.download([url])
 
         # Find the downloaded video file
@@ -302,8 +390,6 @@ class VideoDownloader(BaseTool):
 
     def _download_audio(self, url: str, output_dir: Path) -> str | None:
         """Download audio only."""
-        import yt_dlp
-
         audio_out = str(output_dir / "reference_audio.%(ext)s")
         ydl_opts = {
             "format": "bestaudio/best",
@@ -317,14 +403,12 @@ class VideoDownloader(BaseTool):
             "quiet": True,
             "no_warnings": True,
         }
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        with self._youtube_dl(ydl_opts) as ydl:
             ydl.download([url])
         return self._find_downloaded(output_dir, "reference_audio", ["wav", "mp3", "m4a", "opus"])
 
     def _download_subtitles(self, url: str, output_dir: Path) -> str | None:
         """Download subtitles only."""
-        import yt_dlp
-
         sub_out = str(output_dir / "reference_subs.%(ext)s")
         ydl_opts = {
             "writesubtitles": True,
@@ -338,7 +422,7 @@ class VideoDownloader(BaseTool):
             "no_warnings": True,
         }
         try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            with self._youtube_dl(ydl_opts) as ydl:
                 ydl.download([url])
         except Exception:
             pass
