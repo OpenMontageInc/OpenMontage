@@ -144,6 +144,10 @@ VIDEO_GEN_LOCAL_MODEL=       # wan2.2-ti2v-5b, wan2.1-1.3b, wan2.1-14b, hunyuan-
 # COMFYUI (optional overrides; localhost:8188 is the default)
 COMFYUI_SERVER_URL=          # Local ComfyUI server for shared workflows
 COMFYUI_VIDEO_SERVER_URL=    # Optional video-specific ComfyUI server
+
+# VOICESTUDIO (optional overrides; http://127.0.0.1:3900/elevenlabs is the default)
+VOICESTUDIO_URL=             # VoiceStudio server for local TTS
+OMNIVOICE_API_KEY=           # Only for a non-loopback VoiceStudio server
 ```
 
 ---
@@ -1417,6 +1421,26 @@ piper --download-dir ~/.piper/models --model en_US-lessac-medium
 
 ---
 
+### VoiceStudio — Local TTS with Voice Cloning and Word Timings
+
+> **Free, runs on your machine.** [VoiceStudio](https://github.com/debpalash/VoiceStudio) is a separate open-source app with an ElevenLabs-compatible API. No API key is needed when it runs on the same machine.
+
+**Tool:** `voicestudio_tts`
+**Env vars:** None by default. `VOICESTUDIO_URL` overrides the server (default `http://127.0.0.1:3900/elevenlabs`; the `/elevenlabs` path is added if missing); `OMNIVOICE_API_KEY` is only needed for a non-loopback server.
+
+#### Setup
+
+1. Install and start VoiceStudio.
+2. Leave it running. The tool becomes available when the server answers.
+
+**Voices and engines:** `voice_id` accepts a VoiceStudio voice or cloned profile. `model_id` picks an engine; leave it out to use the engine active in the app.
+
+**Word timings:** `with_timestamps` needs a VoiceStudio version with the `/with-timestamps` endpoint (added November 2026). Install a speech-recognition model in VoiceStudio for measured timings. Without one, timings are estimated and `alignment_method` is `estimated`.
+
+**Privacy:** Offline and private only when VoiceStudio runs on the same machine. With a remote `VOICESTUDIO_URL`, script text, audio and the API key go to that host, so use `https://`.
+
+---
+
 ### ComfyUI Video — Local Workflows and Hosted Partner Nodes
 
 **Tool:** `comfyui_video`
@@ -1628,6 +1652,7 @@ These tools require only FFmpeg or Python packages — no GPU, no API key.
 | **Pexels** | `PEXELS_API_KEY` | `pexels_image`, `pexels_video` | Free |
 | **Pixabay** | `PIXABAY_API_KEY` | `pixabay_image`, `pixabay_video` | Free |
 | **Piper** | — (install only) | `piper_tts` | Free |
+| **VoiceStudio** | optional `VOICESTUDIO_URL`, `OMNIVOICE_API_KEY` | `voicestudio_tts` | Free (local app) |
 | **Azure AI Speech** | `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION` | `azure_stt`, `azure_tts` | Free tier + paid |
 | **Google** | `GOOGLE_API_KEY` (or `GEMINI_API_KEY`) | `google_tts`, `google_imagen`, `google_music`, `gemini_omni_video`, `veo_video` | Free tier (TTS) + paid |
 | **ElevenLabs** | `ELEVENLABS_API_KEY` | `elevenlabs_tts`, `music_gen` | Free tier + paid |
@@ -1661,7 +1686,7 @@ How many providers cover each capability:
 |-----------|----------------|-----------------|--------------|
 | **Image Generation** | FLUX, Kling Official, Grok, Google Imagen, GPT Image 2, Recraft | Local Diffusion | Pexels, Pixabay (stock) |
 | **Video Generation** | Grok, Kling Official, fal.ai, Seedance via Volcengine Ark, Runway, Veo, Gemini Omni, Higgsfield, MiniMax, Pika H3 Flex, HeyGen, Tencent Hunyuan, ComfyUI Partner Nodes | WAN, Hunyuan, CogVideo, LTX, ComfyUI WAN, ComfyUI MiniMax H3 | Pexels, Pixabay (stock) |
-| **Text-to-Speech** | Azure AI Speech, ElevenLabs, fish.audio, Google TTS, Kling Official, OpenAI | Piper | Piper, Google free tier, ElevenLabs free tier, Azure free tier, fish.audio s2.1-pro-free |
+| **Text-to-Speech** | Azure AI Speech, ElevenLabs, fish.audio, Google TTS, Kling Official, OpenAI | Piper, VoiceStudio | Piper, VoiceStudio, Google free tier, ElevenLabs free tier, Azure free tier, fish.audio s2.1-pro-free |
 | **Music Generation** | ElevenLabs, Suno, Google Lyria | — | ElevenLabs free tier |
 | **Post-Production** | — | FFmpeg (compose, stitch, trim, mix, enhance, grade) | All free |
 | **Analysis** | — | WhisperX, Scene Detect, Frame Sampler, CLIP/BLIP-2 | All free |
