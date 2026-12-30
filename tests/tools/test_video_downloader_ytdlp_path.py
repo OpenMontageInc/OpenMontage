@@ -3,6 +3,7 @@
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -30,6 +31,9 @@ def exe_backend(monkeypatch, tmp_path):
 
     def fake_run(self, cmd, **kwargs):
         calls.append(cmd)
+        if "--output" in cmd and "--skip-download" not in cmd:  # leave a file, as yt-dlp would
+            out = cmd[cmd.index("--output") + 1]
+            Path(out.replace("%(ext)s", "wav" if "--extract-audio" in cmd else "mp4")).write_bytes(b"x")
         return subprocess.CompletedProcess(cmd, 0, stdout='{"title": "T", "duration": 5}', stderr="")
 
     monkeypatch.setattr(VideoDownloader, "run_command", fake_run)
@@ -115,6 +119,65 @@ def test_secrets_are_not_returned_in_errors(exe_backend, monkeypatch, tmp_path, 
     returned = f"{result.error} {result.data}"
     assert "SECRET" not in returned
     assert "<redacted>" in returned
+
+
+def test_every_executable_call_has_a_timeout(exe_backend, monkeypatch, tmp_path):
+    timeouts = []
+
+    def fake_run(self, cmd, **kwargs):
+        timeouts.append(kwargs.get("timeout"))
+        return subprocess.CompletedProcess(cmd, 0, stdout='{"title": "T"}', stderr="")
+
+    monkeypatch.setattr(VideoDownloader, "run_command", fake_run)
+
+    VideoDownloader().execute(
+        {"url": "https://example.com/v", "output_dir": str(tmp_path / "o"), "format": "audio_only"}
+    )
+
+    assert len(timeouts) == 2 and all(timeouts)
+
+
+def test_metadata_only_reports_executable_failure(exe_backend, monkeypatch, tmp_path):
+    def fail(self, cmd, **kwargs):
+        raise subprocess.TimeoutExpired(cmd, 120)
+
+    monkeypatch.setattr(VideoDownloader, "run_command", fail)
+
+    result = VideoDownloader().execute(
+        {"url": "https://example.com/v", "output_dir": str(tmp_path / "o"), "format": "metadata_only"}
+    )
+
+    assert not result.success
+    assert "timed out" in result.error
+
+
+@pytest.mark.parametrize("dl_format", ["video", "audio_only"])
+def test_download_without_an_output_file_fails(exe_backend, monkeypatch, tmp_path, dl_format):
+    def writes_nothing(self, cmd, **kwargs):
+        return subprocess.CompletedProcess(cmd, 0, stdout='{"title": "T"}', stderr="")
+
+    monkeypatch.setattr(VideoDownloader, "run_command", writes_nothing)
+
+    result = VideoDownloader().execute(
+        {"url": "https://example.com/v", "output_dir": str(tmp_path / "o"), "format": dl_format}
+    )
+
+    assert not result.success
+    assert "no file" in result.error
+
+
+def test_failed_subtitle_download_is_not_a_success(exe_backend, monkeypatch, tmp_path):
+    def fail(self, cmd, **kwargs):
+        raise ToolCommandError(1, cmd, detail="ERROR: HTTP 429")
+
+    monkeypatch.setattr(VideoDownloader, "run_command", fail)
+
+    result = VideoDownloader().execute(
+        {"url": "https://example.com/v", "output_dir": str(tmp_path / "o"), "format": "subtitles_only"}
+    )
+
+    assert not result.success
+    assert "429" in result.error
 
 
 def test_metadata_only_fails_without_backend(monkeypatch, tmp_path):

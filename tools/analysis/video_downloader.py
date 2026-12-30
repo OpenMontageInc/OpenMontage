@@ -49,12 +49,13 @@ class _ExecutableYDL:
     def __exit__(self, *exc):
         return False
 
-    def _run(self, args: list[str], url: str):
+    def _run(self, args: list[str], url: str, timeout: int):
         # --ignore-config matches the Python API; "--" stops the URL being read as an option.
-        return self.tool.run_command([self.exe, "--ignore-config", *args, "--", url])
+        return self.tool.run_command([self.exe, "--ignore-config", *args, "--", url], timeout=timeout)
 
     def extract_info(self, url: str, download: bool = False) -> dict:
-        return json.loads(self._run(["-J", "--skip-download", "--no-warnings"], url).stdout)
+        args = ["-J", "--skip-download", "--no-warnings"]
+        return json.loads(self._run(args, url, timeout=120).stdout)
 
     def download(self, urls: list[str]) -> None:
         o = self.opts
@@ -73,7 +74,7 @@ class _ExecutableYDL:
         if o.get("skip_download"):
             args.append("--skip-download")
         for url in urls:
-            self._run(args, url)
+            self._run(args, url, timeout=1800)  # a hung download must not hang the pipeline
 
 
 class VideoDownloader(BaseTool):
@@ -295,8 +296,10 @@ class VideoDownloader(BaseTool):
             )
 
         if dl_format == "metadata_only":
+            failure = metadata.get("error")
             return ToolResult(
-                success=True,
+                success=not failure,
+                error=failure,
                 data={
                     "video_path": None,
                     "audio_path": None,
@@ -320,6 +323,8 @@ class VideoDownloader(BaseTool):
                 audio_path = self._download_audio(url, output_dir)
             elif dl_format == "subtitles_only":
                 subtitle_path = self._download_subtitles(url, output_dir)
+            if dl_format != "subtitles_only" and not (video_path or audio_path):
+                raise RuntimeError("yt-dlp finished but produced no file")  # exit code 0 is not enough
         except Exception as e:
             elapsed = time.time() - start
             return ToolResult(
@@ -421,12 +426,16 @@ class VideoDownloader(BaseTool):
             "quiet": True,
             "no_warnings": True,
         }
+        failure = None
         try:
             with self._youtube_dl(ydl_opts) as ydl:
                 ydl.download([url])
-        except Exception:
-            pass
-        return self._find_downloaded(output_dir, "reference_subs", ["srt", "vtt", "ass"])
+        except Exception as e:
+            failure = e
+        found = self._find_downloaded(output_dir, "reference_subs", ["srt", "vtt", "ass"])
+        if failure and not found:  # no subtitles to offer is fine; a failed call is not
+            raise failure
+        return found
 
     def _find_downloaded(
         self, output_dir: Path, prefix: str, extensions: list[str]
