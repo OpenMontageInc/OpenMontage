@@ -342,6 +342,10 @@ def _normalize_wangp_model(model: dict) -> dict:
 _job_wakeup: asyncio.Event | None = None
 _gpu_queue_wakeup: asyncio.Event | None = None
 _gpu_worker_ready_pods: set[str] = set()
+_gpu_worker_health_failures: dict[str, int] = {}
+_gpu_worker_last_health_ok: dict[str, float] = {}
+_GPU_WORKER_HEALTH_GRACE_SECONDS = max(15, int(os.environ.get('MONTAGE_GPU_WORKER_HEALTH_GRACE_SECONDS', '45')))
+_GPU_WORKER_HEALTH_FAILURE_LIMIT = max(2, int(os.environ.get('MONTAGE_GPU_WORKER_HEALTH_FAILURE_LIMIT', '3')))
 _volatile_job_secrets: dict[str, str] = {}
 _volatile_media_secrets: dict[str, dict[str, str]] = {}
 _pending_confirmations: dict[str, dict] = {}
@@ -2608,7 +2612,10 @@ async def _refresh_gpu_worker_binding() -> dict | None:
         return None
     base_url = RunPodClient.worker_url(pod_id)
     health = await asyncio.to_thread(_probe_gpu_worker, base_url, token)
+    now = time.monotonic()
     if health:
+        _gpu_worker_health_failures.pop(pod_id, None)
+        _gpu_worker_last_health_ok[pod_id] = now
         os.environ["MONTAGE_GPU_RENDER_URL"] = base_url
         os.environ["MONTAGE_GPU_RENDER_TOKEN"] = token
         os.environ["VIENEU_API_BASE_URL"] = f"{base_url}/v1"
@@ -2620,9 +2627,20 @@ async def _refresh_gpu_worker_binding() -> dict | None:
                                      deepy_ready=health.get("deepy_ready"),
                                      checked_at=datetime.now(timezone.utc).isoformat())
         return health
+    failures = _gpu_worker_health_failures.get(pod_id, 0) + 1
+    _gpu_worker_health_failures[pod_id] = failures
+    last_ok = _gpu_worker_last_health_ok.get(pod_id, 0.0)
+    bound_url = str(os.environ.get("MONTAGE_GPU_RENDER_URL") or "").strip().rstrip("/")
+    if bound_url == base_url and (failures < _GPU_WORKER_HEALTH_FAILURE_LIMIT
+                                  or now - last_ok < _GPU_WORKER_HEALTH_GRACE_SECONDS):
+        _logger.warning("GPU worker health probe failed transiently for %s (failure=%s); keeping lease", pod_id, failures)
+        return {"ok": True, "stale": True, "gpu": "NVIDIA GPU",
+                "wangp_ready": True, "deepy_ready": True,
+                "deepy_authentication_required": True}
     os.environ.pop("MONTAGE_GPU_RENDER_URL", None)
     os.environ.pop("MONTAGE_GPU_RENDER_TOKEN", None)
     _restore_local_vieneu_binding()
+    _gpu_worker_last_health_ok.pop(pod_id, None)
     if pod_id in _gpu_worker_ready_pods:
         _gpu_worker_ready_pods.discard(pod_id)
         _log_wan2gp_jobs_for_pod(pod_id, "gpu_worker_health_lost",
