@@ -12,6 +12,8 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -264,6 +266,48 @@ def test_manifest_tolerates_corrupt_lines(tmp_path):
         f.write(json.dumps(good.to_dict()) + "\n")
         f.write('{"missing": true}\n')
     assert list(cache._read_manifest().keys()) == ["good"]
+
+
+def test_truncated_blob_is_a_miss_not_a_hit(tmp_path):
+    """An interrupted copy must not be served as the finished asset."""
+    cache = AssetCache(cache_dir=tmp_path / "cache")
+    src = _fake_asset(tmp_path / "gen" / "img.png", b"BYTES")
+    cache.store("k1", src)
+    (cache.cache_dir / "k1.png").write_bytes(b"BY")
+
+    assert cache.try_restore("k1", tmp_path / "out.png") is None
+    assert "k1" not in cache._read_manifest()
+
+
+def test_invalid_bytes_spoil_one_manifest_row_only(tmp_path):
+    cache = AssetCache(cache_dir=tmp_path / "cache")
+    src = _fake_asset(tmp_path / "gen" / "img.png", b"BYTES")
+    cache.store("k1", src)
+    with open(cache.manifest_path, "ab") as f:
+        f.write(b"\xff\xfe garbage\n")
+
+    assert cache.try_restore("k1", tmp_path / "out.png") is not None
+
+
+def test_unreadable_manifest_is_never_overwritten(tmp_path, monkeypatch):
+    """A locked or failing read must not be mistaken for an empty cache."""
+    cache = AssetCache(cache_dir=tmp_path / "cache")
+    src = _fake_asset(tmp_path / "gen" / "img.png", b"BYTES")
+    cache.store("k1", src)
+    before = cache.manifest_path.read_bytes()
+    real_open = open
+
+    def locked(file, mode="r", *args, **kwargs):
+        if Path(file) == cache.manifest_path and "r" in mode:
+            raise PermissionError("locked")
+        return real_open(file, mode, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", locked)
+    with pytest.raises(OSError):
+        cache.store("k2", src)
+    monkeypatch.undo()
+
+    assert cache.manifest_path.read_bytes() == before
 
 
 def test_copy_file_makes_independent_copy(tmp_path):
