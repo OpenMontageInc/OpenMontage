@@ -213,8 +213,11 @@ def _svg_dimensions(root: Any) -> Optional[str]:
     view_box = root.get("viewBox")
     if view_box:
         parts = view_box.replace(",", " ").split()
-        if len(parts) == 4 and parts[2] and parts[3]:
-            return f"{parts[2]}x{parts[3]}"
+        if len(parts) == 4:
+            vb_width = _num(parts[2])
+            vb_height = _num(parts[3])
+            if vb_width and vb_height:
+                return f"{vb_width}x{vb_height}"
     return None
 
 
@@ -353,7 +356,10 @@ def review_source_media(
         # Never claim a file was reviewed unless a real probe produced data.
         # The schema requires reviewed == True, so an unprobeable file must be
         # skipped rather than emitted with an empty probe and a 0.0s summary.
-        if not entry["technical_probe"]:
+        # Sampled representative frames are real inspection evidence too: when
+        # ffprobe is unavailable but ffmpeg can extract frames, keep the entry
+        # (and its frames) instead of discarding it.
+        if not entry["technical_probe"] and not entry["representative_frames"]:
             logger.warning("Skipping unreviewable file (probe failed): %s", file_path)
             failed_files.append(file_path.name)
             failed_media_types.add(media_type)
@@ -374,14 +380,25 @@ def review_source_media(
         # Build content summary
         probe = entry["technical_probe"]
         if media_type == "video":
-            dur = probe.get("duration_seconds", 0)
-            res = probe.get("resolution", "unknown")
-            has_audio = bool(probe.get("audio_codec"))
-            entry["content_summary"] = (
-                f"Video file: {dur:.1f}s at {res}, "
-                f"{'with' if has_audio else 'without'} audio"
-            )
-            entry["usable_for"] = _infer_video_usability(probe, transcript)
+            if probe:
+                dur = probe.get("duration_seconds", 0)
+                res = probe.get("resolution", "unknown")
+                has_audio = bool(probe.get("audio_codec"))
+                entry["content_summary"] = (
+                    f"Video file: {dur:.1f}s at {res}, "
+                    f"{'with' if has_audio else 'without'} audio"
+                )
+                entry["usable_for"] = _infer_video_usability(probe, transcript)
+            else:
+                # No technical probe (e.g. ffprobe missing), but frames were
+                # sampled. Describe only what was actually observed.
+                entry["content_summary"] = (
+                    "Video file: technical probe unavailable; "
+                    f"{len(entry['representative_frames'])} representative frame(s) sampled"
+                )
+                entry["usable_for"] = ["sampled frames for visual review"]
+                if transcript:
+                    entry["usable_for"].append("source dialogue")
         elif media_type == "audio":
             dur = probe.get("duration_seconds", 0)
             entry["content_summary"] = f"Audio file: {dur:.1f}s, {probe.get('audio_codec', 'unknown')}"

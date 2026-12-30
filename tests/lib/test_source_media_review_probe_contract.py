@@ -234,3 +234,98 @@ def test_successful_probe_still_marks_file_reviewed(tmp_path, monkeypatch):
     assert entry["reviewed"] is True
     assert entry["technical_probe"]["resolution"] == "1920x1080"
     validate_artifact("source_media_review", art)
+
+
+def test_svg_non_numeric_viewbox_omits_resolution(tmp_path):
+    svg = tmp_path / "bad-viewbox.svg"
+    svg.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 foo bar"></svg>',
+        encoding="utf-8",
+    )
+
+    art = smr.review_source_media([svg], {}, tool_registry=_NoTools())
+
+    assert len(art["files"]) == 1
+    assert "resolution" not in art["files"][0]["technical_probe"]
+    validate_artifact("source_media_review", art)
+
+
+def test_sampled_frames_keep_video_reviewed_when_ffprobe_is_missing(tmp_path, monkeypatch):
+    def _missing_ffprobe(cmd, **kwargs):
+        raise FileNotFoundError("ffprobe")
+
+    monkeypatch.setattr(subprocess, "run", _missing_ffprobe)
+    video = tmp_path / "shot.mp4"
+    video.write_bytes(b"not a video")
+
+    class _Result:
+        def __init__(self, data):
+            self.success = True
+            self.data = data
+
+    class _FrameSampler:
+        def execute(self, params):
+            return _Result({
+                "frames": [
+                    {"path": str(tmp_path / "frame_0001.jpg")},
+                    {"path": str(tmp_path / "frame_0002.jpg")},
+                ]
+            })
+
+    class _Transcriber:
+        def __init__(self):
+            self.called = False
+
+        def get_status(self):
+            from types import SimpleNamespace
+            return SimpleNamespace(value="available")
+
+        def execute(self, params):
+            self.called = True
+            return _Result({"text": "hello from the clip"})
+
+    transcriber = _Transcriber()
+
+    class _Registry:
+        def get(self, name):
+            return {
+                "frame_sampler": _FrameSampler(),
+                "transcriber": transcriber,
+            }.get(name)
+
+    art = smr.review_source_media([video], {}, tool_registry=_Registry())
+
+    assert len(art["files"]) == 1
+    entry = art["files"][0]
+    validate_artifact("source_media_review", art)
+    assert entry["reviewed"] is True
+    assert entry["technical_probe"] == {}
+    assert [Path(p).name for p in entry["representative_frames"]] == [
+        "frame_0001.jpg",
+        "frame_0002.jpg",
+    ]
+    assert transcriber.called is True
+    assert entry.get("transcript_summary") == "hello from the clip"
+    assert "frame" in entry["content_summary"]
+    assert "0.0s" not in entry["content_summary"]
+    assert not any(
+        "Could not review shot.mp4" in implication
+        for implication in art["planning_implications"]
+    )
+    assert "shot.mp4" in art["summary"]
+
+
+def test_reviewer_gate_and_schema_flag_failed_probes():
+    reviewer = (PROJECT_ROOT / "skills" / "meta" / "reviewer.md").read_text(encoding="utf-8")
+    section = reviewer.split("## Source Understanding Review", 1)[1].split("\n## ", 1)[0]
+    assert "Could not review" in section
+    assert "missing from `files`" in section
+
+    schema = json.loads(
+        (PROJECT_ROOT / "schemas" / "artifacts" / "source_media_review.schema.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    description = schema["properties"]["files"]["description"]
+    assert "probe failed" in description
+    assert "none could be reviewed" not in description
