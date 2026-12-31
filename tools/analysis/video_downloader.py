@@ -33,6 +33,8 @@ def _redact(text: str) -> str:
     """Drop URL credentials and query strings, and secret headers: errors repeat them."""
     text = re.sub(r"(?i)(https?://)[^\s/?#]*@", r"\1", text)
     text = re.sub(r"(?i)(https?://[^\s?#]+)[?#]\S*", r"\1?<redacted>", text)
+    # yt-dlp also repeats a query without its URL ("v?token=...").
+    text = re.sub(r"\?[\w.%-]+=\S*", "?<redacted>", text)
     # The rest of the line goes: header values contain spaces and semicolons.
     return re.sub(r"(?i)\b(authorization|cookie|x-api-key)\b(['\"]?\s*[:=]).*", r"\1\2 <redacted>", text)
 

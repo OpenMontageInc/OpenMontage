@@ -121,6 +121,19 @@ def test_secrets_are_not_returned_in_errors(exe_backend, monkeypatch, tmp_path, 
     assert "<redacted>" in returned
 
 
+def test_query_secret_without_a_scheme_is_redacted(exe_backend, monkeypatch, tmp_path):
+    def fail(self, cmd, **kwargs):  # what yt-dlp's generic extractor prints
+        raise ToolCommandError(1, cmd, detail="ERROR: [generic] v?token=SECRET: Unable to download webpage")
+
+    monkeypatch.setattr(VideoDownloader, "run_command", fail)
+
+    result = VideoDownloader().execute(
+        {"url": "https://example.com/v", "output_dir": str(tmp_path / "o"), "format": "video"}
+    )
+
+    assert "SECRET" not in f"{result.error} {result.data}"
+
+
 def test_every_executable_call_has_a_timeout(exe_backend, monkeypatch, tmp_path):
     timeouts = []
 
