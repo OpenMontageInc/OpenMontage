@@ -218,7 +218,8 @@ def _transcribe_if_available(
         if transcriber and transcriber.get_status().value == "available":
             result = transcriber.execute({"input_path": str(path)})
             if result.success:
-                text = result.data.get("text", "")
+                segments = result.data.get("segments", [])
+                text = " ".join(s.get("text", "").strip() for s in segments).strip()
                 if text:
                     # Return summary, not full transcript
                     words = text.split()
