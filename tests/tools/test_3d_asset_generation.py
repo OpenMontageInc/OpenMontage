@@ -199,6 +199,39 @@ def test_blender_still_with_garbage_bytes_is_not_a_success(monkeypatch, tmp_path
     assert not result.success
 
 
+def test_blender_result_names_the_assets_it_skipped(monkeypatch, tmp_path):
+    executable = tmp_path / "blender"
+    executable.write_bytes(b"")
+
+    def run(command, **kwargs):
+        blend = Path(command[command.index("--blend") + 1])
+        blend.write_bytes(b"blend")
+        blend.with_suffix(".report.json").write_text('{"missing_assets": ["gone.glb"]}', encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(blender_world, "find_blender", lambda: executable)
+    monkeypatch.setattr(blender_world.subprocess, "run", run)
+    result = BlenderWorld().execute({"operation": "build", "world_spec": {}, "blend_path": str(tmp_path / "w.blend")})
+    assert result.success, result.error
+    assert result.data["missing_assets"] == ["gone.glb"]
+
+
+def test_blender_unreadable_report_does_not_undo_a_render(monkeypatch, tmp_path):
+    executable = tmp_path / "blender"
+    executable.write_bytes(b"")
+
+    def run(command, **kwargs):
+        blend = Path(command[command.index("--blend") + 1])
+        blend.write_bytes(b"blend")
+        blend.with_suffix(".report.json").write_text("not json", encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(blender_world, "find_blender", lambda: executable)
+    monkeypatch.setattr(blender_world.subprocess, "run", run)
+    result = BlenderWorld().execute({"operation": "build", "world_spec": {}, "blend_path": str(tmp_path / "w.blend")})
+    assert result.success, result.error
+
+
 def test_blender_is_png_rejects_non_png_bytes(tmp_path):
     frame = tmp_path / "frame.png"
     frame.write_bytes(b"not a png")

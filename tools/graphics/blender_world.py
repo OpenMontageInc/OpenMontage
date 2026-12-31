@@ -311,8 +311,13 @@ class BlenderWorld(BaseTool):
                 artifacts.append(str(output))
 
         report_path = blend_path.with_suffix(".report.json")
+        skipped = []
         if report_path.exists():
             artifacts.append(str(report_path))
+            try:
+                skipped = json.loads(report_path.read_text(encoding="utf-8")).get("missing_assets", [])
+            except (OSError, ValueError):
+                pass  # an unreadable report does not undo a verified render
 
         return self._finish(
             ToolResult(
@@ -322,6 +327,7 @@ class BlenderWorld(BaseTool):
                     "blend_path": str(blend_path),
                     "output": str(output_raw or ""),
                     "report": str(report_path),
+                    "missing_assets": skipped,  # the runtime skips them and still renders
                     "start_frame": effective_start if operation == "render_animation" else None,
                     "end_frame": requested_end if operation == "render_animation" else None,
                     "resumed": bool(operation == "render_animation" and inputs.get("resume") and effective_start > requested_start),
