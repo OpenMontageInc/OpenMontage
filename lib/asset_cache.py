@@ -277,24 +277,22 @@ class AssetCache:
 
         Malformed lines are skipped silently; one bad row must not poison the
         whole manifest. Missing file returns an empty dict (first-run case).
+        A read error raises: an empty dict would get written back over every entry.
         """
         entries: dict[str, AssetCacheEntry] = {}
         if not self.manifest_path.exists():
             return entries
-        try:
-            with open(self.manifest_path, "r", encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    try:
-                        d = json.loads(line)
-                        entry = AssetCacheEntry.from_dict(d)
-                        entries[entry.key] = entry
-                    except (json.JSONDecodeError, KeyError, TypeError, ValueError):
-                        continue
-        except OSError:
-            return {}
+        with open(self.manifest_path, "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    d = json.loads(line)
+                    entry = AssetCacheEntry.from_dict(d)
+                    entries[entry.key] = entry
+                except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+                    continue
         return entries
 
     def _write_manifest(self, entries: dict[str, AssetCacheEntry]) -> None:
@@ -337,7 +335,9 @@ class AssetCache:
                 return None
 
             blob_path = self.cache_dir / entry.file_name
-            if not blob_path.exists():
+            truncated = (blob_path.exists() and entry.size_bytes
+                         and blob_path.stat().st_size != entry.size_bytes)
+            if not blob_path.exists() or truncated:
                 del entries[key]
                 self._write_manifest(entries)
                 self.misses += 1
