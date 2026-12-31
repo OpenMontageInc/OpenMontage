@@ -56,7 +56,7 @@ def bundle(tmp_path_factory) -> Path:
     )
     out = tmp_path_factory.mktemp("bundle")
     subprocess.run(
-        ["npx", "remotion", "bundle", "src/index.tsx", f"--out-dir={out}", f"--public-dir={public}", "--log=error"],
+        [shutil.which("npx"), "remotion", "bundle", "src/index.tsx", f"--out-dir={out}", f"--public-dir={public}", "--log=error"],
         cwd=COMPOSER, check=True, capture_output=True,
     )
     return out
@@ -67,7 +67,7 @@ def _render(bundle: Path, tmp_path: Path, composition: str, props: dict, size: t
     props_file.write_text(json.dumps(props))
     png = tmp_path / "frame.png"
     subprocess.run(
-        ["npx", "remotion", "still", str(bundle), composition, str(png), f"--props={props_file}",
+        [shutil.which("npx"), "remotion", "still", str(bundle), composition, str(png), f"--props={props_file}",
          f"--frame={FRAME}", f"--width={size[0]}", f"--height={size[1]}", "--log=error"],
         cwd=COMPOSER, check=True, capture_output=True,
     )

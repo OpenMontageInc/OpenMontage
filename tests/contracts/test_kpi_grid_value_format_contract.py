@@ -62,7 +62,7 @@ def test_rendered_card_shows_the_decimals(tmp_path) -> None:
         pytest.skip("Remotion is not installed")
     bundle = tmp_path / "bundle"
     subprocess.run(
-        ["npx", "remotion", "bundle", "src/index.tsx", f"--out-dir={bundle}", "--log=error"],
+        [shutil.which("npx"), "remotion", "bundle", "src/index.tsx", f"--out-dir={bundle}", "--log=error"],
         cwd=composer, check=True, capture_output=True,
     )
 
@@ -75,7 +75,7 @@ def test_rendered_card_shows_the_decimals(tmp_path) -> None:
         props.write_text(json.dumps({"cuts": [cut], "theme": "clean-professional"}))
         png = tmp_path / f"{len(list(tmp_path.glob('*.png')))}.png"
         subprocess.run(
-            ["npx", "remotion", "still", str(bundle), "Explainer", str(png), f"--props={props}",
+            [shutil.which("npx"), "remotion", "still", str(bundle), "Explainer", str(png), f"--props={props}",
              "--frame=120", "--log=error"],
             cwd=composer, check=True, capture_output=True,
         )
