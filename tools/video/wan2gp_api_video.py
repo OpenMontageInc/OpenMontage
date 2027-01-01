@@ -196,6 +196,54 @@ class Wan2GPApiVideo(BaseTool):
                     pass
 
         cancel_requested = inputs.get("_cancel_requested")
+        # Timing state is kept locally and emitted as structured job-log events.
+        # Wan2GP versions differ in the exact progress text, so step timings are
+        # recorded only when the upstream status contains an explicit n/total.
+        model_load_started = time.monotonic()
+        model_load_finished = False
+        model_load_finish_reason = None
+        step_started: dict[int, float] = {}
+        step_finished: set[int] = set()
+        step_total: int | None = None
+        step_detail_seen = False
+
+        def observe_remote_timing(remote_message: str, remote_status: str,
+                                  progress_value: int | None) -> None:
+            nonlocal model_load_finished, model_load_finish_reason
+            nonlocal step_total, step_detail_seen
+            now = time.monotonic()
+            text = str(remote_message or "")
+            # The first explicit render phase or non-zero progress means the
+            # checkpoint/model-loading gate has completed from the API's view.
+            queue_phase = text.lower().startswith(("đã gửi vào hàng đợi", "queued", "queue"))
+            if not model_load_finished and ((progress_value is not None and progress_value > 0)
+                                            or (text and not queue_phase)):
+                model_load_finished = True
+                model_load_finish_reason = "remote_progress_started"
+                emit("wan2gp_model_load_finished",
+                     elapsed_seconds=round(now - model_load_started, 3),
+                     finish_reason=model_load_finish_reason,
+                     remote_status=remote_status, remote_progress=progress_value)
+            match = re.search(r"(?:^|\D)(\d+)\s*/\s*(\d+)(?:\D|$)", text)
+            if not match:
+                return
+            current = max(0, int(match.group(1)))
+            total = max(1, int(match.group(2)))
+            step_total = total
+            step_detail_seen = True
+            # tqdm-style n/total means n steps have completed. Start step 0
+            # on 0/total, close it on 1/total, and so on through total/total.
+            active_step = min(current, total - 1)
+            for index, began in list(step_started.items()):
+                if index < current and index not in step_finished:
+                    step_finished.add(index)
+                    emit("wan2gp_step_finished", step=index, total_steps=total,
+                         duration_seconds=round(now - began, 3),
+                         elapsed_seconds=round(now - started, 3), remote_message=text[:500])
+            if active_step not in step_started and active_step not in step_finished:
+                step_started[active_step] = now
+                emit("wan2gp_step_started", step=active_step, total_steps=total,
+                     elapsed_seconds=round(now - started, 3), remote_message=text[:500])
 
         try:
             if operation == "catalog":
@@ -276,6 +324,9 @@ class Wan2GPApiVideo(BaseTool):
 
             # A generation request is intentionally submitted once. Never retry it
             # automatically: a lost response could otherwise create a second paid job.
+            emit("wan2gp_model_load_started", model_type=model_type,
+                 started_elapsed_seconds=round(time.monotonic() - started, 3),
+                 expected_steps=payload.get("num_inference_steps") or settings.get("num_inference_steps"))
             emit("wan2gp_generate_submitting", model_type=model_type,
                  parameters={key: payload.get(key) for key in
                              ("width", "height", "num_frames", "num_inference_steps", "seed") if key in payload},
@@ -348,6 +399,7 @@ class Wan2GPApiVideo(BaseTool):
                 # every identical poll response.
                 remote_message = str(status.get("message", ""))[:500] if isinstance(status, dict) else ""
                 phase = remote_message.split("|", 1)[0].strip() or None
+                observe_remote_timing(remote_message, state, progress_value)
                 now = time.monotonic()
                 phase_changed = phase != last_phase
                 state_changed = state != last_state
@@ -363,6 +415,18 @@ class Wan2GPApiVideo(BaseTool):
                     last_progress_value = progress_value
                     last_emit_at = now
                 if state == "completed":
+                    now = time.monotonic()
+                    if not model_load_finished:
+                        model_load_finished = True
+                        model_load_finish_reason = "completed_without_progress_detail"
+                        emit("wan2gp_model_load_finished",
+                             elapsed_seconds=round(now - model_load_started, 3),
+                             finish_reason=model_load_finish_reason,
+                             remote_status=state, remote_progress=progress_value)
+                    emit("wan2gp_step_timing_summary", total_steps=step_total,
+                         observed_step_detail=step_detail_seen,
+                         completed_steps=len(step_finished),
+                         model_load_seconds=round(now - model_load_started, 3))
                     count = int(status.get("output_count", 0) or 0)
                     if count < 1:
                         emit("wan2gp_completed_without_output", wan2gp_job_id=job_id)
@@ -388,6 +452,10 @@ class Wan2GPApiVideo(BaseTool):
                         model=model_type,
                     )
                 time.sleep(5)
+            if not step_detail_seen:
+                emit("wan2gp_step_timing_unavailable", reason="upstream_status_had_no_n_of_total_detail",
+                     expected_steps=step_total or payload.get("num_inference_steps") or settings.get("num_inference_steps"),
+                     elapsed_seconds=round(time.monotonic() - started, 3))
             emit("wan2gp_remote_job_timeout", wan2gp_job_id=job_id,
                  max_wait_seconds=min(max(int(inputs.get("max_wait_seconds", 1800)), 60), 3600),
                  elapsed_seconds=round(time.monotonic() - started, 2))
