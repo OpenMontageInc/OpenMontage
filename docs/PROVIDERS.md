@@ -117,6 +117,7 @@ AZURE_SPEECH_REGION=         # Speech resource region, e.g. eastus
 FAL_KEY=                     # FLUX, Recraft, Kling, Veo, MiniMax video
 MINIMAX_API_KEY=             # MiniMax first-party image + MiniMax H3 video generation
 ATLASCLOUD_API_KEY=          # Atlas Cloud image/video gateway
+ORVADO_API_KEY=              # Orvado image/video gateway (Kling 4, Seedance 2.6, MAGI-2, Runway, GPT Image 2.6, Nano Banana 3)
 
 # 3D ASSETS
 MESHY_API_KEY=               # Meshy text/image/multi-image-to-3D GLB assets (prepaid credits)
@@ -632,6 +633,47 @@ suffixes or parameter names as interchangeable.
 Inspect `get_info()["model_catalog"]` for exact IDs, operations, media shapes,
 durations, and resolutions. Prices are estimates sourced from each model's
 machine-readable Atlas page and should be reconfirmed before a paid batch.
+
+---
+
+### Orvado — Image and Video Gateway
+
+**Tools:** `orvado_image`, `orvado_video`
+**Env vars:** `ORVADO_API_KEY`, optional `ORVADO_BASE_URL` (default `https://orvado.dev/v1`)
+**Skill:** `.agents/skills/orvado/SKILL.md`
+
+Orvado provides a single Bearer key for asynchronous video generation
+(`POST /v1/async/videos` with `Idempotency-Key` + `GET /v1/async/videos/{id}`)
+and OpenAI-style image generation and editing (`POST /v1/images/generations` and
+multipart `POST /v1/images/edits`).
+
+#### Setup
+
+1. Create an API key at [orvado.dev/dashboard](https://orvado.dev/dashboard).
+2. Add to `.env`: `ORVADO_API_KEY=...`
+
+#### Catalog and published rates
+
+Rates below reflect Orvado's live public catalog at
+[orvado.dev/v1/pricing](https://orvado.dev/v1/pricing) (verified 2027-01-01):
+
+| Family | Model IDs | Operations | Published rate |
+|---|---|---|---:|
+| Kling 4.0 / 4.5 | `kling-4.0`, `kling-4.0-flash`, `kling-4.5-preview`, `kling-4.5-multi` | text/image to video (`kling-4.0-flash` text-only) | $0.047–$0.150/sec |
+| Seedance 2.6 | `seedance-2.6`, `seedance-2.6-flash` | text/image/reference to video, native audio | $0.047–$0.882/sec |
+| Seedance 2.5 / 2.0 | `seedance-2.5`, `seedance-2.0`, `seedance-2.0-fast`, `seedance-2.0-mini` | text/image to video, native audio | $0.0317–$0.700/sec |
+| MAGI-2 | `magi-2` | text/image/reference to video (1080p), native audio | $0.072–$0.080/sec |
+| Runway | `runway-gen-4.5`, `runway-gen-4-turbo` | text/image (`4.5`), image-only (`4-turbo`) | $0.032–$0.085/sec |
+| GPT Image 2.6 | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | generate, edit (up to 4 refs) | $0.020–$0.065/image |
+| GPT Image 2.5 | `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare` | generate, edit (up to 4 refs) | token-billed |
+| Nano Banana | `nano-banana-3`, `nano-banana-pro`, `nano-banana-2.1`, `nano-banana-2`, `nano-banana-2-lite` | generate, edit (up to 4 refs, 1k/2k/4k) | $0.020–$0.100/image |
+
+#### Notes
+
+- `orvado_video` accepts public `https://` URLs for frame and reference inputs; local file paths are rejected before submission.
+- `orvado_video` supports `dry_run=True`, `job_path` checkpoint files, and `resume_job` so timed-out polls can resume without submitting a second paid task.
+- `orvado_image` accepts both local image paths and `https://` URLs for multipart edits (up to 4 images).
+- Use `hosting_provider="orvado"` (or `preferred_tool="orvado_video"` / `"orvado_image"`) when routing through `video_selector` or `image_selector`.
 
 ---
 
@@ -1634,6 +1676,7 @@ These tools require only FFmpeg or Python packages — no GPU, no API key.
 | **fish.audio** | `FISH_AUDIO_API_KEY` | `fish_audio_tts` | Free tier (s2.1-pro-free) + paid |
 | **fal.ai** | `FAL_KEY` | `flux_image`, `recraft_image`, `kling_video`, `veo_video`, `seedance_video`, `gemini_omni_fal`, `minimax_fal_video` | Pay-as-you-go |
 | **Atlas Cloud** | `ATLASCLOUD_API_KEY` | `atlas_image`, `atlas_video` | Pay-as-you-go |
+| **Orvado** | `ORVADO_API_KEY` | `orvado_image`, `orvado_video` | Pay-as-you-go |
 | **Meshy** | `MESHY_API_KEY` | `meshy_3d` | Prepaid credits (5–30 per asset) |
 | **Kling Official** | `KLING_API_KEY` | `kling_official_video`, `kling_official_image`, `kling_tts`, `kling_avatar`, `kling_lip_sync` | Pay-as-you-go |
 | **Volcengine Ark** | `ARK_API_KEY` | `seedance_ark` | Pay-as-you-go |
@@ -1659,8 +1702,8 @@ How many providers cover each capability:
 
 | Capability | Cloud Providers | Local Providers | Free Options |
 |-----------|----------------|-----------------|--------------|
-| **Image Generation** | FLUX, Kling Official, Grok, Google Imagen, GPT Image 2, Recraft | Local Diffusion | Pexels, Pixabay (stock) |
-| **Video Generation** | Grok, Kling Official, fal.ai, Seedance via Volcengine Ark, Runway, Veo, Gemini Omni, Higgsfield, MiniMax, Pika H3 Flex, HeyGen, Tencent Hunyuan, ComfyUI Partner Nodes | WAN, Hunyuan, CogVideo, LTX, ComfyUI WAN, ComfyUI MiniMax H3 | Pexels, Pixabay (stock) |
+| **Image Generation** | FLUX, Kling Official, Grok, Google Imagen, GPT Image 2, Recraft, Atlas Cloud, Orvado | Local Diffusion | Pexels, Pixabay (stock) |
+| **Video Generation** | Grok, Kling Official, fal.ai, Seedance via Volcengine Ark, Runway, Veo, Gemini Omni, Higgsfield, MiniMax, Pika H3 Flex, HeyGen, Tencent Hunyuan, Atlas Cloud, Orvado, ComfyUI Partner Nodes | WAN, Hunyuan, CogVideo, LTX, ComfyUI WAN, ComfyUI MiniMax H3 | Pexels, Pixabay (stock) |
 | **Text-to-Speech** | Azure AI Speech, ElevenLabs, fish.audio, Google TTS, Kling Official, OpenAI | Piper | Piper, Google free tier, ElevenLabs free tier, Azure free tier, fish.audio s2.1-pro-free |
 | **Music Generation** | ElevenLabs, Suno, Google Lyria | — | ElevenLabs free tier |
 | **Post-Production** | — | FFmpeg (compose, stitch, trim, mix, enhance, grade) | All free |
