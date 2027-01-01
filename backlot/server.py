@@ -2470,7 +2470,7 @@ async def _run_gpu_queue_scheduler() -> None:
             _logger.error("GPU queue scheduler failed (%s): %s; queued jobs remain pending; retry_in=1s",
                           type(exc).__name__, str(exc)[:500])
         # Bao explicitly requested one provisioning attempt per second while
-        # waiting for an A5000 allocation to become available.
+        # waiting for an A40 allocation to become available.
         await asyncio.sleep(1)
 
 
@@ -3674,7 +3674,7 @@ def create_app() -> FastAPI:
         if not isinstance(dispatch_now, bool):
             raise HTTPException(status_code=400, detail="dispatch_now phải là true hoặc false")
         if body.get("confirm_queue") is not True:
-            raise HTTPException(status_code=400, detail="Xác nhận gửi job. Nếu dispatch_now=true, Backlot sẽ mở Pod A5000 ngay và bắt đầu tính phí GPU.")
+            raise HTTPException(status_code=400, detail="Xác nhận gửi job. Nếu dispatch_now=true, Backlot sẽ mở Pod A40 ngay và bắt đầu tính phí GPU.")
         try:
             with _WANGP_STATIC_CATALOG.open("r", encoding="utf-8") as stream:
                 catalog = json.load(stream)

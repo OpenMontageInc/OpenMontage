@@ -1,6 +1,6 @@
 """Minimal redacted RunPod REST client for the Montage pilot.
 
-The client intentionally creates only the pinned A5000 template configuration
+The client intentionally creates only the pinned A40 template configuration
 and never attaches a persistent or network volume. It does not log response
 bodies or authorization details.
 """
@@ -129,7 +129,7 @@ class RunPodClient:
                 detail = _safe_provider_error(raw_body)
                 suffix = f" (HTTP {exc.code}: {detail})" if detail else f" (HTTP {exc.code})"
                 raise RuntimeError(
-                    "RunPod hiện không còn máy RTX A5000 khả dụng; chưa tạo Pod." + suffix
+                    "RunPod hiện không còn máy A40 khả dụng; chưa tạo Pod." + suffix
                 ) from None
             detail = _safe_provider_error(raw_body)
             suffix = f": {detail}" if detail else ""
@@ -212,7 +212,7 @@ class RunPodClient:
                         or (claimed_gpu and claimed_gpu != gpu_sessions.PILOT_GPU_TYPE)):
                     raise RuntimeError(
                         "Pod pilot đang tồn tại không khớp khóa cứng "
-                        f"template/GPU A5000 (template={claimed_template or '?'}, gpu={claimed_gpu or '?'}); "
+                        f"template/GPU A40 (template={claimed_template or '?'}, gpu={claimed_gpu or '?'}); "
                         "từ chối dùng lại để tránh chạy job hàng đợi trên GPU khác"
                     )
                 return existing
@@ -233,7 +233,7 @@ class RunPodClient:
             except Exception:
                 pass
             raise RuntimeError(
-                "RunPod trả Pod không khớp khóa cứng template/GPU A5000; "
+                "RunPod trả Pod không khớp khóa cứng template/GPU A40; "
                 "đã gửi lệnh dừng Pod và từ chối dùng Pod này cho hàng đợi"
             )
         return result

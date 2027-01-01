@@ -132,7 +132,7 @@ def _gpu_lock() -> dict[str, str]:
         try:
             from gpu_sessions import PILOT_GPU_TYPE, PILOT_TEMPLATE_ID  # type: ignore
         except Exception:
-            PILOT_GPU_TYPE = "NVIDIA RTX A5000"
+            PILOT_GPU_TYPE = "NVIDIA A40"
             PILOT_TEMPLATE_ID = "m0g99a9469"
     return {"gpu_type": PILOT_GPU_TYPE, "template_id": PILOT_TEMPLATE_ID}
 

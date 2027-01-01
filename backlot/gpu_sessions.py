@@ -11,9 +11,9 @@ from typing import Any, Callable
 from backlot.state import REPO_ROOT
 
 PILOT_TEMPLATE_ID = "m0g99a9469"
-PILOT_GPU_TYPE = "NVIDIA RTX A5000"
+PILOT_GPU_TYPE = "NVIDIA A40"
 PILOT_DISK_GB = 200
-PILOT_MIN_RAM_GB = 48
+PILOT_MIN_RAM_GB = 50
 PILOT_IMAGE = "ghcr.io/trangiabao-vip/ai-video-engine:montage-gpu-pipeline-fixed"
 LEDGER_PATH = REPO_ROOT / ".backlot" / "state" / "gpu-sessions.sqlite3"
 POLL_SECONDS = 5
