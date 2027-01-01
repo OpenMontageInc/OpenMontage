@@ -42,7 +42,7 @@ def check_scene_variation(scenes: list[dict[str, Any]]) -> dict[str, Any]:
 
     # --- Check 1: Shot size variety ---
     shot_sizes = [
-        s.get("shot_language", {}).get("shot_size", "unspecified")
+        (s.get("shot_language") or {}).get("shot_size") or "unspecified"
         for s in scenes
     ]
     size_counts = Counter(shot_sizes)
@@ -75,7 +75,7 @@ def check_scene_variation(scenes: list[dict[str, Any]]) -> dict[str, Any]:
 
     # --- Check 3: Static shot overuse ---
     movements = [
-        s.get("shot_language", {}).get("camera_movement", "unspecified")
+        (s.get("shot_language") or {}).get("camera_movement") or "unspecified"
         for s in scenes
     ]
     static_count = sum(1 for m in movements if m in ("static", "unspecified"))
@@ -88,9 +88,9 @@ def check_scene_variation(scenes: list[dict[str, Any]]) -> dict[str, Any]:
 
     # --- Check 4: Lighting variety ---
     lightings = {
-        s.get("shot_language", {}).get("lighting_key")
+        (s.get("shot_language") or {}).get("lighting_key")
         for s in scenes
-        if s.get("shot_language", {}).get("lighting_key")
+        if (s.get("shot_language") or {}).get("lighting_key")
     }
     if len(scenes) >= 4 and len(lightings) <= 1:
         violations.append(
@@ -99,7 +99,7 @@ def check_scene_variation(scenes: list[dict[str, Any]]) -> dict[str, Any]:
         )
 
     # --- Check 5: Hero moment exists and is visually distinct ---
-    hero_scenes = [s for s in scenes if s.get("hero_moment")]
+    hero_scenes = [(idx, s) for idx, s in enumerate(scenes) if s.get("hero_moment")]
     if len(scenes) >= 4 and not hero_scenes:
         violations.append(
             "No hero_moment flagged. Every video should have at least one visual peak."
@@ -107,24 +107,26 @@ def check_scene_variation(scenes: list[dict[str, Any]]) -> dict[str, Any]:
         suggestions.append("Mark the most impactful scene as hero_moment=true.")
 
     if hero_scenes:
-        for hero in hero_scenes:
-            hero_idx = scenes.index(hero)
-            hero_size = hero.get("shot_language", {}).get("shot_size")
-            # Check neighbors
+        for hero_idx, hero in hero_scenes:
+            hero_size = (hero.get("shot_language") or {}).get("shot_size")
+            if not hero_size or hero_size == "unspecified":
+                continue
+            # Check neighbors; flag each hero scene at most once.
             for offset in (-1, 1):
                 neighbor_idx = hero_idx + offset
                 if 0 <= neighbor_idx < len(scenes):
-                    neighbor_size = scenes[neighbor_idx].get("shot_language", {}).get("shot_size")
-                    if hero_size and neighbor_size and hero_size == neighbor_size:
+                    neighbor_size = (scenes[neighbor_idx].get("shot_language") or {}).get("shot_size")
+                    if neighbor_size and hero_size == neighbor_size:
                         violations.append(
                             f"Hero scene '{hero.get('id')}' has same shot size as neighbor. "
                             f"Hero moments should be visually distinct from surrounding scenes."
                         )
+                        break
 
     # --- Check 6: Description specificity ---
     generic_count = 0
     for scene in scenes:
-        desc = scene.get("description", "").lower()
+        desc = (scene.get("description") or "").lower()
         for phrase in GENERIC_PHRASES:
             if phrase in desc:
                 generic_count += 1
