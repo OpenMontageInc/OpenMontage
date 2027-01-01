@@ -31,7 +31,7 @@ from tools.base_tool import (
 
 class VideoStitch(BaseTool):
     name = "video_stitch"
-    version = "0.1.0"
+    version = "0.1.1"
     tier = ToolTier.CORE
     capability = "video_post"
     provider = "ffmpeg"
@@ -557,6 +557,12 @@ class VideoStitch(BaseTool):
                 working_clips = self._ensure_audio_for_clips(
                     working_clips, temp_dir, temp_files,
                 )
+                # The transition joins these files, so their length counts. Some
+                # sources report none, or count streams that are not copied.
+                for probe, clip in zip(probes, working_clips):
+                    measured = (self._probe_clip(clip) or {}).get("duration")
+                    if measured:
+                        probe["duration"] = min(probe["duration"] or measured, measured)
 
             if transition == "cut":
                 result_data = self._stitch_cut(working_clips, output_path, temp_dir, temp_files)
@@ -630,8 +636,9 @@ class VideoStitch(BaseTool):
                 "-i", clips[0],
                 "-i", clips[1],
                 "-filter_complex",
-                f"[0:v][1:v]xfade=transition=fade:duration={duration}:offset={self._get_xfade_offset(probes, 0, duration)}[v];"
-                f"[0:a][1:a]acrossfade=d={duration}[a]",
+                f"{self._fill_clip_streams(probes)};"
+                f"[v0][v1]xfade=transition=fade:duration={duration}:offset={self._get_xfade_offset(probes, 0, duration)}[v];"
+                f"[a0][a1]acrossfade=d={duration}[a]",
                 "-map", "[v]", "-map", "[a]",
                 str(output_path),
             ]
@@ -655,8 +662,9 @@ class VideoStitch(BaseTool):
                 "-i", clips[0],
                 "-i", clips[1],
                 "-filter_complex",
-                f"[0:v][1:v]xfade=transition=fadeblack:duration={duration}:offset={self._get_xfade_offset(probes, 0, duration)}[v];"
-                f"[0:a][1:a]acrossfade=d={duration}[a]",
+                f"{self._fill_clip_streams(probes)};"
+                f"[v0][v1]xfade=transition=fadeblack:duration={duration}:offset={self._get_xfade_offset(probes, 0, duration)}[v];"
+                f"[a0][a1]acrossfade=d={duration}[a]",
                 "-map", "[v]", "-map", "[a]",
                 str(output_path),
             ]
@@ -676,6 +684,27 @@ class VideoStitch(BaseTool):
         clip_dur = probes[clip_index].get("duration", 0) if clip_index < len(probes) else 0
         offset = max(0, clip_dur - duration)
         return round(offset, 3)
+
+    @staticmethod
+    def _fill_clip_streams(probes: list[dict[str, Any]]) -> str:
+        """Build the filters that name the streams of clip i [vi] and [ai], both filling the clip.
+
+        The xfade offsets count the container duration, which is the longer of
+        the two streams. When the picture ends before its offset, xfade drops
+        every following clip; when the sound ends early, acrossfade starts the
+        next clip's sound too soon. Hold the last frame and add silence, as
+        the concat demuxer does for a plain cut. Nothing follows the last
+        clip, so it stays as it is.
+        """
+        parts: list[str] = []
+        for i, probe in enumerate(probes):
+            clip_dur = probe.get("duration", 0)
+            if clip_dur and i < len(probes) - 1:
+                parts.append(f"[{i}:v]tpad=stop_mode=clone:stop_duration={clip_dur},trim=duration={clip_dur}[v{i}]")
+                parts.append(f"[{i}:a]apad=whole_dur={clip_dur},atrim=duration={clip_dur}[a{i}]")
+            else:
+                parts.append(f"[{i}:v]null[v{i}];[{i}:a]anull[a{i}]")
+        return ";".join(parts)
 
     def _chain_xfade(
         self,
@@ -708,14 +737,14 @@ class VideoStitch(BaseTool):
             offset = max(0, offset)
 
             if i == 0:
-                v_in1 = "[0:v]"
-                a_in1 = "[0:a]"
+                v_in1 = "[v0]"
+                a_in1 = "[a0]"
             else:
                 v_in1 = f"[vfade{i-1}]"
                 a_in1 = f"[afade{i-1}]"
 
-            v_in2 = f"[{i+1}:v]"
-            a_in2 = f"[{i+1}:a]"
+            v_in2 = f"[v{i+1}]"
+            a_in2 = f"[a{i+1}]"
 
             if i < n - 2:
                 v_out = f"[vfade{i}]"
@@ -734,7 +763,7 @@ class VideoStitch(BaseTool):
             # Cumulative offset advances by clip duration minus overlap
             cumulative_offset = offset
 
-        filter_complex = ";".join(video_filters + audio_filters)
+        filter_complex = ";".join([self._fill_clip_streams(probes), *video_filters, *audio_filters])
 
         cmd = ["ffmpeg", "-y"]
         cmd.extend(input_args)
