@@ -7,6 +7,7 @@ not installed.
 
 from __future__ import annotations
 
+import json
 import math
 import time
 from pathlib import Path
@@ -150,7 +151,8 @@ class AudioMixer(BaseTool):
                 "type": "string",
                 "description": (
                     "Path to the assembled video (segmented_music operation). "
-                    "Music is mixed into this video's audio at specified segments."
+                    "Music is mixed with existing audio or added as a new track "
+                    "for video-only inputs."
                 ),
             },
             "music_path": {
@@ -779,14 +781,17 @@ class AudioMixer(BaseTool):
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
-        # Get video duration
-        dur_cmd = [
+        # A video-only cut has no [0:a] input, unlike a clip with a silent track.
+        probe_cmd = [
             "ffprobe", "-v", "error",
-            "-show_entries", "format=duration",
-            "-of", "csv=p=0",
+            "-select_streams", "a:0",
+            "-show_entries", "stream=index:format=duration",
+            "-of", "json",
             video_path,
         ]
-        total_dur = float(self.run_command(dur_cmd).stdout.strip().split("\n")[0])
+        probe = json.loads(self.run_command(probe_cmd).stdout)
+        total_dur = float(probe["format"]["duration"])
+        has_audio = bool(probe["streams"])
 
         # Build volume expression for each segment with smooth fades
         parts = []
@@ -810,9 +815,11 @@ class AudioMixer(BaseTool):
 
         filter_complex = (
             f"[1:a]atrim=0:{total_dur},asetpts=PTS-STARTPTS,"
-            f"volume='{vol_expr}':eval=frame[music_shaped];"
-            f"[0:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[speech];"
-            f"[music_shaped]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[music_fmt];"
+            f"volume='{vol_expr}':eval=frame,"
+            "aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[music_fmt]"
+        )
+        mix_filter = (
+            "[0:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[speech];"
             # normalize=0: amix's default normalize=1 divides every input by the
             # input count (here x0.5 / -6 dB), which would permanently attenuate
             # the narration across the whole timeline — including stretches where
@@ -821,6 +828,8 @@ class AudioMixer(BaseTool):
             # _full_mix, this path has no loudnorm stage to mask the halving.
             f"[speech][music_fmt]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]"
         )
+        if has_audio:
+            filter_complex += ";" + mix_filter
 
         cmd = [
             "ffmpeg", "-y",
@@ -829,7 +838,7 @@ class AudioMixer(BaseTool):
             "-i", music_path,
             "-filter_complex", filter_complex,
             "-map", "0:v",
-            "-map", "[aout]",
+            "-map", "[aout]" if has_audio else "[music_fmt]",
             "-c:v", "copy",
             "-c:a", "aac", "-b:a", "192k",
             str(output_path),
