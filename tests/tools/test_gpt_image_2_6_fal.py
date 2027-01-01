@@ -84,4 +84,9 @@ def test_exact_model_routes_through_image_selector(monkeypatch):
     candidates = selector._filter_candidates(
         {"model": "gpt-image-2.6-sunburst", "prompt": "x"}, selector._providers()
     )
-    assert [t.name for t in candidates] == ["openai_fal_image"]
+    assert "openai_fal_image" in [t.name for t in candidates]
+    fal_candidates = selector._filter_candidates(
+        {"model": "gpt-image-2.6-sunburst", "hosting_provider": "fal.ai", "prompt": "x"},
+        selector._providers(),
+    )
+    assert [t.name for t in fal_candidates] == ["openai_fal_image"]
