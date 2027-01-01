@@ -14,12 +14,12 @@ from __future__ import annotations
 
 import base64
 import math
-import mimetypes
 import os
 import re
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from tools.base_tool import (
     BaseTool,
@@ -72,10 +72,38 @@ USD_PER_SECOND = {
     "wan3.0-video": {"480P": 0.052, "720P": 0.104, "1080P": 0.208},
     "wan3.0-video-prime": {"480P": 0.068, "720P": 0.14, "1080P": 0.28},
 }
+# Every other region bills the Beijing CNY rates, converted at 7.2.
+USD_PER_SECOND_OUTSIDE_SINGAPORE = {
+    "wan3.0-video": {"480P": 0.30 / 7.2, "720P": 0.60 / 7.2, "1080P": 1.20 / 7.2},
+    "wan3.0-video-prime": {"480P": 0.45 / 7.2, "720P": 0.90 / 7.2, "1080P": 1.80 / 7.2},
+}
 
 MAX_REFERENCE_IMAGES = 10
 MAX_REFERENCE_VIDEOS = 5
 MAX_REFERENCE_AUDIO = 5
+
+# Local files Wan 3.0 accepts, by media kind: suffix -> MIME type, and max MB.
+_LOCAL_MEDIA: dict[str, tuple[dict[str, str], int]] = {
+    "image": (
+        {
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".png": "image/png",
+            ".bmp": "image/bmp",
+            ".webp": "image/webp",
+        },
+        20,
+    ),
+    "video": ({".mp4": "video/mp4", ".mov": "video/quicktime"}, 100),
+    "audio": ({".wav": "audio/wav", ".mp3": "audio/mpeg"}, 15),
+}
+_MEDIA_KIND = {
+    "first_frame": "image",
+    "last_frame": "image",
+    "reference_image": "image",
+    "reference_video": "video",
+    "reference_audio": "audio",
+}
 
 _IN_PROGRESS = {"PENDING", "RUNNING"}
 _SUCCESS = "SUCCEEDED"
@@ -359,14 +387,25 @@ class DashscopeVideo(BaseTool):
         return 180.0
 
     @staticmethod
-    def _to_media_url(value: str) -> str:
-        """Pass URLs through; inline local files as base64 data URIs."""
+    def _to_media_url(value: str, kind: str) -> str:
+        """Pass URLs through; inline local files of the given kind as data URIs.
+
+        Only the suffixes and sizes Wan 3.0 accepts are read, so a mistaken
+        path (``.env``, a key file) is rejected instead of uploaded.
+        """
         if value.startswith(("http://", "https://", "oss://", "data:")):
             return value
         path = Path(value).expanduser()
         if not path.is_file():
             raise FileNotFoundError(f"Media file not found: {value}")
-        mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        suffixes, max_mb = _LOCAL_MEDIA[kind]
+        mime = suffixes.get(path.suffix.lower())
+        if mime is None:
+            raise ValueError(
+                f"Unsupported local {kind} format: {value}. Use one of {', '.join(suffixes)}."
+            )
+        if path.stat().st_size > max_mb * 1024 * 1024:
+            raise ValueError(f"Local {kind} exceeds the {max_mb} MB limit: {value}")
         encoded = base64.b64encode(path.read_bytes()).decode("ascii")
         return f"data:{mime};base64,{encoded}"
 
@@ -465,7 +504,8 @@ class DashscopeVideo(BaseTool):
 
         try:
             media_payload = [
-                {"type": kind, "url": self._to_media_url(value)} for kind, value in media
+                {"type": kind, "url": self._to_media_url(value, _MEDIA_KIND[kind])}
+                for kind, value in media
             ]
         except (OSError, ValueError) as exc:
             return None, str(exc)
@@ -486,6 +526,26 @@ class DashscopeVideo(BaseTool):
             parameters["seed"] = int(inputs["seed"])
 
         return {"model": model, "input": payload_input, "parameters": parameters}, None
+
+    @staticmethod
+    def _billed_cost(job: dict[str, Any], usage: dict[str, Any]) -> float | None:
+        """Convert the billed seconds DashScope reports to USD."""
+        seconds = usage.get("duration", usage.get("output_video_duration"))
+        if type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds <= 0:
+            return None
+        host = urlsplit(job["endpoint"]).hostname or ""
+        match = re.fullmatch(r"[^.]+\.([^.]+)\.maas\.aliyuncs\.com", host)
+        region = match.group(1) if match else None
+        # A custom endpoint hides the region, so keep the Singapore upper bound.
+        rates = (
+            USD_PER_SECOND_OUTSIDE_SINGAPORE
+            if region in REGIONS - {"ap-southeast-1"}
+            else USD_PER_SECOND
+        )
+        # A prime task may be served, and billed, as the standard model.
+        served = usage.get("served_model")
+        model = served if served in MODELS else job["model"]
+        return round(rates[model][job["parameters"]["resolution"]] * seconds, 2)
 
     @staticmethod
     def _api_error(response: Any) -> str | None:
@@ -513,7 +573,6 @@ class DashscopeVideo(BaseTool):
 
         start = time.monotonic()
         job: dict[str, Any] = {}
-        cost: float | None = None
         data: dict[str, Any] = {"provider": self.provider}
         submission_pending = False
 
@@ -522,7 +581,7 @@ class DashscopeVideo(BaseTool):
                 success=False,
                 error=error.replace(api_key, "[redacted]"),
                 data={**data, **extra},
-                cost_usd=cost,
+                cost_usd=None,  # unknown here; the ToolResult default of 0.0 means free
                 model=data.get("model"),
             )
 
@@ -628,14 +687,6 @@ class DashscopeVideo(BaseTool):
             data.update(usage=usage, actual_prompt=output.get("actual_prompt") or output.get("orig_prompt"))
             if "prompt" not in data:
                 data["prompt"] = output.get("orig_prompt")
-            billed_seconds = usage.get("duration", usage.get("output_video_duration"))
-            if (
-                type(billed_seconds) in (int, float)
-                and math.isfinite(billed_seconds)
-                and billed_seconds > 0
-            ):
-                rate = USD_PER_SECOND[job["model"]][parameters["resolution"]]
-                cost = round(rate * billed_seconds, 2)
 
             video_url = output.get("video_url")
             if not video_url:
@@ -654,7 +705,9 @@ class DashscopeVideo(BaseTool):
             success=True,
             data={**data, "output": str(output_path)},
             artifacts=[str(output_path)],
-            cost_usd=cost,
+            # Reported only with the delivered file, so a failed download that is
+            # later resumed is not counted twice.
+            cost_usd=self._billed_cost(job, usage),
             duration_seconds=round(time.monotonic() - start, 2),
             model=job["model"],
         )

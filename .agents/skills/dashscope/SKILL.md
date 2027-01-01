@@ -177,7 +177,7 @@ result = DashscopeAsr().execute({
 - **ASR no word timestamps:** Ensure `enable_words: true` and model is `qwen3-asr-flash-filetrans` (not the sync `qwen3-asr-flash`).
 - **Video "Model not exist":** The model name is wrong for the region. Mainland China uses `wan3.0-video` / `wan3.0-video-prime` (not `wan3.0-t2v`).
 - **Video 401:** Check that the API key, workspace, and region all match.
-- **Video timed out:** The error includes `task_id`; query `GET /api/v1/tasks/{task_id}` within 24 hours to recover the clip.
+- **Video timed out:** Call the tool again with the returned `resume_job` (or the JSON saved at `job_path`) within 24 hours. It polls the same task, downloads the clip, and writes `output_path` without a new submission.
 - **Auth error (401):** Verify `DASHSCOPE_API_KEY` is set. Use `Authorization: Bearer $KEY` header.
 
 ## Safety

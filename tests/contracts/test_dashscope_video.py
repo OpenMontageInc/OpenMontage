@@ -120,6 +120,33 @@ class TestPayload:
         ]
         assert payload["parameters"]["ratio"] == "adaptive"
 
+    @pytest.mark.parametrize(
+        "key, name",
+        [
+            ("reference_audio_paths", ".env"),
+            ("reference_video_paths", "notes.txt"),
+            ("reference_image_paths", "clip.mp4"),
+        ],
+    )
+    def test_local_file_of_wrong_type_is_not_inlined(self, tmp_path, key, name):
+        path = tmp_path / name
+        path.write_text("SECRET=1")
+        payload, error = DashscopeVideo()._build_payload(
+            {"prompt": "x", "operation": "reference_to_video", key: [str(path)]}
+        )
+        assert payload is None
+        assert "Unsupported local" in error
+
+    def test_oversized_local_file_is_not_inlined(self, tmp_path):
+        path = tmp_path / "big.wav"
+        with path.open("wb") as handle:
+            handle.truncate(15 * 1024 * 1024 + 1)  # sparse
+        payload, error = DashscopeVideo()._build_payload(
+            {"prompt": "x", "operation": "reference_to_video", "reference_audio_paths": [str(path)]}
+        )
+        assert payload is None
+        assert "15 MB" in error
+
     def test_first_last_frame(self):
         payload, error = DashscopeVideo()._build_payload(
             {
@@ -214,6 +241,27 @@ class TestCost:
     def test_model_chosen_duration_budgets_maximum(self):
         assert DashscopeVideo().estimate_cost({"duration": -1}) == 3.12
 
+    @pytest.mark.parametrize(
+        "endpoint, model, usage, expected",
+        [
+            ("https://ws.cn-beijing.maas.aliyuncs.com", "wan3.0-video", {"duration": 2}, 0.08),
+            ("https://ws.us-east-1.maas.aliyuncs.com", "wan3.0-video", {"duration": 2}, 0.08),
+            ("https://ws.ap-southeast-1.maas.aliyuncs.com", "wan3.0-video", {"duration": 2}, 0.10),
+            ("https://proxy.example.com", "wan3.0-video", {"duration": 2}, 0.10),
+            ("https://ws.cn-beijing.maas.aliyuncs.com", "wan3.0-video-prime", {"duration": 10}, 0.62),
+            (
+                "https://ws.cn-beijing.maas.aliyuncs.com",
+                "wan3.0-video-prime",
+                {"duration": 10, "served_model": "wan3.0-video"},
+                0.42,
+            ),
+            ("https://ws.cn-beijing.maas.aliyuncs.com", "wan3.0-video", {}, None),
+        ],
+    )
+    def test_billed_cost_uses_region_and_served_model(self, endpoint, model, usage, expected):
+        job = {"endpoint": endpoint, "model": model, "parameters": {"resolution": "480P"}}
+        assert DashscopeVideo._billed_cost(job, usage) == expected
+
 
 class TestExecute:
 
@@ -242,7 +290,7 @@ class TestExecute:
         assert result.success, result.error
         assert out.read_bytes() == b"mp4-bytes"
         assert result.data["task_id"] == "task-1"
-        assert result.cost_usd == 0.83  # 8s x $0.104 at 720P, not the 30s budget
+        assert result.cost_usd == 0.67  # 8s x 0.60 CNY at 720P in Beijing, not the 30s budget
         assert len(calls["post"]) == 1
         submit = calls["post"][0]
         assert submit["allow_redirects"] is False
@@ -315,6 +363,7 @@ class TestExecute:
         self, dashscope_env, tmp_path, monkeypatch,
     ):
         done = _status("SUCCEEDED", video_url="https://cdn.example.com/v.mp4")
+        done._json["usage"] = {"duration": 5}
         calls = _install_fake_requests(
             monkeypatch, [_submitted()],
             [done, FakeResponse(status_code=503), done, FakeResponse(content=b"mp4-bytes")],
@@ -331,7 +380,7 @@ class TestExecute:
         assert tool.estimate_cost(resume_inputs) == 0.0
         resumed = tool.execute(resume_inputs)
         assert resumed.success, resumed.error
-        assert resumed.cost_usd is None
+        assert resumed.cost_usd == 0.42  # billed once, with the delivered file
         assert resumed.data["task_id"] == "task-1"
         assert output_path.read_bytes() == b"mp4-bytes"
         assert len(calls["post"]) == 1
