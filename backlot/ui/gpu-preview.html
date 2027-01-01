@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenChatCut GPU — Bản xem trước</title>
+  <style>
+    :root{color-scheme:dark;--bg:#171819;--panel:#1c1d1f;--panel-2:#222426;--panel-3:#111213;--line:#343638;--line-soft:#2a2c2e;--text:#f2f2f0;--muted:#a7a9aa;--dim:#85898b;--orange:#f08b3e;--orange-wash:#39281b;--green:#32c48d;--blue:#5d9fea;--red:#f06e66;--r:8px}
+    *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:13px/1.45 "Segoe UI Variable Text","Segoe UI",sans-serif}button,select,input,textarea{font:inherit;color:inherit}button,select{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--orange);outline-offset:2px}button:disabled{cursor:not-allowed;opacity:.46}.app{height:100vh;min-height:720px;display:grid;grid-template-rows:auto auto minmax(0,1fr);overflow:hidden}.toolbar{background:#1a1b1c;border-bottom:1px solid var(--line)}.toolbar-row1{display:flex;align-items:center;gap:12px;padding:0 14px;min-height:48px}.toolbar-row2{display:flex;align-items:center;gap:8px;padding:0 14px;min-height:36px;border-top:1px solid var(--line-soft)}.home{width:28px;height:28px;display:grid;place-items:center;color:var(--muted);border-right:1px solid var(--line);padding-right:12px;flex-shrink:0}.project{font-weight:650;white-space:nowrap}.toolbar-row1 select{max-width:200px;height:30px;background:var(--panel-3);border:1px solid var(--line);border-radius:6px;padding:0 9px}.grow{flex:1}.agent-chip,.status-chip{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:99px;padding:5px 9px;font-size:11px;color:var(--muted);white-space:nowrap}.status-chip{flex-shrink:0}.pulse{width:7px;height:7px;border-radius:50%;background:var(--dim)}.pulse.on{background:var(--green);box-shadow:0 0 0 3px #32c48d22}.pulse.boot{background:var(--orange);animation:pulse 1s infinite}.start,.primary{border:0;border-radius:6px;background:var(--orange);color:#18130f;font-weight:700;padding:8px 13px;min-height:34px}.quiet,.stop{border:1px solid var(--line);background:transparent;border-radius:6px;padding:7px 10px;min-height:32px}.stop{color:#ffaaa2}.workspace{min-height:0;display:grid;grid-template-columns:318px minmax(0,1fr)}.agent-pane{min-height:0;display:grid;grid-template-rows:auto auto minmax(120px,1fr) auto auto;border-right:1px solid var(--line);background:#191a1b}.agent-head{padding:13px 14px 10px;border-bottom:1px solid var(--line-soft)}.agent-brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px}.agent-brand svg{color:var(--orange)}.agent-sub{font-size:10px;color:var(--dim);margin:2px 0 0 25px}.gpu-agent{margin:10px 12px 0;padding:9px 10px;border:1px solid #3d332b;background:#251e19;border-radius:6px}.gpu-agent-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.gpu-agent b{font-size:11px}.gpu-agent .tag{color:#ffc28c;font-size:10px;border:1px solid #68472e;padding:2px 6px;border-radius:99px}.gpu-agent p{font-size:11px;color:#c5b7aa;margin:5px 0 0}.flow-panel{padding:12px 12px 8px;overflow:auto}.flow-title{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;font-size:12px;font-weight:650}.flow-title small{font-size:10px;color:var(--dim);font-weight:400}.stage-list{display:grid;gap:3px}.stage-item{display:grid;grid-template-columns:20px 1fr auto;gap:8px;align-items:center;width:100%;min-height:34px;padding:5px 8px;border:0;border-radius:5px;background:transparent;text-align:left;color:var(--muted)}.stage-item:hover{background:#252729;color:var(--text)}.stage-item[aria-current="step"]{background:#33271f;color:#fff}.stage-index{width:17px;height:17px;border:1px solid #55595c;border-radius:50%;display:grid;place-items:center;font-size:9px}.stage-item.done .stage-index{border-color:var(--green);color:var(--green)}.stage-item[aria-current="step"] .stage-index{border-color:var(--orange);color:#ffc28c}.stage-item .stage-state{font-size:9px;color:var(--dim)}.stage-controls{margin:0 12px 10px;padding-top:10px;border-top:1px solid var(--line-soft);display:grid;gap:8px}.stage-controls label{display:grid;gap:4px;font-size:10px;color:var(--muted)}.stage-controls select{height:32px;border:1px solid var(--line);border-radius:5px;background:var(--panel-3);padding:0 8px}.stage-controls textarea{height:55px;resize:vertical;background:var(--panel-3);border:1px solid var(--line);border-radius:5px;padding:7px;font-size:11px}.stage-actions{display:flex;gap:6px}.stage-actions button{flex:1;font-size:10px;padding:6px 7px;min-height:30px}.quick-chat{border-top:1px solid var(--line);padding:10px 12px 12px;background:#171819}.quick-chat label{display:block;font-size:10px;color:var(--muted);margin-bottom:6px}.chat-box{width:100%;height:57px;resize:none;background:#111213;border:1px solid var(--line);border-radius:6px;padding:8px;font-size:11px}.chat-bottom{display:flex;align-items:center;gap:7px;margin-top:7px}.chat-bottom .hint{font-size:9px;color:var(--dim);flex:1}.chat-send{width:31px;height:31px;border:0;border-radius:50%;background:var(--orange);color:#171819;font-weight:800}.chat-note{font-size:10px;color:#ffc28c;min-height:14px;margin:4px 0 0}.deepy-messages{max-height:150px;overflow:auto;display:grid;gap:5px;margin:6px 0}.deepy-message{padding:6px 8px;border:1px solid var(--line-soft);border-radius:6px;background:#1d1f20;font-size:10px;white-space:pre-wrap;overflow-wrap:anywhere}.deepy-message.user{border-color:#5a4735;background:#28211b}.deepy-message b{display:block;color:#ffc28c;font-size:9px;margin-bottom:2px}.deepy-download{display:inline-block;margin:3px 5px 3px 0;padding:4px 7px;border:1px solid #765332;border-radius:5px;color:#ffc28c;font-size:10px;text-decoration:none}.editor{min-height:0;display:grid;grid-template-columns:minmax(235px,26%) minmax(350px,1fr) minmax(225px,18%);grid-template-rows:minmax(0,1fr) 246px;background:#1a1b1c}.media{min-width:0;min-height:0;border-right:1px solid var(--line);display:grid;grid-template-rows:38px 40px minmax(0,1fr)}.tabs{display:flex;align-items:center;gap:13px;padding:0 12px;border-bottom:1px solid var(--line);overflow:hidden;white-space:nowrap}.tabs button{border:0;background:transparent;color:var(--muted);font-size:10px;padding:10px 0}.tabs button[aria-selected="true"]{color:#fff;border-bottom:2px solid var(--orange);font-weight:650}.media-tools{display:flex;gap:7px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line-soft)}.search{min-width:0;flex:1;height:28px;background:#111213;border:1px solid var(--line);border-radius:5px;padding:0 8px;font-size:10px}.small-button{height:27px;border:1px solid var(--line);border-radius:5px;background:transparent;padding:0 8px;color:var(--muted);font-size:10px}.media-content{padding:11px;overflow:auto}.media-note{font-size:10px;color:var(--dim);margin:0 0 12px}.asset-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.asset{min-height:110px;border:1px solid var(--line);border-radius:6px;background:#222426;display:flex;flex-direction:column;justify-content:space-between;padding:9px}.asset-art{flex:1;display:grid;place-items:center;color:#717779}.asset strong{font-size:10px;font-weight:550}.asset small{font-size:9px;color:var(--dim)}.asset.add{border-style:dashed;color:var(--muted);align-items:center;justify-content:center;gap:7px;text-align:center;font-size:10px}.preview-area{min-height:0;display:grid;grid-template-rows:38px minmax(0,1fr) 38px;border-right:1px solid var(--line)}.preview-head{display:flex;align-items:center;gap:6px;padding:0 9px;border-bottom:1px solid var(--line);font-size:10px}.preview-head strong{margin-right:auto;font-size:11px}.preview-head button{border:1px solid var(--line);border-radius:4px;background:transparent;padding:4px 6px;color:var(--muted);font-size:9px}.canvas-wrap{min-height:0;display:grid;place-items:center;padding:12px;background:#121314}.canvas{position:relative;width:min(100%,760px);aspect-ratio:16/9;background:#e9e5d9;color:#171717;display:grid;place-items:center;overflow:hidden;border:1px solid #57534b}.canvas:before{content:"";position:absolute;inset:0 0 auto;height:5px;background:#d9d4c4}.canvas-copy{width:76%;font-size:clamp(17px,2vw,30px);line-height:1.65;font-weight:760;letter-spacing:-.03em}.canvas-copy p{margin:0 0 3px}.selection{position:absolute;inset:5px;border:1px solid #e48b3e;pointer-events:none}.selection:before,.selection:after{content:"";position:absolute;width:7px;height:7px;background:#e48b3e;top:50%;transform:translateY(-50%)}.selection:before{left:-4px}.selection:after{right:-4px}.playback{display:flex;align-items:center;justify-content:center;gap:14px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;color:var(--muted);font-size:10px}.playback button{border:0;background:transparent;color:var(--text);font-size:15px}.inspector{min-width:0;min-height:0;background:#1d1e20;display:grid;grid-template-rows:40px 32px minmax(0,1fr)}.inspector-title{padding:8px 10px;border-bottom:1px solid var(--line);font-size:11px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.inspector-tabs{display:flex;gap:15px;padding:0 10px;border-bottom:1px solid var(--line)}.inspector-tabs button{border:0;background:none;color:var(--muted);font-size:10px}.inspector-tabs .active{color:white;border-bottom:2px solid var(--orange)}.inspector-body{padding:10px;overflow:auto}.property-label{font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 6px}.property{display:flex;align-items:center;gap:7px;margin:8px 0;font-size:10px;color:var(--muted)}.property input[type=range]{min-width:0;flex:1;accent-color:var(--orange)}.value{width:38px;text-align:right;color:var(--text);font-variant-numeric:tabular-nums}.property input[type=text]{min-width:0;width:100%;height:28px;background:#111213;border:1px solid var(--line);border-radius:4px;padding:0 6px;font-size:10px}.timeline{grid-column:1/-1;min-height:0;display:grid;grid-template-rows:34px 27px repeat(4,1fr);background:#202123;border-top:1px solid var(--line)}.timeline-tools{display:flex;align-items:center;gap:10px;padding:0 11px;border-bottom:1px solid var(--line);color:var(--muted)}.timeline-tools button{border:0;background:transparent;color:var(--muted);font-size:12px}.timeline-tools .right{margin-left:auto;font-size:10px}.ruler{display:grid;grid-template-columns:repeat(11,1fr);align-items:end;padding:0 10px 4px 112px;border-bottom:1px solid var(--line);color:#9da0a1;font:9px ui-monospace,monospace}.track-row{display:grid;grid-template-columns:100px minmax(0,1fr);min-height:28px;border-bottom:1px solid #303234}.track-name{display:flex;align-items:center;gap:8px;padding-left:11px;border-right:1px solid var(--line);font-size:9px;color:var(--muted)}.track-badge{width:19px;height:14px;border-radius:3px;display:grid;place-items:center;font-size:8px;font-weight:700;background:#554987;color:#e3ddff}.track-badge.audio{background:#36614f;color:#d9ffe9}.track-lane{position:relative;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#303234 calc(10% - 1px) 10%)}.clip{position:absolute;top:4px;bottom:4px;left:0;width:31%;border:1px solid #bd5b91;border-radius:3px;background:#a44378;color:#fff;padding:4px 7px;font-size:9px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.clip.second{left:31.5%;width:29%;background:#385c77;border-color:#5285aa}.clip.audio{background:#416e59;border-color:#5c9878}.timeline-empty{position:absolute;inset:0;display:grid;place-items:center;color:#7d8082;font-size:10px;pointer-events:none}.timeline-status{position:absolute;top:0;bottom:0;left:0;width:1px;background:#f28b3e;z-index:2}.notice{position:fixed;z-index:8;top:55px;left:50%;transform:translateX(-50%);max-width:min(760px,calc(100vw - 24px));padding:8px 12px;background:#39281b;border:1px solid #765332;border-radius:6px;color:#f6d3ae;font-size:10px;box-shadow:0 8px 24px #0008}.notice strong{color:#fff}.toast{position:fixed;right:18px;bottom:18px;z-index:10;padding:10px 13px;border-radius:6px;background:#292b2d;border:1px solid var(--line);color:#ffc28c;box-shadow:0 8px 24px #0008;display:none}.toast.show{display:block;animation:toast-in .2s cubic-bezier(.16,1,.3,1)}@keyframes toast-in{from{opacity:.5;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}@keyframes pulse{50%{box-shadow:0 0 0 5px #f08b3e00}}
+    html.embedded,html.embedded body{height:100%;min-height:0;overflow:hidden}html.embedded .app{height:100%;min-height:0}
+    @media(max-width:1150px){.workspace{grid-template-columns:280px minmax(0,1fr)}.editor{grid-template-columns:220px minmax(330px,1fr)}.inspector{display:none}.timeline{grid-column:1/-1}}
+    @media(max-width:800px){
+      .app{height:auto;min-height:100vh;overflow:visible;grid-template-rows:auto auto 1fr}
+      .toolbar-row1{flex-wrap:wrap;gap:8px;padding:8px 12px;min-height:0}
+      .workspace{grid-template-columns:1fr}
+      .agent-pane{border-right:0;border-bottom:1px solid var(--line);max-height:none}
+      .editor{grid-template-columns:1fr;display:block}
+      .media{border-right:0;border-bottom:1px solid var(--line)}
+      .preview-area{border-right:0}
+      .inspector{display:none}
+      .timeline{grid-column:1;grid-row:auto}
+      .notice{position:static;transform:none;margin:0;max-width:none;border-radius:0;border-left:0;border-right:0}
+    }
+    @media(max-width:600px){
+      /* toolbar-row1: logo + select full width */
+      .toolbar-row1{padding:8px 12px 6px;gap:6px}
+      .home{border-right:none;padding-right:0}
+      .toolbar-row1 select{flex:1;min-width:0;max-width:none;font-size:12px}
+      .agent-chip{display:none}
+      /* toolbar-row2: status + buttons, full width */
+      .toolbar-row2{padding:6px 12px 8px;gap:6px}
+      .status-chip{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+      .start{min-height:40px;padding:0 14px;font-size:12px}
+      .stop{min-height:40px;padding:0 12px;font-size:12px}
+      /* Banner */
+      .notice{font-size:11px;padding:8px 12px;line-height:1.5;word-break:break-word}
+      /* Agent pane */
+      .gpu-agent{margin:8px 10px 0;padding:8px}
+      .flow-panel{padding:10px}
+      .stage-controls{margin:0 10px 8px}
+      .quick-chat{padding:8px 10px 10px}
+      .chat-box{height:52px}
+      .deepy-messages{max-height:110px}
+      /* Editor */
+      .media{min-height:180px}
+      .preview-area{min-height:200px}
+      .timeline{min-height:160px}
+      /* Touch targets */
+      .start,.stop,.quiet,.primary,.small-button,.chat-send{min-height:44px}
+      .tabs button{min-height:40px;padding:0 10px;flex-shrink:0}
+      .tabs{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:0 8px;gap:0}
+    }
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="toolbar">
+      <div class="toolbar-row1">
+        <span class="home" aria-label="Montage"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5v-9Z" stroke="currentColor" stroke-width="1.6"/><path d="M9 21v-7h6v7" stroke="currentColor" stroke-width="1.6"/></svg></span>
+        <span class="project">OpenChatCut</span>
+        <select id="pipeline" aria-label="Chọn pipeline"><option>Animation</option><option>Animated Explainer</option><option>Avatar Spokesperson</option><option>Character Animation</option><option>Cinematic</option><option>Clip Factory</option><option>Documentary Montage</option><option>Hybrid</option><option>Localization &amp; Dub</option><option>Podcast Repurpose</option><option>Screen Demo</option><option>Talking Head</option><option>Topic B-roll Explainer</option></select>
+        <span class="grow"></span>
+        <span class="agent-chip"><span class="pulse" id="agentPulse"></span><span><b>GPU AI Agent</b> · Qwen profile pending benchmark</span></span>
+      </div>
+      <div class="toolbar-row2">
+        <span class="status-chip"><span class="pulse" id="sessionPulse"></span><span id="sessionLabel">GPU chưa bật</span></span>
+        <button class="start" id="startGpu">Bắt đầu GPU</button><button class="stop" id="stopGpu" disabled>Dừng</button>
+      </div>
+    </header>
+    <div class="notice" id="gpuBanner"><strong>GPU CLOUD.</strong> Bấm <b>"Bắt đầu GPU"</b> để thuê 1 RunPod RTX A5000 theo template Montage (200 GB ổ tạm, không volume). RunPod tính phí theo giờ vào tài khoản nền tảng khi Pod còn chạy; bấm <b>"Dừng"</b> để kết thúc thuê. Khung OpenChatCut và Qwen Agent vẫn là bản xem trước.</div>
+    <main class="workspace">
+      <aside class="agent-pane" aria-label="GPU AI agent và pipeline">
+        <div class="agent-head"><div class="agent-brand"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5h-6l-4.5 4v-4h-.5A2.5 2.5 0 0 1 4 14.5v-9Z" stroke="currentColor" stroke-width="1.7"/><path d="m8 9 2 2-2 2m5 0h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>AI Agent workspace</div><div class="agent-sub">Qwen Agent chưa được nối tới worker</div></div>
+        <div class="gpu-agent"><div class="gpu-agent-top"><b>Qwen Agent · GPU Pod</b><span class="tag">PREVIEW</span></div><p>Pod pilot hiện chạy Wan2GP Studio và worker render/TTS. Các stage agent Qwen và điều phối pipeline chưa được triển khai.</p></div>
+        <section class="flow-panel"><h2 class="flow-title"><span id="flowTitle">Animation · pipeline</span><small id="flowProgress">PREVIEW · chưa chạy</small></h2><div class="stage-list" id="stageList"></div></section>
+        <section class="stage-controls" aria-label="Soạn công đoạn">
+          <label for="stageMode">Công đoạn <select id="stageMode" disabled><option value="agent">AI Agent GPU chuẩn bị</option><option value="manual">Khách tự điền</option></select></label>
+          <textarea id="stagePrompt" disabled placeholder="GPU Agent/pipeline chưa được triển khai."></textarea>
+          <div class="stage-actions"><button class="quiet" id="requestChanges" disabled>Yêu cầu sửa · preview</button><button class="primary" id="approveStage" disabled>Duyệt · preview</button></div><small style="color:#ffbf83">Các stage, duyệt và timeline chưa nối với pipeline thực.</small>
+        </section>
+        <section class="quick-chat"><label for="chatInput">Deepy · phiên riêng của tài khoản trên GPU Pod</label><div class="deepy-messages" id="deepyMessages" aria-live="polite"></div><textarea id="chatInput" class="chat-box" placeholder="Mô tả việc bạn muốn Deepy làm trên GPU..."></textarea><div class="chat-bottom"><span class="hint">Deepy dùng model đã cấu hình trong Wan2GP; phí hạ tầng được tính vào tài khoản RunPod của nền tảng.</span><button id="sendChat" class="chat-send" aria-label="Gửi yêu cầu">↑</button></div><div id="deepyDownloads" class="deepy-downloads" aria-live="polite"></div><p class="chat-note" id="chatNote" aria-live="polite"></p></section>
+      </aside>
+      <section class="editor" aria-label="OpenChatCut preview (chưa nối project)">
+        <section class="media" aria-label="Thư viện media">
+          <nav class="tabs" aria-label="Thư viện project"><button aria-selected="true">My Media</button><button>Sequences</button><button>Library</button><button>Transcript</button><button>Captions</button><button>Skills</button><button>Video Styles</button></nav>
+          <div class="media-tools"><input class="search" type="search" placeholder="Tìm media trong project"><button class="small-button" disabled title="Media picker chưa được nối">＋ Import · preview</button><button class="small-button" aria-label="Lọc media">Lọc</button></div>
+          <div class="media-content"><p class="media-note">Bản xem trước OpenChatCut; đầu ra Deepy có thể tải từ khung chat, chưa tự đồng bộ vào project.</p><div class="asset-grid"><div class="asset"><div class="asset-art"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="9" r="1.5" stroke="currentColor" stroke-width="1.4"/><path d="m5 17 5-5 3 3 2-2 4 4" stroke="currentColor" stroke-width="1.5"/></svg></div><strong>Ảnh / video đầu vào</strong><small>Chưa có media</small></div><button class="asset add" id="importAsset" disabled title="Media picker chưa được nối"><span style="font-size:21px">＋</span><span>Thêm media vào project</span></button></div></div>
+        </section>
+        <section class="preview-area" aria-label="Video preview">
+          <div class="preview-head"><strong>Preview · demo tĩnh</strong><span style="color:#9da0a1">Chưa render từ Deepy</span></div>
+          <div class="canvas-wrap"><div class="canvas" id="canvas"><div class="canvas-copy"><p>• Ý chính của cảnh đang chọn</p><p>• Storyboard và nội dung AI được duyệt</p><p>• Bản preview sẽ hiện tại đây</p></div><div class="selection"></div></div></div>
+          <div class="playback"><button aria-label="Phát thử">▶</button><span id="playTime">00:00:00</span><span>/</span><span>00:00:30</span><span>·</span><span>30 fps</span></div>
+        </section>
+        <aside class="inspector" aria-label="Thuộc tính clip"><div class="inspector-title">Clip properties · project preview</div><nav class="inspector-tabs"><button class="active" disabled>Basic</button><button disabled>Video</button><button disabled>Audio</button><button disabled>Animation</button></nav><div class="inspector-body"><p class="property-label">Đoạn timeline đang chọn</p><div class="property"><input type="text" value="Cảnh mở đầu" aria-label="Tên clip" disabled></div><p class="property-label">Transform</p><label class="property">Scale<input type="range" value="100" min="0" max="200" disabled><span class="value">100%</span></label><label class="property">Vị trí ngang<input type="range" value="50" disabled><span class="value">0%</span></label><label class="property">Vị trí dọc<input type="range" value="50" disabled><span class="value">0%</span></label><label class="property">Opacity<input type="range" value="100" disabled><span class="value">100%</span></label><p class="property-label">Âm thanh</p><label class="property">Volume<input type="range" value="80" disabled><span class="value">80%</span></label></div></aside>
+        <section class="timeline" aria-label="Timeline chỉnh sửa">
+          <div class="timeline-tools"><span class="right">Timeline demo tĩnh · chưa nối với Deepy hay project</span></div>
+          <div class="ruler"><span>00:00</span><span>00:03</span><span>00:06</span><span>00:09</span><span>00:12</span><span>00:15</span><span>00:18</span><span>00:21</span><span>00:24</span><span>00:27</span><span>00:30</span></div>
+          <div class="track-row"><div class="track-name"><span class="track-badge">V2</span> Overlay</div><div class="track-lane"></div></div>
+          <div class="track-row"><div class="track-name"><span class="track-badge">V1</span> Video</div><div class="track-lane"><div class="clip">Cảnh mở đầu · preview</div><div class="clip second">Cảnh tiếp theo · chờ render</div></div></div>
+          <div class="track-row"><div class="track-name"><span class="track-badge audio">A1</span> Lời đọc</div><div class="track-lane"><div class="clip audio">Lời đọc · chờ duyệt</div></div></div>
+          <div class="track-row"><div class="track-name"><span class="track-badge audio">A2</span> Nhạc</div><div class="track-lane"></div></div>
+        </section>
+      </section>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <script>
+    if(new URLSearchParams(location.search).has('embedded'))document.documentElement.classList.add('embedded');
+    const pipeline=document.querySelector('#pipeline'),list=document.querySelector('#stageList'),toast=document.querySelector('#toast');
+    const stages={Animation:['Ý tưởng','Kịch bản','Kế hoạch cảnh','Tư liệu','Dựng / chỉnh sửa','Ghép video','Xuất bản'],'Animated Explainer':['Ý tưởng','Kịch bản','Kế hoạch cảnh','Tư liệu','Dựng / chỉnh sửa','Ghép video','Xuất bản'],'Avatar Spokesperson':['Ý tưởng','Kịch bản','Avatar & giọng','Tư liệu','Dựng / chỉnh sửa','Ghép video','Xuất bản'],'Character Animation':['Ý tưởng','Thiết kế nhân vật','Rig / chuyển động','Tư liệu','Dựng / chỉnh sửa','Ghép video','Xuất bản'],Cinematic:['Ý tưởng','Kịch bản','Kế hoạch cảnh','Tư liệu','Dựng / chỉnh sửa','Ghép video','Xuất bản'],'Clip Factory':['Ý tưởng','Kịch bản','Kế hoạch clip','Tư liệu','Dựng / chỉnh sửa','Ghép video','Xuất bản'],'Documentary Montage':['Ý tưởng','Kịch bản','Kế hoạch cảnh','Tư liệu nguồn','Dựng / chỉnh sửa','Ghép video','Xuất bản'],Hybrid:['Ý tưởng','Kịch bản','Kế hoạch cảnh','Tư liệu','Dựng / chỉnh sửa','Ghép video','Xuất bản'],'Localization & Dub':['Ý tưởng','Kịch bản dịch','Lồng tiếng','Tư liệu','Dựng / chỉnh sửa','Ghép video','Xuất bản'],'Podcast Repurpose':['Ý tưởng','Kịch bản clip','Phân đoạn','Tư liệu','Dựng / chỉnh sửa','Ghép video','Xuất bản'],'Screen Demo':['Ý tưởng','Kịch bản','Kế hoạch cảnh','Ghi màn hình','Dựng / chỉnh sửa','Ghép video','Xuất bản'],'Talking Head':['Ý tưởng','Kịch bản','Avatar & giọng','Tư liệu','Dựng / chỉnh sửa','Ghép video','Xuất bản'],'Topic B-roll Explainer':['Ý tưởng','Kịch bản','Kế hoạch cảnh','B-roll','Dựng / chỉnh sửa','Ghép video','Xuất bản']};
+    let selected=0;function drawStages(){const names=stages[pipeline.value]||stages.Animation;selected=Math.min(selected,names.length-1);document.querySelector('#flowTitle').textContent=`${pipeline.value} · preview`;document.querySelector('#flowProgress').textContent='Chưa chạy';list.replaceChildren();names.forEach((name,i)=>{const row=document.createElement('div');row.className='stage-item';row.innerHTML=`<span class="stage-index">${i+1}</span><span>${name}</span><span class="stage-state">Preview</span>`;list.append(row)});document.querySelector('#stagePrompt').placeholder='GPU Agent/pipeline chưa được triển khai.'}
+    function flash(message){toast.textContent=message;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),2600)}
+    pipeline.addEventListener('change',()=>{selected=0;drawStages()});drawStages();
+    document.querySelector('#stageMode').addEventListener('change',e=>{document.querySelector('#stagePrompt').placeholder=e.target.value==='agent'?`Mẫu ${stages[pipeline.value][selected]}: GPU AI Agent sẽ soạn nội dung theo pipeline...`:'Tự điền nội dung cho công đoạn này theo mẫu...'});
+
+    function getAuthHeaders() {
+      const urlToken = new URLSearchParams(window.location.search).get('token') || '';
+      const token = urlToken || sessionStorage.getItem('bao_token') || localStorage.getItem('bao_token') || '';
+      return token ? { 'Authorization': 'Bearer ' + token } : {};
+    }
+
+    async function checkGpuStatus() {
+      try {
+        const res = await fetch('/api/gpu/session', { headers: getAuthHeaders(), credentials: 'same-origin' });
+        if (res.ok) {
+          const data = await res.json();
+          startButton.hidden=!data.can_start;stopButton.hidden=!data.can_manage;
+          if (data && data.worker_ready) {
+            sendButton.disabled=false;
+            if(!deepyHistoryLoaded){
+              const historyResponse=await fetch('/api/gpu/deepy/chat',{headers:getAuthHeaders(),credentials:'same-origin'});
+              if(historyResponse.ok){const history=await historyResponse.json();renderDeepyMessages(history.messages,history.media_ids);deepyHistoryLoaded=true;}
+            }
+            document.querySelector('#sessionLabel').textContent = 'GPU Pod Online (' + (data.gpu || 'RTX A5000') + ')';
+            document.querySelector('#sessionPulse').className = 'pulse on';
+            document.querySelector('#agentPulse').className = 'pulse';
+            document.querySelector('#startGpu').disabled = true;
+            document.querySelector('#stopGpu').disabled = false;
+            const banner = document.querySelector('#gpuBanner');
+            if (banner) {
+              banner.style.background = '#1a3324';
+              banner.style.borderColor = '#32c48d';
+              const rate=Number(data.rate_usd_per_hour||0);banner.innerHTML = '<strong>GPU WORKER ĐÃ SẴN SÀNG.</strong> Wan2GP Deepy và worker render phản hồi. Phí RunPod của nền tảng: '+(rate>0?'$'+rate.toFixed(3)+'/giờ khi Pod chạy. ':'đang cập nhật. ')+'Qwen Agent/pipeline vẫn là preview.';
+            }
+            return true;
+          }
+          sendButton.disabled=true;
+          if (data && ['creating', 'starting', 'stopping', 'stop_failed'].includes(data.state)) {
+            const labels = { creating: 'Đang tạo GPU Pod…', starting: 'Pod đã tạo · đang khởi động…', stopping: 'Đang dừng GPU Pod…', stop_failed: 'Chưa xác nhận đã dừng Pod' };
+            document.querySelector('#sessionLabel').textContent = labels[data.state];
+            document.querySelector('#sessionPulse').className = data.state === 'stop_failed' ? 'pulse' : 'pulse boot';
+            document.querySelector('#startGpu').disabled = true;
+            document.querySelector('#stopGpu').disabled = !data.has_pod || data.state === 'stopping';
+            return true;
+          }
+          deepyHistoryLoaded=false;
+          document.querySelector('#sessionLabel').textContent = data?.state === 'provider_unreachable' ? 'Pod tồn tại · mất kết nối RunPod' : 'GPU chưa bật';
+          document.querySelector('#chatNote').textContent=data?.can_start?'GPU thuê dùng chung, chi phí theo giờ do nền tảng thanh toán. Bắt đầu để mở phiên Deepy.':'Đang chờ quản trị viên bật GPU Cloud.';
+          document.querySelector('#sessionPulse').className = 'pulse';
+          document.querySelector('#startGpu').disabled = Boolean(data?.has_pod);
+          document.querySelector('#stopGpu').disabled = !data?.has_pod;
+        }
+      } catch (e) { sendButton.disabled=true; }
+      return false;
+    }
+    const startButton=document.querySelector('#startGpu'),stopButton=document.querySelector('#stopGpu'),sendButton=document.querySelector('#sendChat');
+    startButton.hidden=true;stopButton.hidden=true;sendButton.disabled=true;
+    let deepyHistoryLoaded=false;
+    checkGpuStatus();
+    setInterval(checkGpuStatus, 15000);
+
+    document.querySelector('#startGpu').addEventListener('click', async () => {
+      const label = document.querySelector('#sessionLabel');
+      const pulse = document.querySelector('#sessionPulse');
+      label.textContent = 'Đang khởi tạo GPU Pod...';
+      pulse.className = 'pulse boot';
+      document.querySelector('#startGpu').disabled = true;
+      flash('Đang tạo một GPU Pod pilot trên RunPod...');
+      try {
+        const res = await fetch('/api/gpu/session/start', { method: 'POST', headers: getAuthHeaders(), credentials: 'same-origin' });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.detail || `RunPod trả HTTP ${res.status}`);
+        if (json.worker_ready) {
+          flash('GPU worker đã sẵn sàng.');
+        } else {
+          label.textContent = 'Pod đã tạo · đang khởi động…';
+          document.querySelector('#stopGpu').disabled = false;
+          const rate = Number(json.cost_per_hr);
+          flash(`Pod ${json.gpu_type || 'RTX A5000'} đã tạo · ${rate > 0 ? `$${rate.toFixed(3)}/giờ` : 'đang chờ worker'} · bấm Dừng để kết thúc thuê.`);
+        }
+        checkGpuStatus();
+      } catch (err) {
+        label.textContent = 'GPU chưa bật';
+        pulse.className = 'pulse';
+        document.querySelector('#startGpu').disabled = false;
+        document.querySelector('#stopGpu').disabled = true;
+        flash(err.message || 'Không tạo được GPU Pod.');
+      }
+    });
+
+    document.querySelector('#stopGpu').addEventListener('click', async () => {
+      document.querySelector('#stopGpu').disabled = true;
+      document.querySelector('#sessionLabel').textContent = 'Đang dừng GPU Pod…';
+      document.querySelector('#sessionPulse').className = 'pulse boot';
+      flash('Đang gửi lệnh dừng GPU...');
+      try {
+        const res = await fetch('/api/gpu/session/stop', { method: 'POST', headers: getAuthHeaders(), credentials: 'same-origin' });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.detail || `RunPod trả HTTP ${res.status}`);
+        flash(json.message || 'GPU Pod đã dừng.');
+        document.querySelector('#sessionLabel').textContent = 'GPU chưa bật';
+        document.querySelector('#sessionPulse').className = 'pulse';
+        document.querySelector('#startGpu').disabled = false;
+        document.querySelector('#stopGpu').disabled = true;
+      } catch (err) {
+        flash(err.message || 'Không xác nhận được việc dừng GPU Pod.');
+        checkGpuStatus();
+      }
+    });
+    function renderDeepyMessages(messages,mediaIds=[]){
+      const host=document.querySelector('#deepyMessages');if(!host)return;host.replaceChildren();
+      for(const item of (Array.isArray(messages)?messages.slice(-12):[])){
+        const role=String(item?.role||'assistant');const blocks=Array.isArray(item?.blocks)?item.blocks:[];
+        const content=blocks.map(block=>String(block?.text||'')).filter(Boolean).join('\n\n')||String(item?.content||item?.text||'');
+        if(!content)continue;const card=document.createElement('div');card.className='deepy-message '+(role==='user'?'user':'assistant');
+        const title=document.createElement('b');title.textContent=role==='user'?'Bạn':'Deepy';const text=document.createElement('div');text.textContent=content;card.append(title,text);host.append(card);
+      }
+      const downloads=document.querySelector('#deepyDownloads');downloads.replaceChildren();for(const id of (Array.isArray(mediaIds)?mediaIds:[])){const link=document.createElement('a');link.href='/api/gpu/deepy/media/'+encodeURIComponent(id);link.textContent='Tải '+id;link.className='deepy-download';link.setAttribute('download','');downloads.append(link)}host.scrollTop=host.scrollHeight;
+    }
+    document.querySelector('#sendChat').addEventListener('click',async()=>{
+      const input=document.querySelector('#chatInput'),button=document.querySelector('#sendChat'),note=document.querySelector('#chatNote');const value=input.value.trim();
+      if(!value){flash('Nhập yêu cầu cho Deepy trước.');return}
+      button.disabled=true;note.textContent='Deepy đang xử lý trên GPU. Lần đầu có thể cần tải model.';
+      try{
+        const res=await fetch('/api/gpu/deepy/chat',{method:'POST',headers:{'Content-Type':'application/json',...getAuthHeaders()},credentials:'same-origin',body:JSON.stringify({message:value})});
+        const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.detail||`GPU trả HTTP ${res.status}`);
+        renderDeepyMessages(data.messages,data.media_ids);input.value='';note.textContent=`Deepy · ${data.deepy_type||'Wan2GP'} · ${data.gpu||'GPU Pod'} · RunPod ${Number(data.rate_usd_per_hour||0).toFixed(3)} USD/giờ.`;
+      }catch(err){note.textContent=err.message||'Không gửi được yêu cầu tới Deepy.'}
+      finally{button.disabled=false}
+    });
+
+  </script>
+</body>
+</html>

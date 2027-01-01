@@ -2180,7 +2180,7 @@ class VideoCompose(BaseTool):
 
             remotion_timeout_ms = inputs.get("remotion_timeout_ms")
             scene_count = len(props.get("scenes") or props.get("cuts") or [])
-            subprocess_timeout = max(600, scene_count * 15)
+            subprocess_timeout = max(1500, scene_count * 60)
             if remotion_timeout_ms:
                 try:
                     ms = int(remotion_timeout_ms)

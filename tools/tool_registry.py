@@ -93,8 +93,12 @@ class ToolRegistry:
         if not env_path.is_file():
             return
         import re
-        with open(env_path, encoding="utf-8", errors="ignore") as f:
-            for line in f:
+        try:
+            _env_file = open(env_path, encoding="utf-8", errors="ignore")
+        except OSError:
+            return
+        with _env_file:
+            for line in _env_file:
                 line = line.strip()
                 if not line or line.startswith("#") or "=" not in line:
                     continue

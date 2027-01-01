@@ -1,0 +1,68 @@
+identity:
+  name: "Footage-led Documentary"
+  category: cinematic
+  mood: reflective, factual, human, atmospheric
+  pace: deliberate
+  best_for: "Documentary montage built from real source footage and archival material"
+
+visual_language:
+  color_palette:
+    primary: ["#243746", "#526873"]
+    accent: ["#D5A45B", "#A7B5B8"]
+    background: "#111820"
+    text: "#F3F0E8"
+    muted: "#B4BEC0"
+  composition: "Footage fills the frame; use restrained lower thirds and preserve the visual evidence in each shot. Favor patient wide establishing views, human-scale details, and motivated cuts between related images."
+  texture: "Natural film grain only when present in source material; preserve the character of archival footage without artificial damage or heavy filters."
+
+typography:
+  headings:
+    font: "Inter"
+    weight: 700
+    tracking: "-0.01em"
+  body:
+    font: "Inter"
+    weight: 400
+    line_height: 1.6
+  scale_system: "major_second"
+  weight_matrix:
+    title: 700
+    heading: 600
+    body: 400
+    caption: 400
+
+motion:
+  transitions: ["cut", "dissolve", "fade"]
+  animation_style: "Restrained editorial movement; slow motivated pans only when source framing supports them."
+  pacing_rules:
+    min_scene_hold_seconds: 3.0
+    max_scene_hold_seconds: 14.0
+    text_card_hold_seconds: 3.5
+    stat_card_hold_seconds: 3.0
+    transition_duration_seconds: 0.5
+  entrance: "Fade in from black for the opening image; otherwise cut or dissolve with the narrative."
+  exit: "Dissolve only at a meaningful change in time, place, or emotional register."
+
+audio:
+  voice_style: "Natural documentary narration; specific, measured, and never over-performed."
+  music_mood: "Sparse, atmospheric, emotionally grounded, and subordinate to the source sound."
+  music_volume: 0.12
+  sfx_style: "Preserve authentic location sound; avoid decorative whooshes."
+  ducking_threshold_db: -4
+
+asset_generation:
+  image_prompt_prefix: "documentary archival reference image, natural available light, historically grounded details, observational framing, restrained color"
+  image_negative_prompt: "invented archival text, fake logos, artificial film damage, sensationalized imagery, glossy stock-photo staging"
+  diagram_style: "Simple, low-contrast editorial labels only when needed to establish time, place, or source."
+  consistency_anchors:
+    - "Use real footage as the visual evidence; do not replace a missing clip with a still image."
+    - "Preserve source aspect ratio and crop only to protect the subject and important context."
+    - "Keep grading restrained and consistent across eras without erasing source differences."
+    - "Favor clear provenance and time/place context over decorative overlays."
+
+quality_rules:
+  - "Every scene must use a distinct, relevant video clip; do not duplicate footage to fill a slot."
+  - "Keep subtitles and lower thirds legible at mobile size with strong contrast."
+  - "Do not imply that archival footage depicts an event unless its source supports that claim."
+  - "Use music and narration only when the approved brief calls for them."
+  - "End on a deliberate final image or approved end tag, never an arbitrary freeze frame."

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional
@@ -423,30 +424,19 @@ def _build_storyboard(
         entry = _asset_entry(project_dir, asset)
         assets_by_scene.setdefault(scene_key(entry.get("scene_id")), []).append(entry)
 
-    # A scene is "generating" while any top-level call has an
+    # A scene is "generating" if its most recent top-level event is an
     # unfinished start. Nested (depth>0) provider events inside a selector
     # call are skipped — the outer call's finish is the real completion.
-    active_calls: dict[str, list[dict]] = {}
+    generating: dict[str, dict] = {}
     for ev in events:
         sid = ev.get("scene_id")
         if sid is None or ev.get("depth"):
             continue
         sid = scene_key(sid)
         if ev.get("event") == "start":
-            active_calls.setdefault(sid, []).append(ev)
+            generating[sid] = ev
         elif ev.get("event") in ("finish", "error"):
-            calls = active_calls.get(sid, [])
-            for index, start in enumerate(calls):
-                if ev.get("call_id"):
-                    matches = start.get("call_id") == ev["call_id"]
-                else:
-                    # Historical logs predate call IDs. Pair each completion
-                    # with one legacy start for the same tool, not the scene.
-                    matches = not start.get("call_id") and start.get("tool") == ev.get("tool")
-                if matches:
-                    calls.pop(index)
-                    break
-    generating = {sid: calls[-1] for sid, calls in active_calls.items() if calls}
+            generating.pop(sid, None)
 
     cards = []
     for scene in scene_plan["scenes"]:
@@ -510,6 +500,32 @@ def _build_storyboard(
 # Media discovery
 # ---------------------------------------------------------------------------
 
+_DURATION_CACHE: dict = {}
+
+
+def _probe_duration_seconds(path: Path) -> Optional[float]:
+    """Actual media duration via ffprobe, cached by (path, mtime_ns, size)."""
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    key = (str(path), st.st_mtime_ns, st.st_size)
+    if key in _DURATION_CACHE:
+        return _DURATION_CACHE[key]
+    value: Optional[float] = None
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+             "-of", "csv=p=0", str(path)],
+            capture_output=True, text=True, timeout=10,
+        )
+        value = float(out.stdout.strip())
+    except Exception:
+        value = None
+    _DURATION_CACHE[key] = value
+    return value
+
+
 def _scan_media(project_dir: Path) -> dict[str, list[dict]]:
     """Discovered media files (renders, loose assets, snapshots)."""
     renders: list[dict] = []
@@ -542,6 +558,10 @@ def _scan_media(project_dir: Path) -> dict[str, list[dict]]:
                     snapshots.append({"path": _rel(project_dir, f)})
 
     renders.sort(key=lambda r: r.get("mtime", 0), reverse=True)
+    # Probe only the main (newest) render — that's the poster/duration the
+    # library card and board header show; probing every file is too slow.
+    if renders:
+        renders[0]["duration_seconds"] = _probe_duration_seconds(project_dir / renders[0]["path"])
     return {"renders": renders, "snapshots": snapshots, "music": music}
 
 
@@ -620,6 +640,10 @@ def load_board_state(project_dir: Path) -> dict[str, Any]:
     events = read_events(project_dir, limit=250)
     storyboard = _build_storyboard(project_dir, artifacts, events)
     media = _scan_media(project_dir)
+    # Actual rendered duration (from the newest render file) beats the
+    # planned scene_plan total, which is the model's target, not the file.
+    if isinstance(storyboard, dict) and media.get("renders"):
+        storyboard["render_duration_seconds"] = media["renders"][0].get("duration_seconds")
 
     stages = _build_stage_rail(pipeline_meta, checkpoints, history)
 
@@ -653,7 +677,6 @@ def load_board_state(project_dir: Path) -> dict[str, Any]:
         "title": marker.get("title") or meta_json.get("name") or project_id.replace("-", " ").title(),
         "pipeline": pipeline_meta,
         "style_playbook": marker.get("style_playbook"),
-        "series": _series_of(marker),
         "created_at": marker.get("created_at"),
         "has_marker": bool(marker),
         "has_pipeline_state": bool(checkpoints),
@@ -670,19 +693,6 @@ def load_board_state(project_dir: Path) -> dict[str, Any]:
     return state
 
 
-def _series_of(marker: dict[str, Any]) -> Optional[str]:
-    """Optional ``series`` label from project.json; blank/non-string -> None."""
-    series = marker.get("series")
-    if isinstance(series, str) and series.strip():
-        return series.strip()
-    return None
-
-
-def series_from_disk(project_dir: Path) -> Optional[str]:
-    """Series label for a project whose full summary failed to build."""
-    return _series_of(_read_json(Path(project_dir) / "project.json") or {})
-
-
 def summarize_project(project_dir: Path) -> dict[str, Any]:
     """Cheap library-card summary (no full artifact parse of big files)."""
     state = load_board_state(project_dir)
@@ -691,7 +701,6 @@ def summarize_project(project_dir: Path) -> dict[str, Any]:
     return {
         "project_id": state["project_id"],
         "title": state["title"],
-        "series": state["series"],
         "pipeline_type": state["pipeline"]["pipeline_type"],
         "has_pipeline_state": state["has_pipeline_state"],
         "poster": state["poster"],
@@ -705,6 +714,8 @@ def summarize_project(project_dir: Path) -> dict[str, Any]:
         ],
         "completed_count": len(done),
         "render_count": len(state["media"]["renders"]),
+        "duration_seconds": (state["media"]["renders"][0].get("duration_seconds")
+                             if state["media"]["renders"] else None),
         "scene_count": len((state["storyboard"] or {}).get("scenes", [])),
     }
 
@@ -724,7 +735,6 @@ def list_projects(projects_dir: Optional[Path] = None) -> list[dict[str, Any]]:
             summaries.append({
                 "project_id": entry.name,
                 "title": entry.name.replace("-", " ").title(),
-                "series": series_from_disk(entry),
                 "pipeline_type": "unknown",
                 "has_pipeline_state": False,
                 "poster": None,

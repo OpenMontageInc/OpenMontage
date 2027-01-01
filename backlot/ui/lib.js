@@ -1,7 +1,8 @@
 // Shared helpers for the Backlot UI.
 
 export async function getJSON(url) {
-  const res = await fetch(url);
+  const token = window.baoCookieSession ? "" : (window.baoToken || sessionStorage.getItem("bao_token") || "");
+  const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
   if (!res.ok) throw new Error(`${res.status} ${url}`);
   return res.json();
 }
