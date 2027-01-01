@@ -9,6 +9,7 @@ adds `normalize=0` (music is already scaled by the `volume` expression, so
 speech must pass at unity).
 """
 
+import array
 import shutil
 import subprocess
 import sys
@@ -35,7 +36,7 @@ def test_segmented_music_amix_disables_normalize(tmp_path, monkeypatch):
         captured.append(list(cmd))
 
         class _R:
-            stdout = "10.0\n"
+            stdout = '{"streams": [{"index": 1}], "format": {"duration": "10.0"}}'
             stderr = ""
 
         return _R()
@@ -117,3 +118,40 @@ def test_segmented_music_preserves_narration_level(tmp_path):
     assert out_db > baseline_db - 2.0, (
         f"narration attenuated: baseline {baseline_db} dB, output {out_db} dB"
     )
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="FFmpeg required")
+def test_segmented_music_on_video_without_audio_stream(tmp_path):
+    """A video-only cut gets a full-length audio track with music only in the cue."""
+    video = tmp_path / "video-only.mp4"
+    music = tmp_path / "tone.wav"
+    output = tmp_path / "mixed.mp4"
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=128x72:r=25:d=3",
+        "-an", "-c:v", "libx264", str(video),
+    ], check=True, timeout=30)
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
+        str(music),
+    ], check=True, timeout=30)
+
+    result = AudioMixer().execute({
+        "operation": "segmented_music", "video_path": str(video), "music_path": str(music),
+        "segments": [{"start": 1.0, "end": 2.0}], "fade_duration": 0.1,
+        "output_path": str(output),
+    })
+    assert result.success, result.error
+
+    raw = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", str(output), "-vn", "-ac", "1",
+        "-ar", "44100", "-f", "f32le", "-",
+    ], timeout=30)
+    samples = array.array("f", raw)
+    assert len(samples) / 44100 == pytest.approx(3, abs=0.1)
+
+    def peak(start, end):
+        return max(map(abs, samples[int(start * 44100):int(end * 44100)]))
+
+    assert peak(0.1, 0.8) < 0.0001
+    assert peak(1.2, 1.8) > 0.01
+    assert peak(2.2, 2.9) < 0.0001
