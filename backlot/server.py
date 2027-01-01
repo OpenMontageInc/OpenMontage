@@ -421,12 +421,58 @@ def _log_wan2gp_output_streamed(job_id: str, output_index: int, filename: str,
     )
 
 
+def _wan2gp_lifecycle_timing(job_id: str, event: str) -> dict:
+    """Add measured Pod lifecycle durations to every direct-job log event.
+
+    Durations are derived from already persisted UTC event timestamps. Missing
+    milestones stay absent, so a partially observed lifecycle is explicit.
+    """
+    path = _wan2gp_job_log_path(job_id)
+    milestones: dict[str, datetime] = {}
+    try:
+        if path.is_file():
+            for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+                try:
+                    record = json.loads(line)
+                    stamp = datetime.fromisoformat(str(record.get("time", "")))
+                except (ValueError, TypeError, json.JSONDecodeError):
+                    continue
+                name = str(record.get("event", ""))
+                if name in {"pod_provisioning_started", "pod_created", "pod_provisioned",
+                            "gpu_worker_ready", "wan2gp_dispatch_started", "wan2gp_model_load_started",
+                            "wan2gp_generate_accepted", "pod_stop_requested", "pod_stopped_confirmed"}:
+                    milestones.setdefault(name, stamp)
+    except OSError:
+        return {}
+    now = datetime.now(timezone.utc)
+    result: dict[str, object] = {"lifecycle_observed_at": now.isoformat()}
+    start = milestones.get("pod_provisioning_started")
+    if start:
+        result["gpu_lifecycle_elapsed_seconds"] = round((now - start).total_seconds(), 3)
+    pairs = {
+        "pod_create_seconds": ("pod_provisioning_started", "pod_created"),
+        "pod_boot_seconds": ("pod_created", "gpu_worker_ready"),
+        "worker_to_dispatch_seconds": ("gpu_worker_ready", "wan2gp_dispatch_started"),
+        "dispatch_to_model_load_seconds": ("wan2gp_dispatch_started", "wan2gp_model_load_started"),
+        "dispatch_to_accept_seconds": ("wan2gp_dispatch_started", "wan2gp_generate_accepted"),
+        "pod_stop_wait_seconds": ("pod_stop_requested", "pod_stopped_confirmed"),
+    }
+    for key, (left, right) in pairs.items():
+        if left in milestones:
+            end = milestones.get(right, now if event == right else None)
+            if end:
+                result[key] = round((end - milestones[left]).total_seconds(), 3)
+    return result
+
+
 def _log_queued_wan2gp_jobs(event: str, **fields) -> None:
     """Attach shared Pod lifecycle events to every queued direct Wan2GP job."""
     try:
         for item in job_store.gpu_queue_jobs():
             if item.get("job_type") == "wan2gp_direct":
-                _append_wan2gp_job_log(str(item["id"]), event, model_type=item.get("model_type"), **fields)
+                job_id = str(item["id"])
+                _append_wan2gp_job_log(job_id, event, model_type=item.get("model_type"),
+                                       **_wan2gp_lifecycle_timing(job_id, event), **fields)
     except Exception as exc:
         _logger.warning("Could not append Wan2GP queue lifecycle event (%s)", type(exc).__name__)
 
@@ -434,8 +480,10 @@ def _log_queued_wan2gp_jobs(event: str, **fields) -> None:
 def _log_wan2gp_jobs_for_pod(pod_id: str, event: str, **fields) -> None:
     try:
         for item in job_store.wan2gp_jobs_for_pod(pod_id):
-            _append_wan2gp_job_log(str(item["id"]), event,
-                                   model_type=item.get("model_type"), pod_id=pod_id, **fields)
+            job_id = str(item["id"])
+            _append_wan2gp_job_log(job_id, event,
+                                   model_type=item.get("model_type"), pod_id=pod_id,
+                                   **_wan2gp_lifecycle_timing(job_id, event), **fields)
     except Exception as exc:
         _logger.warning("Could not append Wan2GP Pod lifecycle event (%s)", type(exc).__name__)
 
