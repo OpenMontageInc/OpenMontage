@@ -219,7 +219,8 @@ class RunPodClient:
         payload = {
             "templateId": template_id,
             "name": managed_prefix + uuid.uuid4().hex[:12],
-            "gpu": {"id": gpu_sessions.PILOT_GPU_TYPE, "count": 1},
+            "gpu": {"id": gpu_sessions.PILOT_GPU_TYPE, "count": 1,
+                     "minRamPerGpu": gpu_sessions.PILOT_MIN_RAM_GB},
         }
         result = self._request("POST", "/pods", payload)
         if not isinstance(result, dict) or not result.get("id"):
