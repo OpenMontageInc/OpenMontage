@@ -27,7 +27,7 @@ from tools.base_tool import (
 
 class SubtitleGen(BaseTool):
     name = "subtitle_gen"
-    version = "0.1.1"
+    version = "0.1.2"
     tier = ToolTier.CORE
     capability = "subtitle"
     provider = "openmontage"
@@ -207,9 +207,15 @@ class SubtitleGen(BaseTool):
         Handles case-insensitive matching and preserves punctuation.
         """
         import copy
+        import re
 
         corr = {k.lower(): v for k, v in corrections.items()}
         result = copy.deepcopy(segments)
+        # Match the original text once, preferring longer phrases. Use the
+        # matched group to preserve re.IGNORECASE semantics for Unicode text.
+        keys = sorted(corr, key=len, reverse=True)
+        alternatives = "|".join(f"({re.escape(key)})" for key in keys)
+        pattern = re.compile(r"\b(?:" + alternatives + r")\b", re.IGNORECASE)
 
         for seg in result:
             words = seg.get("words", [])
@@ -223,15 +229,10 @@ class SubtitleGen(BaseTool):
             # Also fix segment-level text
             if "text" in seg and words:
                 seg["text"] = SubtitleGen._join_tokens([w["word"] for w in words])
-            elif "text" in seg:
-                for wrong, right in corr.items():
-                    import re as _re
-                    seg["text"] = _re.sub(
-                        r"\b" + _re.escape(wrong) + r"\b",
-                        lambda match, replacement=right: replacement,
-                        seg["text"],
-                        flags=_re.IGNORECASE,
-                    )
+            elif "text" in seg and keys:
+                seg["text"] = pattern.sub(
+                    lambda match: corr[keys[match.lastindex - 1]], seg["text"]
+                )
 
         return result
 
