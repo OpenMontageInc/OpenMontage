@@ -44,7 +44,7 @@ ASPECT_PRESETS = {
 
 class AutoReframe(BaseTool):
     name = "auto_reframe"
-    version = "0.1.1"
+    version = "0.1.2"
     tier = ToolTier.CORE
     capability = "video_post"
     provider = "ffmpeg"
@@ -138,7 +138,7 @@ class AutoReframe(BaseTool):
         start = time.time()
 
         # Get source video dimensions
-        src_w, src_h, src_fps, src_sar = self._get_video_info(input_path)
+        src_w, src_h, src_fps, src_sar, src_rotated = self._get_video_info(input_path)
         if src_w == 0 or src_h == 0:
             return ToolResult(success=False, error="Could not read video dimensions")
 
@@ -152,6 +152,8 @@ class AutoReframe(BaseTool):
         if (
             not needs_crop
             and src_sar == 1.0
+            # Later steps read the stored size, so never hand them a clip on its side.
+            and not (src_rotated and src_w != src_h)
             and (not explicit_size or (out_w, out_h) == (src_w, src_h))
         ):
             return ToolResult(
@@ -224,12 +226,17 @@ class AutoReframe(BaseTool):
             duration_seconds=round(elapsed, 2),
         )
 
-    def _get_video_info(self, path: Path) -> tuple[int, int, float, float]:
-        """Get encoded dimensions, FPS, and sample aspect ratio via ffprobe."""
+    def _get_video_info(self, path: Path) -> tuple[int, int, float, float, bool]:
+        """Get dimensions, FPS, sample aspect ratio, and quarter-turn flag via ffprobe.
+
+        Dimensions and sample aspect ratio describe the frame FFmpeg hands to
+        the crop filter, which is after it has applied the stored rotation.
+        """
         cmd = [
             "ffprobe", "-v", "quiet",
             "-select_streams", "v:0",
-            "-show_entries", "stream=width,height,r_frame_rate,sample_aspect_ratio",
+            "-show_entries",
+            "stream=width,height,r_frame_rate,sample_aspect_ratio:stream_side_data_list",
             "-of", "json", str(path),
         ]
         try:
@@ -249,9 +256,16 @@ class AutoReframe(BaseTool):
                 sar = 1.0
             if sar <= 0:
                 sar = 1.0
-            return w, h, fps, sar
+            # Phones store portrait video as landscape frames plus a rotation.
+            rotation = next(
+                (d["rotation"] for d in stream.get("side_data_list", []) if "rotation" in d), 0
+            )
+            rotated = rotation % 180 == 90
+            if rotated:
+                w, h, sar = h, w, 1 / sar
+            return w, h, fps, sar, rotated
         except Exception:
-            return 0, 0, 30.0, 1.0
+            return 0, 0, 30.0, 1.0, False
 
     def _compute_crop_size(
         self, inputs: dict[str, Any], src_w: int, src_h: int, src_sar: float = 1.0
@@ -264,7 +278,7 @@ class AutoReframe(BaseTool):
             aspect_name = inputs.get("target_aspect", "portrait")
             tw, th = ASPECT_PRESETS.get(aspect_name, (9, 16))
 
-        # Face positions and crop dimensions are encoded-pixel coordinates;
+        # Face positions and crop dimensions are encoded pixels after rotation;
         # convert the requested display ratio into that coordinate space.
         target_ratio = (tw / th) / src_sar
         src_ratio = src_w / src_h
