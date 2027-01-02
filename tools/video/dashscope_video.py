@@ -63,7 +63,7 @@ RATIOS = ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"]
 DEFAULT_DURATION = 5
 MAX_DURATION = 30
 
-# USD per output second at the Singapore list price, the most expensive region
+# USD per billed second at the Singapore list price, the most expensive region
 # for both models, so the estimate is an upper bound everywhere. Singapore
 # lists wan3.0-video in CNY (0.37471 / 0.74942 / 1.49884), converted at 7.2;
 # Beijing bills 0.30 / 0.60 / 1.20 CNY (standard) and 0.45 / 0.90 / 1.80 CNY
@@ -80,6 +80,8 @@ USD_PER_SECOND_OUTSIDE_SINGAPORE = {
 
 MAX_REFERENCE_IMAGES = 10
 MAX_REFERENCE_VIDEOS = 5
+MAX_REFERENCE_VIDEO_SECONDS = 15
+_VIDEO_KEYS = ("reference_video_url", "reference_video_path", "reference_video_urls", "reference_video_paths")
 MAX_REFERENCE_AUDIO = 5
 
 # Local files Wan 3.0 accepts, by media kind: suffix -> MIME type, and max MB.
@@ -381,6 +383,9 @@ class DashscopeVideo(BaseTool):
         if isinstance(duration, bool) or not isinstance(duration, int) or duration < 1:
             # -1 lets the model pick a length; budget for the maximum.
             duration = MAX_DURATION
+        if inputs.get("operation") == "reference_to_video" and self._collect(inputs, *_VIDEO_KEYS):
+            # Budget the combined reference limit without fetching remote media.
+            duration = min(MAX_DURATION, duration + MAX_REFERENCE_VIDEO_SECONDS)
         return round(rate * duration, 2)
 
     def estimate_runtime(self, inputs: dict[str, Any]) -> float:
@@ -447,7 +452,16 @@ class DashscopeVideo(BaseTool):
         last_frame = self._collect(inputs, "last_image_url", "last_image_path")[:1]
 
         media: list[tuple[str, str]] = []
-        if operation in ("image_to_video", "first_last_frame_to_video"):
+        if operation == "text_to_video":
+            if first_frame or last_frame or self._collect(
+                inputs, "reference_image_urls", "reference_image_paths",
+                *_VIDEO_KEYS, "reference_audio_urls", "reference_audio_paths",
+            ):
+                return None, (
+                    "text_to_video does not accept reference media. "
+                    "Use image_to_video, first_last_frame_to_video, or reference_to_video."
+                )
+        elif operation in ("image_to_video", "first_last_frame_to_video"):
             if not first_frame:
                 return None, f"{operation} requires 'reference_image_url' or 'reference_image_path'."
             media.append(("first_frame", first_frame[0]))
@@ -464,13 +478,7 @@ class DashscopeVideo(BaseTool):
                 "reference_image_urls",
                 "reference_image_paths",
             )
-            videos = self._collect(
-                inputs,
-                "reference_video_url",
-                "reference_video_path",
-                "reference_video_urls",
-                "reference_video_paths",
-            )
+            videos = self._collect(inputs, *_VIDEO_KEYS)
             audio = self._collect(inputs, "reference_audio_urls", "reference_audio_paths")
             if not images and not videos and not audio:
                 return None, "reference_to_video requires at least one reference image, video, or audio."
@@ -585,6 +593,13 @@ class DashscopeVideo(BaseTool):
                 model=data.get("model"),
             )
 
+        def poll_failure(reason: str) -> ToolResult:
+            return failure(
+                f"DashScope task query failed: {reason}. The task may still be running. "
+                "Resume with the returned resume_job within 24 hours to avoid a duplicate submission.",
+                status="poll_failed",
+            )
+
         def unknown_submission(error: str) -> ToolResult:
             return failure(
                 f"{error} Task acceptance is unknown. Check DashScope for the original "
@@ -662,19 +677,22 @@ class DashscopeVideo(BaseTool):
             task_url = f"{base_url}{TASK_PATH.format(task_id=task_id)}"
             deadline = time.monotonic() + timeout_seconds
             while (remaining := deadline - time.monotonic()) > 0:
-                status_resp = requests.get(task_url, headers=headers, timeout=min(30, remaining))
-                if api_error := self._api_error(status_resp):
-                    return failure(f"DashScope task query failed: {api_error}")
-                body = status_resp.json()
-                output = body.get("output") or {}
-                status = output.get("task_status")
+                try:
+                    status_resp = requests.get(task_url, headers=headers, timeout=min(30, remaining))
+                    if api_error := self._api_error(status_resp):
+                        return poll_failure(api_error)
+                    body = status_resp.json()
+                    output = body.get("output") or {}
+                    status = output.get("task_status")
+                except Exception as exc:  # Transport or response decoding failed after acceptance.
+                    return poll_failure(str(exc))
                 if status == _SUCCESS:
                     break
                 if status in _FAILURES:
                     reason = output.get("message") or output.get("code") or "unknown error"
                     return failure(f"DashScope video generation {status}: {reason}", status=status)
                 if status not in _IN_PROGRESS:
-                    return failure(f"DashScope returned unknown task status '{status}'.")
+                    return poll_failure(f"unknown task status '{status}'")
                 time.sleep(min(poll_interval, max(deadline - time.monotonic(), 0)))
             else:
                 return failure(

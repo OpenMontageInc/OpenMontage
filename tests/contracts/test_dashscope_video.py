@@ -49,7 +49,10 @@ def _install_fake_requests(monkeypatch, post_responses, get_responses):
 
     def fake_get(url, headers=None, timeout=None):
         calls["get"].append({"url": url, "headers": headers})
-        return get_responses.pop(0)
+        response = get_responses.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
 
     fake.post = fake_post
     fake.get = fake_get
@@ -233,6 +236,20 @@ class TestCost:
         assert tool.estimate_cost({"resolution": "720P", "duration": 5}) == 0.52
         assert tool.estimate_cost({"resolution": "1080P", "duration": 5}) == 1.04
 
+    @pytest.mark.parametrize("key", [
+        "reference_video_url", "reference_video_path", "reference_video_urls", "reference_video_paths",
+    ])
+    def test_reference_video_budget(self, key):
+        tool = DashscopeVideo()
+        inputs = {"operation": "reference_to_video", key: ["a.mp4", "b.mp4"] if key.endswith("s") else "a.mp4"}
+        assert tool.estimate_cost({**inputs, "duration": "5"}) == 2.08
+        assert tool.estimate_cost({**inputs, "duration": 20}) == 3.12
+        assert tool.estimate_cost({**inputs, "duration": -1}) == 3.12
+
+    def test_image_only_reference_budget(self):
+        inputs = {"operation": "reference_to_video", "reference_image_path": "a.png"}
+        assert DashscopeVideo().estimate_cost(inputs) == 0.52
+
     def test_prime_costs_more(self):
         tool = DashscopeVideo()
         assert tool.estimate_cost({"model": "wan3.0-video-prime", "resolution": "720P", "duration": 5}) == 0.7
@@ -324,6 +341,30 @@ class TestExecute:
         assert "unsafe content" in result.error
         assert result.data["task_id"] == "task-1"
 
+    @pytest.mark.parametrize("response", [
+        FakeResponse({"message": "busy"}, status_code=503),
+        ConnectionError("connection lost"),
+        FakeResponse({}),
+    ])
+    def test_poll_failure_can_resume_without_resubmitting(self, dashscope_env, tmp_path, monkeypatch, response):
+        calls = _install_fake_requests(
+            monkeypatch, [_submitted()],
+            [response, _status("SUCCEEDED", video_url="https://example.com/o.mp4"), FakeResponse(content=b"video")],
+        )
+        tool = DashscopeVideo()
+        result = tool.execute({"prompt": "x"})
+        assert not result.success
+        assert result.data["status"] == "poll_failed"
+        assert "may still be running" in result.error
+        assert "resume_job" in result.error
+        assert result.cost_usd is None
+        job = result.data["resume_job"]
+        assert job["task_id"] == "task-1"
+        resumed = tool.execute({"resume_job": job, "output_path": str(tmp_path / "o.mp4")})
+        assert resumed.success, resumed.error
+        assert len(calls["post"]) == 1
+        assert calls["get"][0]["url"] == calls["get"][1]["url"]
+
     def test_timeout_keeps_task_id(self, dashscope_env, tmp_path, monkeypatch):
         calls = _install_fake_requests(
             monkeypatch,
@@ -403,6 +444,29 @@ class TestExecute:
 
 
 class TestRegistry:
+
+    @pytest.mark.parametrize("media", [
+        {"reference_image_path": "hero.png"},
+        {"first_frame_image": "hero.png"},
+        {"last_image_url": "https://example.com/end.png"},
+        {"image_url": "https://example.com/hero.png"},
+        {"reference_image_urls": ["https://example.com/hero.png"]},
+        {"reference_video_path": "clip.mp4"},
+        {"reference_audio_paths": ["voice.wav"]},
+    ])
+    def test_text_to_video_rejects_media_before_submit(self, dashscope_env, monkeypatch, media):
+        from tools.video.video_selector import VideoSelector
+
+        calls = _install_fake_requests(monkeypatch, [], [])
+        tool = DashscopeVideo()
+        selector = VideoSelector()
+        monkeypatch.setattr(selector, "_providers", lambda: [tool])
+        for entry in (tool, selector):
+            result = entry.execute({"prompt": "x", **media})
+            assert not result.success
+            assert "text_to_video does not accept reference media" in result.error
+            assert "reference_to_video" in result.error
+        assert not calls["post"]
 
     def test_video_selector_routes_local_image_without_fal_upload(self, dashscope_env, tmp_path, monkeypatch):
         """The selector uploads reference_image_path to fal.ai for providers that

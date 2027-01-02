@@ -140,11 +140,11 @@ result = DashscopeAsr().execute({
 
 ### Video (`dashscope_video`)
 - `prompt` (required): up to 20000 characters, Chinese or English
-- `operation`: `text_to_video` (default), `image_to_video`, `first_last_frame_to_video`, `reference_to_video`
+- `operation`: `text_to_video` (default, rejects reference media), `image_to_video`, `first_last_frame_to_video`, `reference_to_video`
 - `reference_image_url` / `reference_image_path`: first frame (frame operations) or reference image
 - `last_image_url` / `last_image_path`: final frame for `first_last_frame_to_video`
 - `reference_image_urls|paths`, `reference_video_url(s)|path(s)`, `reference_audio_urls|paths`: references for `reference_to_video`
-- `duration`: default `5`; 2-30 seconds, or `-1` to let the model choose (cost is budgeted at 30s until the real length is known)
+- `duration`: default `5`; 2-30 seconds, or `-1` to let the model choose (cost is budgeted at 30s until the real length is known). With reference videos, estimates reserve up to 15s total for input videos, capped at 30s for input plus output.
 - `model`: default `"wan3.0-video"`; `"wan3.0-video-prime"` for faster turnaround
 - `resolution`: default `"720P"`; `"480P"` / `"1080P"` — per second up to $0.052 / $0.104 / $0.208 (standard) or $0.068 / $0.14 / $0.28 (prime)
 - `ratio` (alias `aspect_ratio`): default `"16:9"` for text-to-video, `"adaptive"` otherwise
@@ -177,7 +177,7 @@ result = DashscopeAsr().execute({
 - **ASR no word timestamps:** Ensure `enable_words: true` and model is `qwen3-asr-flash-filetrans` (not the sync `qwen3-asr-flash`).
 - **Video "Model not exist":** The model name is wrong for the region. Mainland China uses `wan3.0-video` / `wan3.0-video-prime` (not `wan3.0-t2v`).
 - **Video 401:** Check that the API key, workspace, and region all match.
-- **Video timed out:** Call the tool again with the returned `resume_job` (or the JSON saved at `job_path`) within 24 hours. It polls the same task, downloads the clip, and writes `output_path` without a new submission.
+- **Video timed out or polling failed:** The task may still be running. Call the tool again with the returned `resume_job` (or the JSON saved at `job_path`) within 24 hours. It polls the same task, downloads the clip, and writes `output_path` without a new submission.
 - **Auth error (401):** Verify `DASHSCOPE_API_KEY` is set. Use `Authorization: Bearer $KEY` header.
 
 ## Safety
