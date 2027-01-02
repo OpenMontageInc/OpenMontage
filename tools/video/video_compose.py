@@ -58,7 +58,7 @@ from tools.base_tool import (
 
 class VideoCompose(BaseTool):
     name = "video_compose"
-    version = "0.1.0"
+    version = "0.1.1"
     tier = ToolTier.CORE
     capability = "video_post"
     provider = "ffmpeg"
@@ -2872,11 +2872,14 @@ class VideoCompose(BaseTool):
             if not asset_path.exists():
                 return ToolResult(success=False, error=f"Overlay asset not found: {asset_path}")
 
+            start = ov.get("start_seconds", 0)
+            # enable gates visibility, but does not delay playback of the asset.
+            if start > 0:
+                input_args.extend(["-itsoffset", str(start)])
             input_args.extend(["-i", str(asset_path)])
 
             x = int(ov.get("x", 0))
             y = int(ov.get("y", 0))
-            start = ov.get("start_seconds", 0)
             end = ov.get("end_seconds")
             opacity = ov.get("opacity", 1.0)
 
